@@ -1,0 +1,44 @@
+import type { ReactNode, SVGProps } from 'react';
+
+export type IconName = 'grid' | 'estimate' | 'management' | 'reports' | 'alerts' | 'menu' | 'close' | 'chevron' | 'plus' | 'calendar' | 'edit' | 'trash' | 'check' | 'arrow';
+
+interface IconProps extends SVGProps<SVGSVGElement> {
+  name: IconName;
+  size?: number;
+}
+
+const icons: Record<IconName, ReactNode> = {
+  grid: <><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /></>,
+  estimate: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 7h6M9 11h6M9 15h3M9 18h6" /><path d="M8 3V2h8v1" /></>,
+  management: <><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h10M18 18h2" /><circle cx="16" cy="6" r="2" /><circle cx="8" cy="12" r="2" /><circle cx="16" cy="18" r="2" /></>,
+  reports: <><path d="M4 20h16" /><path d="M7 16v-5M12 16V5M17 16V9" /></>,
+  alerts: <><path d="m12 3 9 17H3L12 3Z" /><path d="M12 9v4M12 17h.01" /></>,
+  menu: <><path d="M4 7h16M4 12h16M4 17h16" /></>,
+  close: <><path d="m6 6 12 12M18 6 6 18" /></>,
+  chevron: <><path d="m6 9 6 6 6-6" /></>,
+  plus: <><path d="M12 5v14M5 12h14" /></>,
+  calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>,
+  edit: <><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4Z" /></>,
+  trash: <><path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3" /></>,
+  check: <><path d="m5 12 4 4L19 6" /></>,
+  arrow: <><path d="M5 12h14M13 6l6 6-6 6" /></>,
+};
+
+export function Icon({ name, size = 18, ...props }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      {icons[name]}
+    </svg>
+  );
+}
