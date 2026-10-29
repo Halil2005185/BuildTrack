@@ -28,3 +28,29 @@ CREATE TABLE stages (
 );
 
 CREATE INDEX idx_stages_project ON stages (project_id);
+
+SELECT unnest(enum_range(NULL::stage_type));
+
+SELECT * FROM stages;
+
+CREATE TABLE stage_floors (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid (),
+    stage_id UUID NOT NULL REFERENCES stages (id) ON DELETE CASCADE,
+    floor_number INTEGER NOT NULL CHECK (floor_number > 0),
+    is_done BOOLEAN NOT NULL DEFAULT FALSE,
+    done_at TIMESTAMPTZ,
+    done_by UUID REFERENCES users (id) ON DELETE SET NULL,
+    CONSTRAINT unique_floor_per_stage UNIQUE (stage_id, floor_number),
+    CONSTRAINT done_at_matches CHECK (
+        (
+            is_done = TRUE
+            AND done_at IS NOT NULL
+        )
+        OR (
+            is_done = FALSE
+            AND done_at IS NULL
+        )
+    )
+)
+
+SELECT * FROM stage_floors;

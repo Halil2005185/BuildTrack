@@ -22,7 +22,7 @@ export default function App() {
   const activeProject = useMemo(
     () =>
       snapshot.projects.find((project) => project.id === activeProjectId) ??
-      snapshot.projects[0],
+      snapshot.projects[0], 
     [snapshot.projects, activeProjectId],
   );
   function navigate(nextView: AppView, projectId?: string) {
