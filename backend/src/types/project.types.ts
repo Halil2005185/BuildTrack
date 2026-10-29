@@ -1,0 +1,25 @@
+export interface Project {
+    id: string;
+    name: string;
+    location: string;
+    client: string;
+    floors: number;
+    start_date: string;      
+    end_date: string;
+    contingency: number;
+    owner_id: string | null;
+    created_by: string;
+    created_at: Date;
+    updated_at: Date;
+    estimated_cost: number;  
+    budget: number;          
+    spent: number;           
+    progress: number;        
+}
+
+export interface NewStage {
+    type: string;
+    order: number;
+    startDate: string;
+    endDate: string;
+}

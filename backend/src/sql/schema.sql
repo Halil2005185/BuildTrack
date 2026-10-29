@@ -61,3 +61,11 @@ CREATE TABLE projects (
 SELECT * FROM projects;
 
 
+SELECT id, name, email, role, password_hash FROM users;
+
+SELECT stage_order, type, start_date, end_date
+FROM stages WHERE project_id = 'PROJECT_ID' ORDER BY stage_order;
+
+SELECT COUNT(*) FROM stage_floors f
+JOIN stages s ON s.id = f.stage_id
+WHERE s.project_id = '0040b2a3-f0c5-4446-bfdf-c22d20ff3d04';
