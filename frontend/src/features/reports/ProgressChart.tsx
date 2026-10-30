@@ -1,15 +1,10 @@
-import type { Project } from '../../types/project';
 import type { Stage } from '../../types/stage';
 
-export function ProgressChart({ project, stages }: { project: Project; stages: Stage[] }) {
+export function ProgressChart({ stages }: { stages: Stage[] }) {
   const plannedPoints = '0,150 80,145 160,140 240,130 320,118 400,100 480,76 560,46 640,22 720,8';
-  const orderedStages = [...stages].sort((a, b) => a.order - b.order);
-  const totalWork = orderedStages.length * Math.max(project.floorCount, 0);
-  const completedWorkByStage = orderedStages.map((stage) =>
-    new Set(stage.completedFloors.filter(
-      (floor) => floor >= 1 && floor <= project.floorCount,
-    )).size,
-  );
+  const orderedStages = [...stages].sort((a, b) => a.stage_order - b.stage_order);
+  const totalWork = orderedStages.reduce((total, stage) => total + stage.totalFloors, 0);
+  const completedWorkByStage = orderedStages.map((stage) => stage.doneFloors);
   const actualPoints = completedWorkByStage.map((_, index) => {
     const completedWork = completedWorkByStage
       .slice(0, index + 1)
@@ -31,10 +26,9 @@ export function ProgressChart({ project, stages }: { project: Project; stages: S
           })}
           <line x1="90" x2="90" y1="18" y2="160" stroke="var(--color-danger-strong)" strokeWidth="1.5" />
           <polyline points={plannedPoints} transform="translate(28 0)" fill="none" stroke="var(--color-blue)" strokeWidth="2.5" />
-          <polyline points={`0,160 ${actualPoints}`} transform="translate(28 0)" fill="none" stroke="var(--color-brand)" strokeWidth="2.5" />
+          {orderedStages.length > 0 && <polyline points={`0,160 ${actualPoints}`} transform="translate(28 0)" fill="none" stroke="var(--color-brand)" strokeWidth="2.5" />}
         </svg>
       </div>
     </div>
   );
 }
-

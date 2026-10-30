@@ -6,12 +6,12 @@ import type {
   EstimateItemUpdate,
 } from "../../types/estimate";
 import type {
-  CreateProjectInput,
-  Project,
-  UpdateProjectInput,
-} from "../../types/project";
-import type { CreateReportInput } from "../../types/report";
-import type { StageUpdate } from "../../types/stage";
+  LegacyCreateProjectInput as CreateProjectInput,
+  LegacyProject as Project,
+  LegacyUpdateProjectInput as UpdateProjectInput,
+} from "../../types/legacy";
+import type { LegacyCreateReportInput as CreateReportInput } from "../../types/legacy";
+import type { StageUpdate } from "../../types/legacy";
 import type { Material } from "../../types/material";
 import { mockApplicationData } from "../../data/mock";
 import { createStagesForProject } from "../../data/mock/stages";

@@ -1,14 +1,26 @@
-import type { Project } from '../../types/project';
 import { Icon, type IconName } from '../ui/Icon';
+import { Button } from '../ui/Button';
+
+export interface SidebarProject {
+  id: string;
+  name: string;
+}
+
+export interface SidebarUser {
+  name: string;
+  role: string;
+}
 
 export type AppView = 'overview' | 'estimation' | 'management' | 'reports' | 'alerts';
 
 interface SidebarProps {
   view: AppView;
   onNavigate: (view: AppView) => void;
-  projects: Project[];
+  projects: SidebarProject[];
   activeProjectId: string | null;
   onSelectProject: (id: string) => void;
+  user: SidebarUser | null;
+  onLogout: () => void;
 }
 
 type NavItem = { id: AppView; label: string; icon: IconName };
@@ -57,7 +69,7 @@ function ProjectSelector({
   onSelectProject,
   mobile = false,
 }: {
-  projects: Project[];
+  projects: SidebarProject[];
   activeProjectId: string | null;
   onSelectProject: (id: string) => void;
   mobile?: boolean;
@@ -78,7 +90,20 @@ function ProjectSelector({
   );
 }
 
-export function Sidebar({ view, onNavigate, projects, activeProjectId, onSelectProject }: SidebarProps) {
+function UserBox({ user, onLogout, mobile = false }: { user: SidebarUser | null; onLogout: () => void; mobile?: boolean }) {
+  if (!user) return null;
+  return (
+    <div className={mobile ? 'mt-2 flex items-center justify-between gap-2' : 'mt-auto border-t border-line px-4.5 py-4'}>
+      <div className="min-w-0">
+        <div className="overflow-hidden text-ellipsis whitespace-nowrap text-sm font-semibold text-primary">{user.name}</div>
+        <div className="mt-1 text-[10px] leading-none font-bold tracking-[.08em] text-muted">{user.role}</div>
+      </div>
+      <Button size="sm" className={mobile ? '' : 'mt-3'} onClick={onLogout}>Log out</Button>
+    </div>
+  );
+}
+
+export function Sidebar({ view, onNavigate, projects, activeProjectId, onSelectProject, user, onLogout }: SidebarProps) {
   return (
     <aside className="relative flex h-screen w-60 flex-col border-r border-line bg-surface max-[900px]:block max-[900px]:h-auto max-[900px]:w-full max-[900px]:border-r-0 max-[900px]:border-b max-[900px]:border-line">
       <div className="h-2 flex-[0_0_8px] bg-[repeating-linear-gradient(130deg,var(--color-brand)_0_12px,var(--color-primary)_12px_24px)] max-[900px]:h-1.5" />
@@ -111,8 +136,12 @@ export function Sidebar({ view, onNavigate, projects, activeProjectId, onSelectP
             ))}
           </div>
         </div>
+        <UserBox user={user} onLogout={onLogout} mobile />
       </nav>
 
+      <div className="contents max-[900px]:hidden">
+        <UserBox user={user} onLogout={onLogout} />
+      </div>
     </aside>
   );
 }

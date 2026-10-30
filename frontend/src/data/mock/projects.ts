@@ -1,4 +1,4 @@
-import type { Project } from '../../types/project';
+import type { LegacyProject as Project } from '../../types/legacy';
 
 export const mockProjects: Project[] = [
   {

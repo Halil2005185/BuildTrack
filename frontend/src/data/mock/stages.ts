@@ -1,4 +1,4 @@
-import type { Stage } from '../../types/stage';
+import type { LegacyStage as Stage } from '../../types/legacy';
 
 export interface StageDefinition {
   name: string;

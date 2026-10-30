@@ -1,16 +1,54 @@
-export type ProjectStatus = 'active' | 'completed' | 'on-hold';
-
 export interface Project {
   id: string;
   name: string;
   location: string;
   client: string;
-  floorCount: number;
-  startDate: string;
-  plannedFinishDate: string;
-  forecastFinishDate?: string;
-  status: ProjectStatus;
+  floors: number;
+  start_date: string;
+  end_date: string;
+  contingency: number;
+  owner_id: string | null;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  estimated_cost: number;
+  budget: number;
+  spent: number;
+  progress: number;
 }
 
-export type CreateProjectInput = Omit<Project, 'id' | 'status' | 'forecastFinishDate'>;
-export type UpdateProjectInput = Partial<Omit<Project, 'id'>>;
+export interface CreateProjectInput {
+  name: string;
+  location: string;
+  client: string;
+  floors: number;
+  startDate: string;      
+  endDate: string;
+  contingency?: number;
+  ownerEmail?: string;
+}
+
+export type UpdateProjectInput = Partial<CreateProjectInput>;
+
+export interface Alert {
+  severity: "CRITICAL" | "WARNING";
+  type: string;
+  title: string;
+  detail: string;
+  stageId?: string;
+}
+
+export interface Forecast {
+  estimatedCost: number;
+  budget: number;
+  actualCost: number;
+  earnedValue: number;
+  plannedValue: number;
+  cpi: number;
+  spi: number;
+  forecastCost: number;
+  forecastFinish: string;
+  slipDays: number;
+  overallProgress: number;
+  plannedProgress: number;
+}

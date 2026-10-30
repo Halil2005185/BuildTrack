@@ -1,4 +1,4 @@
-import type { CreateProjectInput, Project, UpdateProjectInput } from '../../types/project';
+import type { LegacyCreateProjectInput as CreateProjectInput, LegacyProject as Project, LegacyUpdateProjectInput as UpdateProjectInput } from '../../types/legacy';
 
 export interface ProjectRepository {
   listProjects(): Promise<Project[]>;

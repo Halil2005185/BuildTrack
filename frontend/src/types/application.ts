@@ -1,9 +1,9 @@
 import type { AlertRules } from './alert';
 import type { Estimate } from './estimate';
 import type { Material } from './material';
-import type { Project } from './project';
-import type { Report } from './report';
-import type { Stage } from './stage';
+import type { LegacyProject as Project } from './legacy';
+import type { LegacyReport as Report } from './legacy';
+import type { LegacyStage as Stage } from './legacy';
 
 export interface ApplicationSnapshot {
   projects: Project[];

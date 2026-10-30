@@ -1,8 +1,8 @@
 import type { AlertRules, ProjectAlert } from '../types/alert';
 import type { ApplicationSnapshot } from '../types/application';
 import type { Estimate, EstimateItem } from '../types/estimate';
-import type { Project } from '../types/project';
-import type { Stage } from '../types/stage';
+import type { LegacyProject as Project } from '../types/legacy';
+import type { LegacyStage as Stage } from '../types/legacy';
 
 export function lineTotal(item: Pick<EstimateItem, 'quantity' | 'unitCost'>): number {
   return item.quantity * item.unitCost;

@@ -1,12 +1,24 @@
 export interface Report {
   id: string;
-  projectId: string;
-  date: string;
-  writtenBy: string;
-  stageId: string | null;
+  project_id: string;
+  stage_id: string | null;
+  stage_type: string | null;
+  author_id: string | null;
+  author_name: string | null;
   title: string;
-  body: string;
-  publishedAt: string;
+  content: string;
+  report_date: string;
+  created_at: string;
+  updated_at: string;
+  stageNameEn: string;  
+  stageNameAr: string;  
 }
 
-export type CreateReportInput = Omit<Report, 'id' | 'publishedAt'>;
+export interface CreateReportInput {
+  title: string;
+  content: string;
+  reportDate?: string;      
+  stageId?: string | null; 
+}
+
+export type UpdateReportInput = Partial<CreateReportInput>;

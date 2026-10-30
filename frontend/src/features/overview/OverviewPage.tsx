@@ -1,150 +1,100 @@
-import { useMemo, type ReactNode } from "react";
-import { useConstructionApp } from "../../hooks/useConstructionApp";
-import {
-  formatCurrency,
-  projectAlerts,
-  projectBudget,
-  projectProgress,
-  projectSpent,
-  projectStages,
-} from "../../domain/calculations";
-import type { AppView } from "../../components/layout/Sidebar";
+import type { ReactNode } from "react";
+import { useDashboard } from "../../hooks/useDashboard";
+import { useLayout } from "../../app/layoutContext";
+import { formatCurrency } from "../../utils/format";
 import { Button } from "../../components/ui/Button";
 import { MetricCard } from "../../components/ui/MetricCard";
 import { Panel } from "../../components/ui/Panel";
+import { ErrorState, LoadingState } from "../../components/ui/QueryState";
 import { ProjectCard } from "./ProjectCard";
 import { NoProjectState } from "../projects/NoProjectState";
 
-interface OverviewPageProps {
-  onCreateProject: () => void;
-  onNavigate: (view: AppView, projectId?: string) => void;
-}
-
-export function OverviewPage({
-  onCreateProject,
-  onNavigate,
-}: OverviewPageProps) {
-  const { snapshot } = useConstructionApp();
-  const alerts = useMemo(
-    () =>
-      snapshot.projects.flatMap((project) => projectAlerts(project, snapshot)),
-    [snapshot],
-  );
-  const totalBudget = snapshot.projects.reduce(
-    (sum, project) =>
-      sum +
-      projectBudget(
-        snapshot.estimates.find(
-          (estimate) => estimate.projectId === project.id,
-        ),
-      ),
-    0,
-  );
-  const totalSpent = snapshot.projects.reduce(
-    (sum, project) => sum + projectSpent(project.id, snapshot.stages),
-    0,
-  );
-  const avgProgress = snapshot.projects.length
-    ? totalBudget > 0
-      ? Math.round(
-          snapshot.projects.reduce((sum, project) => {
-            const budget = projectBudget(
-              snapshot.estimates.find(
-                (estimate) => estimate.projectId === project.id,
-              ),
-            );
-            return sum + projectProgress(project, snapshot.stages) * budget;
-          }, 0) / totalBudget,
-        )
-      : Math.round(
-          snapshot.projects.reduce(
-            (sum, project) => sum + projectProgress(project, snapshot.stages),
-            0,
-          ) / snapshot.projects.length,
-        )
-    : 0;
-  const activeCount = snapshot.projects.filter(
-    (project) => project.status === "active",
-  ).length;
-  const criticalCount = alerts.filter(
-    (alert) => alert.severity === "critical",
-  ).length;
-  const warningCount = alerts.filter(
-    (alert) => alert.severity === "warning",
-  ).length;
+export function OverviewPage() {
+  const { openCreateProject, goTo } = useLayout();
+  const dashboard = useDashboard();
   const today = new Intl.DateTimeFormat("en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",
   }).format(new Date());
+  const newProjectButton = openCreateProject && (
+    <Button variant="primary" onClick={openCreateProject}>
+      New project
+    </Button>
+  );
 
-  if (snapshot.projects.length === 0) {
+  if (dashboard.isPending) {
     return (
       <div className="flex flex-col gap-5 max-sm:gap-3.5">
-        <PageIntro
-          eyebrow="COMPANY OVERVIEW"
-          title="All projects"
-          action={
-            <Button variant="primary" onClick={onCreateProject}>
-              New project
-            </Button>
-          }
-        />
-        <NoProjectState onCreate={onCreateProject} />
+        <PageIntro eyebrow="COMPANY OVERVIEW" title="All projects" action={newProjectButton} />
+        <LoadingState label="Loading projects…" />
       </div>
     );
   }
 
-  const aggregateStages = snapshot.stages;
+  if (dashboard.isError) {
+    return (
+      <div className="flex flex-col gap-5 max-sm:gap-3.5">
+        <PageIntro eyebrow="COMPANY OVERVIEW" title="All projects" action={newProjectButton} />
+        <ErrorState error={dashboard.error} onRetry={() => void dashboard.refetch()} />
+      </div>
+    );
+  }
+
+  const { summary, projects, criticalAlerts, stageMatrix } = dashboard.data;
+
+  if (projects.length === 0) {
+    return (
+      <div className="flex flex-col gap-5 max-sm:gap-3.5">
+        <PageIntro eyebrow="COMPANY OVERVIEW" title="All projects" action={newProjectButton} />
+        <NoProjectState onCreate={openCreateProject} />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-5 max-sm:gap-3.5">
       <PageIntro
         eyebrow="COMPANY OVERVIEW"
         title="All projects"
-        subtitle={`Statistics across ${activeCount} active ${activeCount === 1 ? "project" : "projects"} · As of ${today}`}
-        action={
-          <Button variant="primary" onClick={onCreateProject}>
-            New project
-          </Button>
-        }
+        subtitle={`Statistics across ${summary.activeProjects} active ${summary.activeProjects === 1 ? "project" : "projects"} · As of ${today}`}
+        action={newProjectButton}
       />
       <div className="grid grid-cols-5 gap-4 max-[1250px]:grid-cols-3 max-sm:grid-cols-2 max-sm:gap-2.5">
         <MetricCard
           label="ACTIVE PROJECTS"
-          value={String(activeCount)}
-          helper={`${alerts.filter((alert) => alert.category === "finish-slipping").length} forecast to finish late`}
+          value={String(summary.activeProjects)}
+          helper={`${summary.lateProjects} forecast to finish late`}
         />
         <MetricCard
           label="TOTAL BUDGET"
-          value={formatCurrency(totalBudget)}
+          value={formatCurrency(summary.totalBudget)}
           helper="From cost estimations"
         />
         <MetricCard
           label="TOTAL SPENT"
-          value={formatCurrency(totalSpent)}
-          helper={`${totalBudget > 0 ? Math.round((totalSpent / totalBudget) * 100) : 0}% of all budgets`}
-          progress={totalBudget > 0 ? (totalSpent / totalBudget) * 100 : 0}
+          value={formatCurrency(summary.totalSpent)}
+          helper={`${Math.round(summary.spentPercent)}% of all budgets`}
+          progress={summary.spentPercent}
         />
         <MetricCard
           label="AVERAGE PROGRESS"
-          value={`${avgProgress}%`}
+          value={`${Math.round(summary.averageProgress)}%`}
           helper="Weighted by budget"
         />
         <MetricCard
           label="OPEN ALERTS"
-          value={String(alerts.length)}
-          helper={`${criticalCount} critical · ${warningCount} warning`}
+          value={String(summary.openAlerts)}
+          helper={`${summary.criticalAlerts} critical · ${summary.warningAlerts} warning`}
         />
       </div>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(290px,344px))] gap-4 max-sm:grid-cols-1">
-        {snapshot.projects.map((project) => (
+        {projects.map((project) => (
           <ProjectCard
             key={project.id}
             project={project}
-            snapshot={snapshot}
-            onManage={() => onNavigate("management", project.id)}
-            onEstimate={() => onNavigate("estimation", project.id)}
+            onManage={() => goTo("management", project.id)}
+            onEstimate={() => goTo("estimation", project.id)}
           />
         ))}
       </div>
@@ -165,14 +115,8 @@ export function OverviewPage({
           }
         >
           <div className="flex min-h-18 flex-col gap-4 py-2">
-            {snapshot.projects.map((project) => {
-              const budget = projectBudget(
-                snapshot.estimates.find(
-                  (estimate) => estimate.projectId === project.id,
-                ),
-              );
-              const spent = projectSpent(project.id, snapshot.stages);
-              const max = Math.max(budget, spent, 1);
+            {projects.map((project) => {
+              const max = Math.max(project.budget, project.spent, 1);
               return (
                 <div
                   className="grid grid-cols-[70px_minmax(70px,1fr)_80px] items-center gap-3 max-sm:grid-cols-[45px_minmax(60px,1fr)_60px] max-sm:gap-2"
@@ -183,19 +127,19 @@ export function OverviewPage({
                     <div className="h-2 overflow-hidden rounded border border-blue-border bg-blue-light">
                       <span
                         className="block h-full bg-blue-fill"
-                        style={{ width: `${(budget / max) * 100}%` }}
+                        style={{ width: `${(project.budget / max) * 100}%` }}
                       />
                     </div>
                     <div className="h-1.5 overflow-hidden rounded bg-transparent">
                       <span
                         className="block h-full rounded bg-brand"
-                        style={{ width: `${(spent / max) * 100}%` }}
+                        style={{ width: `${(project.spent / max) * 100}%` }}
                       />
                     </div>
                   </div>
                   <div className="flex flex-col items-center text-[10px] text-muted max-sm:text-[9px]">
                     <strong className="font-medium text-primary">
-                      {formatCurrency(budget)}
+                      {formatCurrency(project.budget)}
                     </strong>
                     <small>budget</small>
                   </div>
@@ -207,16 +151,32 @@ export function OverviewPage({
         <Panel
           title="Critical alerts"
           action={
-            <Button size="sm" onClick={() => onNavigate("alerts")}>
+            <Button size="sm" onClick={() => goTo("alerts")}>
               Current project alerts
             </Button>
           }
         >
-          <p className="mt-7 mb-6 text-sm text-muted">
-            {alerts.length
-              ? alerts[0].message
-              : "No alerts. Budget and schedule are within limits."}
-          </p>
+          {criticalAlerts.length ? (
+            <div className="flex flex-col">
+              {criticalAlerts.map((alert, index) => (
+                <button
+                  type="button"
+                  className="flex cursor-pointer items-start gap-2.5 border-0 border-b border-line bg-transparent py-3 text-left text-sm text-muted last:border-0 hover:bg-surface-subtle"
+                  key={`${alert.projectId}-${alert.type}-${alert.stageId ?? index}`}
+                  onClick={() => goTo("alerts", alert.projectId)}
+                >
+                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-danger-strong" />
+                  <span>
+                    <strong className="text-primary">{alert.projectName}:</strong> {alert.title}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-7 mb-6 text-sm text-muted">
+              No critical alerts. Budget and schedule are within limits.
+            </p>
+          )}
         </Panel>
       </div>
       <Panel
@@ -232,7 +192,7 @@ export function OverviewPage({
             <thead>
               <tr>
                 <th>STAGE</th>
-                {snapshot.projects.map((project) => (
+                {projects.map((project) => (
                   <th className="text-right" key={project.id}>
                     {project.name}
                   </th>
@@ -240,38 +200,27 @@ export function OverviewPage({
               </tr>
             </thead>
             <tbody>
-              {aggregateStages
-                .filter((stage) => stage.projectId === snapshot.projects[0]?.id)
-                .map((stage) => (
-                  <tr key={stage.id}>
-                    <td>
-                      <span>{stage.name}</span>
-                      <small className="mt-1 block text-xs text-muted [direction:rtl] text-left">
-                        {stage.nameAr}
-                      </small>
-                    </td>
-                    {snapshot.projects.map((project) => {
-                      const projectStage = projectStages(
-                        project.id,
-                        snapshot.stages,
-                      ).find((item) => item.order === stage.order);
-                      const progress = projectStage
-                        ? projectProgressForStage(
-                            projectStage.completedFloors.length,
-                            project.floorCount,
-                          )
-                        : 0;
-                      return (
-                        <td
-                          className="text-right font-mono text-xs tabular-nums"
-                          key={project.id}
-                        >
-                          {progress}%
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
+              {stageMatrix.map((row) => (
+                <tr key={row.type}>
+                  <td>
+                    <span>{row.nameEn}</span>
+                    <small className="mt-1 block text-xs text-muted [direction:rtl] text-left">
+                      {row.nameAr}
+                    </small>
+                  </td>
+                  {projects.map((project) => {
+                    const cell = row.projects.find((entry) => entry.projectId === project.id);
+                    return (
+                      <td
+                        className="text-right font-mono text-xs tabular-nums"
+                        key={project.id}
+                      >
+                        {Math.round(cell?.progress ?? 0)}%
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
@@ -313,8 +262,4 @@ export function PageIntro({
       )}
     </div>
   );
-}
-
-function projectProgressForStage(completedFloors: number, floorCount: number) {
-  return floorCount ? Math.round((completedFloors / floorCount) * 100) : 0;
 }

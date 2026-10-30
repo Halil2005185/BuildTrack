@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react';
-import type { Project } from '../../types/project';
-import { Sidebar, type AppView } from './Sidebar';
+import { Sidebar, type AppView, type SidebarProject, type SidebarUser } from './Sidebar';
 
 interface AppShellProps {
   view: AppView;
   onNavigate: (view: AppView) => void;
-  projects: Project[];
+  projects: SidebarProject[];
   activeProjectId: string | null;
   onSelectProject: (id: string) => void;
+  user: SidebarUser | null;
+  onLogout: () => void;
   children: ReactNode;
 }
 

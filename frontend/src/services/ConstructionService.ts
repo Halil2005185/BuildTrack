@@ -1,9 +1,9 @@
 import type { AlertRules } from "../types/alert";
 import type { ApplicationSnapshot } from "../types/application";
 import type { EstimateItemInput, EstimateItemUpdate } from "../types/estimate";
-import type { CreateProjectInput, UpdateProjectInput } from "../types/project";
-import type { CreateReportInput } from "../types/report";
-import type { StageUpdate } from "../types/stage";
+import type { LegacyCreateProjectInput as CreateProjectInput, LegacyUpdateProjectInput as UpdateProjectInput } from "../types/legacy";
+import type { LegacyCreateReportInput as CreateReportInput } from "../types/legacy";
+import type { StageUpdate } from "../types/legacy";
 import type { ConstructionRepository } from "../repositories/contracts/ConstructionRepository";
 
 export class ConstructionService {

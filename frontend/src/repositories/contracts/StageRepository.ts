@@ -1,4 +1,4 @@
-import type { StageUpdate } from '../../types/stage';
+import type { StageUpdate } from '../../types/legacy';
 
 export interface StageRepository {
   updateStage(stageId: string, input: StageUpdate): Promise<void>;
