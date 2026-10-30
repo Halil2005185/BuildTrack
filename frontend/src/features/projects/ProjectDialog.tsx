@@ -22,10 +22,16 @@ export function ProjectDialog({ project, onClose, onSave }: ProjectDialogProps) 
   const [floorCount, setFloorCount] = useState(project?.floorCount ?? 1);
   const [startDate, setStartDate] = useState(project?.startDate ?? dateInputValue());
   const [plannedFinishDate, setPlannedFinishDate] = useState(project?.plannedFinishDate ?? '');
+  const [error, setError] = useState('');
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await onSave({ name: name.trim(), location: location.trim(), client: client.trim(), floorCount, startDate, plannedFinishDate });
+    setError('');
+    try {
+      await onSave({ name: name.trim(), location: location.trim(), client: client.trim(), floorCount, startDate, plannedFinishDate });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not save this project.');
+    }
   }
 
   return (
@@ -45,7 +51,7 @@ export function ProjectDialog({ project, onClose, onSave }: ProjectDialogProps) 
         </label>
         <label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-muted [&_input]:h-10 [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-md [&_input]:border [&_input]:border-line [&_input]:bg-surface [&_input]:px-3 [&_input]:text-sm [&_input]:font-normal [&_input]:text-primary [&_input::placeholder]:text-muted">
           <span>Number of floors</span>
-          <input type="number" min="1" step="1" required value={floorCount} onChange={(event) => setFloorCount(Number(event.target.value))} />
+          <input type="number" min="1" step="1" required value={floorCount} onChange={(event) => { setFloorCount(Number(event.target.value)); setError(''); }} />
         </label>
         <label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-muted [&_input]:h-10 [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-md [&_input]:border [&_input]:border-line [&_input]:bg-surface [&_input]:px-3 [&_input]:text-sm [&_input]:font-normal [&_input]:text-primary [&_input::placeholder]:text-muted">
           <span>Start date</span>
@@ -55,6 +61,7 @@ export function ProjectDialog({ project, onClose, onSave }: ProjectDialogProps) 
           <span>Planned finish</span>
           <input type="date" required value={plannedFinishDate} onChange={(event) => setPlannedFinishDate(event.target.value)} />
         </label>
+        {error && <p className="col-span-full m-0 text-xs text-danger" role="alert">{error}</p>}
       </div>
     </Modal>
   );

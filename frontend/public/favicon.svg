@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <clipPath id="rounded">
+      <rect width="64" height="64" rx="12" />
+    </clipPath>
+    <pattern id="stripes" width="24" height="24" patternTransform="rotate(130)" patternUnits="userSpaceOnUse">
+      <rect width="12" height="24" fill="#ed6b0b" />
+      <rect x="12" width="12" height="24" fill="#101b2b" />
+    </pattern>
+  </defs>
+  <rect width="64" height="64" fill="#101b2b" clip-path="url(#rounded)" />
+  <rect width="64" height="64" fill="url(#stripes)" clip-path="url(#rounded)" />
+</svg>
