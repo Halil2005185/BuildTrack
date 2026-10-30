@@ -53,18 +53,6 @@ export default function App() {
     setActiveProjectId(remaining[0]?.id ?? null);
     setView("overview");
   }
-  async function clearAllData() {
-    if (
-      !window.confirm(
-        "Clear all current in-memory project data? Refreshing the page restores the sample data.",
-      )
-    )
-      return;
-    await service.clearAllData();
-    setActiveProjectId(null);
-    setView("overview");
-  }
-
   const page = (() => {
     switch (view) {
       case "estimation":
@@ -114,7 +102,6 @@ export default function App() {
         projects={snapshot.projects}
         activeProjectId={activeProject?.id ?? null}
         onSelectProject={setActiveProjectId}
-        onClearData={() => void clearAllData()}
       >
         {page}
       </AppShell>

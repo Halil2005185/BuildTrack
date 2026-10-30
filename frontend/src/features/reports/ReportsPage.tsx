@@ -53,7 +53,7 @@ export function ReportsPage({ project, onCreateProject }: ReportsPageProps) {
 
   return (
     <div className="flex flex-col gap-5 max-sm:gap-3.5">
-      <PageIntro eyebrow="REPORTS" title={activeProject.name} subtitle={`${activeProject.location || '—'}　 Client: ${activeProject.client || '—'}　 ${activeProject.floorCount} floors　 ${formatDate(activeProject.startDate)} → ${formatDate(activeProject.plannedFinishDate)}`} />
+      <PageIntro eyebrow="REPORTS" title={activeProject.name} subtitle={`${activeProject.location || '—'} · Client: ${activeProject.client || '—'} · ${activeProject.floorCount} floors · ${formatDate(activeProject.startDate)} → ${formatDate(activeProject.plannedFinishDate)}`} />
 
       <Panel title="Engineer site reports" description="The engineer writes the report here; the owner reads it below." contentClassName="">
         <form onSubmit={publishReport} className="flex flex-col gap-3">

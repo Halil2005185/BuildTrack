@@ -8,7 +8,6 @@ interface AppShellProps {
   projects: Project[];
   activeProjectId: string | null;
   onSelectProject: (id: string) => void;
-  onClearData: () => void;
   children: ReactNode;
 }
 

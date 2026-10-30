@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Panel } from '../../components/ui/Panel';
 import { formatDate, projectAlerts } from '../../domain/calculations';
 import { useConstructionApp } from '../../hooks/useConstructionApp';
@@ -18,11 +18,6 @@ export function AlertsPage({ project, onCreateProject }: AlertsPageProps) {
   const alerts = snapshot.projects.flatMap((entry) => projectAlerts(entry, snapshot));
   const projectAlertsForView = project ? alerts.filter((alert) => alert.projectId === project.id) : alerts;
 
-  useEffect(() => {
-    setBudgetThreshold(String(snapshot.alertRules.budgetWarningPercent));
-    setScheduleThreshold(String(snapshot.alertRules.scheduleWarningPoints));
-  }, [snapshot.alertRules]);
-
   if (!project) {
     return <div className="flex flex-col gap-5 max-sm:gap-3.5"><PageIntro eyebrow="ALERTS" title="No project selected" /><NoProjectState onCreate={onCreateProject} /></div>;
   }
@@ -31,15 +26,23 @@ export function AlertsPage({ project, onCreateProject }: AlertsPageProps) {
   const warningCount = projectAlertsForView.filter((alert) => alert.severity === 'warning').length;
 
   function saveRules() {
+    const budgetInput = Number(budgetThreshold);
+    const scheduleInput = Number(scheduleThreshold);
+    const parsedBudgetThreshold = Number.isFinite(budgetInput) ? budgetInput : 0;
+    const parsedScheduleThreshold = Number.isFinite(scheduleInput) ? scheduleInput : 0;
+    const nextBudgetThreshold = Math.min(100, Math.max(0, parsedBudgetThreshold));
+    const nextScheduleThreshold = Math.max(0, parsedScheduleThreshold);
+    setBudgetThreshold(String(nextBudgetThreshold));
+    setScheduleThreshold(String(nextScheduleThreshold));
     void service.updateAlertRules({
-      budgetWarningPercent: Number(budgetThreshold || 0),
-      scheduleWarningPoints: Number(scheduleThreshold || 0),
+      budgetWarningPercent: nextBudgetThreshold,
+      scheduleWarningPoints: nextScheduleThreshold,
     });
   }
 
   return (
     <div className="flex flex-col gap-5 max-sm:gap-3.5">
-      <PageIntro eyebrow="ALERTS" title={project.name} subtitle={`${project.location || '—'}　 Client: ${project.client || '—'}　 ${project.floorCount} floors　 ${formatDate(project.startDate)} → ${formatDate(project.plannedFinishDate)}`} />
+      <PageIntro eyebrow="ALERTS" title={project.name} subtitle={`${project.location || '—'} · Client: ${project.client || '—'} · ${project.floorCount} floors · ${formatDate(project.startDate)} → ${formatDate(project.plannedFinishDate)}`} />
 
       <Panel title="Open alerts" action={<div className="flex gap-2 max-sm:flex-wrap"><span className="inline-flex items-center rounded-full bg-danger-light px-2 py-1 text-[10px] font-bold text-danger">{criticalCount} critical</span><span className="inline-flex items-center rounded-full bg-warning-light px-2 py-1 text-[10px] font-bold text-warning">{warningCount} warning</span></div>}>
         {projectAlertsForView.length ? (

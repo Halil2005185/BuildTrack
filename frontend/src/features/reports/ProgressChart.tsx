@@ -1,14 +1,22 @@
 import type { Project } from '../../types/project';
 import type { Stage } from '../../types/stage';
-import { projectProgress } from '../../domain/calculations';
-import { stageDefinitions } from '../../data/mock/stages';
 
 export function ProgressChart({ project, stages }: { project: Project; stages: Stage[] }) {
-  const progress = projectProgress(project, stages);
   const plannedPoints = '0,150 80,145 160,140 240,130 320,118 400,100 480,76 560,46 640,22 720,8';
-  const actualPoints = stages.map((_, index) => {
-    const x = 720 * ((index + 1) / stageDefinitions.length);
-    const y = 150 - (progress * 1.42);
+  const orderedStages = [...stages].sort((a, b) => a.order - b.order);
+  const totalWork = orderedStages.length * Math.max(project.floorCount, 0);
+  const completedWorkByStage = orderedStages.map((stage) =>
+    new Set(stage.completedFloors.filter(
+      (floor) => floor >= 1 && floor <= project.floorCount,
+    )).size,
+  );
+  const actualPoints = completedWorkByStage.map((_, index) => {
+    const completedWork = completedWorkByStage
+      .slice(0, index + 1)
+      .reduce((total, work) => total + work, 0);
+    const progress = totalWork > 0 ? (completedWork / totalWork) * 100 : 0;
+    const x = 720 * ((index + 1) / orderedStages.length);
+    const y = 160 - (progress * 1.42);
     return `${x},${y}`;
   }).join(' ');
 
@@ -23,9 +31,10 @@ export function ProgressChart({ project, stages }: { project: Project; stages: S
           })}
           <line x1="90" x2="90" y1="18" y2="160" stroke="var(--color-danger-strong)" strokeWidth="1.5" />
           <polyline points={plannedPoints} transform="translate(28 0)" fill="none" stroke="var(--color-blue)" strokeWidth="2.5" />
-          <polyline points={`28,${160 - progress * 1.42} ${actualPoints}`} fill="none" stroke="var(--color-brand)" strokeWidth="2.5" />
+          <polyline points={`0,160 ${actualPoints}`} transform="translate(28 0)" fill="none" stroke="var(--color-brand)" strokeWidth="2.5" />
         </svg>
       </div>
     </div>
   );
 }
+

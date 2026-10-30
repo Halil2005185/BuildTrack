@@ -22,6 +22,18 @@ export class ConstructionService {
     });
   }
   updateProject(projectId: string, input: UpdateProjectInput) {
+    if (input.floorCount !== undefined) {
+      const highestCompletedFloor = this.repository
+        .getSnapshot()
+        .stages.filter((stage) => stage.projectId === projectId)
+        .flatMap((stage) => stage.completedFloors)
+        .reduce((highest, floor) => Math.max(highest, floor), 0);
+      if (highestCompletedFloor > input.floorCount) {
+        throw new Error(
+          `Floor ${highestCompletedFloor} has completion recorded. Uncheck floors above ${input.floorCount} in Project Management before lowering the floor count.`,
+        );
+      }
+    }
     return this.repository.updateProject(projectId, input);
   }
   deleteProject(projectId: string) {
