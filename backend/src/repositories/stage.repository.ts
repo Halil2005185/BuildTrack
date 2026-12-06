@@ -6,13 +6,13 @@ type Db = pg.Pool | pg.PoolClient;
 
 const STAGE_SELECT = `
     SELECT
-    s.id, s.type, s.name_en, s.name_ar, s.is_main, s.stage_order,
+    s.id, s.type, s.name_en, s.name_ar, s.is_main, s.is_site, s.stage_order,
     s.start_date::text AS start_date,
     s.end_date::text   AS end_date,
     COALESCE((SELECT SUM(c.amount) FROM stage_costs c WHERE c.stage_id = s.id), 0)::float8 AS spent,
     COALESCE((
     SELECT json_agg(
-        json_build_object('floor', f.floor_number, 'isDone', f.is_done, 'doneAt', f.done_at)
+        json_build_object('buildingId', f.building_id, 'floor', f.floor_number, 'isDone', f.is_done, 'doneAt', f.done_at)
         ORDER BY f.floor_number
     )
     FROM stage_floors f WHERE f.stage_id = s.id
@@ -63,29 +63,37 @@ export async function nameTaken(projectId: string, nameEn: string, exceptStageId
     return rows.length > 0;
 }
 
-// Adds a custom stage at the end of the list, with one unfinished row per project floor.
+// Adds a custom stage at the end of the list, with its unfinished rows:
+// one per floor of every building, or a single row (no building, level 0) for a site stage.
 export async function insertStage(
     db: Db,
     projectId: string,
-    floors: number,
-    data: { nameEn: string; nameAr: string; isMain: boolean; startDate: string; endDate: string }
+    data: { nameEn: string; nameAr: string; isMain: boolean; isSite: boolean; startDate: string; endDate: string }
 ): Promise<string> {
     const { rows } = await db.query<{ id: string }>(
-        `INSERT INTO stages (project_id, type, name_en, name_ar, is_main, stage_order, start_date, end_date)
+        `INSERT INTO stages (project_id, type, name_en, name_ar, is_main, is_site, stage_order, start_date, end_date)
         VALUES (
-            $1, NULL, $2, $3, $4,
+            $1, NULL, $2, $3, $4, $5,
             (SELECT COALESCE(MAX(stage_order), 0) + 1 FROM stages WHERE project_id = $1),
-            $5, $6
+            $6, $7
         )
         RETURNING id`,
-        [projectId, data.nameEn, data.nameAr, data.isMain, data.startDate, data.endDate]
+        [projectId, data.nameEn, data.nameAr, data.isMain, data.isSite, data.startDate, data.endDate]
     );
     const stageId = rows[0].id;
-    await db.query(
-        `INSERT INTO stage_floors (stage_id, floor_number)
-        SELECT $1, g.n FROM generate_series(1, $2::int) AS g(n)`,
-        [stageId, floors]
-    );
+
+    if (data.isSite) {
+        await db.query(`INSERT INTO stage_floors (stage_id, building_id, floor_number) VALUES ($1, NULL, 0)`, [stageId]);
+    } else {
+        await db.query(
+            `INSERT INTO stage_floors (stage_id, building_id, floor_number)
+            SELECT $1, b.id, g.n
+            FROM buildings b
+            CROSS JOIN generate_series(-b.basements, b.floors - 1) AS g(n)
+            WHERE b.project_id = $2`,
+            [stageId, projectId]
+        );
+    }
     return stageId;
 }
 
@@ -121,18 +129,20 @@ export async function deleteStage(db: Db, projectId: string, stageId: string): P
 
 
 // Sets the given floors of a stage to finished / not finished.
+// Each floor is a building id (null for a site stage) plus a floor level.
 export async function setFloorsStatus(
-    db: Db, stageId: string, floorNumbers: number[], isDone: boolean, userId: string
+    db: Db, stageId: string, floors: { buildingId: string | null; floor: number }[], isDone: boolean, userId: string
 ) {
-    if (floorNumbers.length === 0) return;
-    await db.query(
-        `UPDATE stage_floors
-        SET is_done = $1,
-        done_at = CASE WHEN $1 THEN COALESCE(done_at, NOW()) ELSE NULL END,
-        done_by = CASE WHEN $1 THEN COALESCE(done_by, $2::uuid) ELSE NULL END
-        WHERE stage_id = $3 AND floor_number = ANY($4::int[])`,
-        [isDone, userId, stageId, floorNumbers]
-    );
+    for (const f of floors) {
+        await db.query(
+            `UPDATE stage_floors
+            SET is_done = $1,
+            done_at = CASE WHEN $1 THEN COALESCE(done_at, NOW()) ELSE NULL END,
+            done_by = CASE WHEN $1 THEN COALESCE(done_by, $2::uuid) ELSE NULL END
+            WHERE stage_id = $3 AND building_id IS NOT DISTINCT FROM $4::uuid AND floor_number = $5`,
+            [isDone, userId, stageId, f.buildingId, f.floor]
+        );
+    }
 }
 
 

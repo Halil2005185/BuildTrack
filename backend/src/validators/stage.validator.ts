@@ -11,7 +11,8 @@ export const stageParams = z.object({
 });
 
 export const floorParams = stageParams.extend({
-    floorNumber: z.coerce.number().int().min(1, "Invalid floor number"),   
+    // Floor level: -1 = B1, 0 = Ground (and the one row of a site stage), 1, 2, ...
+    floorNumber: z.coerce.number().int("Invalid floor number").min(-10, "Invalid floor number").max(199, "Invalid floor number"),
 });
 
 export const costParams = stageParams.extend({
@@ -27,10 +28,12 @@ export const createStageSchema = z
         nameEn,
         nameAr: nameAr.default(""),
         isMain: z.boolean().default(false),
+        isSite: z.boolean().default(false),   // whole-site work: one checkbox, no floors
         startDate: dateString,
         endDate: dateString,
     })
-    .refine((d) => d.endDate >= d.startDate, { message: "End date must be after start date", path: ["endDate"] });
+    .refine((d) => d.endDate >= d.startDate, { message: "End date must be after start date", path: ["endDate"] })
+    .refine((d) => !(d.isMain && d.isSite), { message: "A site stage can't be a main stage", path: ["isMain"] });
 
 export const updateStageSchema = z
     .object({
@@ -48,8 +51,11 @@ export const reorderStagesSchema = z.object({
     stageIds: z.array(uuid("stage")).min(1, "Send the stage ids in the new order"),
 });
 
+// buildingId: which building's floor (not needed for a site stage).
+// For "mark all", leave it out to change every building.
 export const floorStatusSchema = z.object({
     isDone: z.boolean({ message: "isDone must be true or false" }),
+    buildingId: uuid("building").optional(),
 });
 
 export const createCostSchema = z.object({

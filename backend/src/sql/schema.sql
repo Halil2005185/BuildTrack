@@ -34,7 +34,6 @@ INSERT INTO projects (
     name,
     location,
     client,
-    floors,
     start_date,
     end_date,
     contingency,
@@ -45,7 +44,6 @@ VALUES (
     'BuildTrack Project',
     'Istanbul, Turkey',
     'ABC Construction',
-    10,
     '2026-11-01',
     '2027-11-01',
     10,
@@ -58,7 +56,6 @@ CREATE TABLE projects (
     name VARCHAR(150) NOT NULL,
     location VARCHAR(200) NOT NULL,
     client VARCHAR(150) NOT NULL,
-    floors INTEGER NOT NULL CHECK (floors > 0),
     start_date DATE NOT NULL,
     end_date DATE NOT NULL,
     contingency NUMERIC(5, 2) NOT NULL DEFAULT 10
@@ -70,6 +67,19 @@ CREATE TABLE projects (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT end_after_start CHECK (end_date > start_date)
 );
+
+-- A project is a site with one or more buildings.
+-- Floor levels of a building: -2 = B2, -1 = B1 (basements), 0 = Ground, 1, 2, ...
+CREATE TABLE buildings (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    project_id UUID NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+    name VARCHAR(100) NOT NULL,
+    floors SMALLINT NOT NULL CHECK (floors BETWEEN 1 AND 200),       -- above ground, ground included
+    basements SMALLINT NOT NULL DEFAULT 0 CHECK (basements BETWEEN 0 AND 10),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_buildings_project ON buildings (project_id);
 
 SELECT * FROM projects;
 

@@ -20,6 +20,7 @@ CREATE TABLE stages (
     name_en VARCHAR(100) NOT NULL,
     name_ar VARCHAR(100) NOT NULL DEFAULT '',
     is_main BOOLEAN NOT NULL DEFAULT FALSE,     -- structure stage: finished in order, floor by floor
+    is_site BOOLEAN NOT NULL DEFAULT FALSE,     -- whole-site work (roads, fences): one checkbox, no floors
     stage_order SMALLINT NOT NULL CHECK (stage_order >= 1),
     start_date DATE NOT NULL,
     end_date DATE NOT NULL,
@@ -39,11 +40,12 @@ SELECT * FROM stages;
 CREATE TABLE stage_floors (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid (),
     stage_id UUID NOT NULL REFERENCES stages (id) ON DELETE CASCADE,
-    floor_number INTEGER NOT NULL CHECK (floor_number > 0),
+    building_id UUID REFERENCES buildings (id) ON DELETE CASCADE,   -- NULL for the one row of a site stage
+    floor_number INTEGER NOT NULL,                                  -- level: -1 = B1, 0 = Ground, 1, 2, ...
     is_done BOOLEAN NOT NULL DEFAULT FALSE,
     done_at TIMESTAMPTZ,
     done_by UUID REFERENCES users (id) ON DELETE SET NULL,
-    CONSTRAINT unique_floor_per_stage UNIQUE (stage_id, floor_number),
+    CONSTRAINT unique_floor_per_stage UNIQUE NULLS NOT DISTINCT (stage_id, building_id, floor_number),
     CONSTRAINT done_at_matches CHECK (
         (
             is_done = TRUE

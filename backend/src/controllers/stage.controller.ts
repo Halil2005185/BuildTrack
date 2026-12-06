@@ -41,18 +41,18 @@ export const update = asyncHandler(async (req: Request, res: Response) => {
     res.json({ stage: await stageService.updateStage(req.user!, projectId, stageId, data) });
 });
 
-// PATCH /stages/:stageId/floors/:floorNumber
+// PATCH /stages/:stageId/floors/:floorNumber   { isDone, buildingId }
 export const setFloor = asyncHandler(async (req: Request, res: Response) => {
     const { projectId, stageId, floorNumber } = floorParams.parse(req.params);
-    const { isDone } = floorStatusSchema.parse(req.body);
-    res.json({ stage: await stageService.setFloor(req.user!, projectId, stageId, floorNumber, isDone) });
+    const { isDone, buildingId } = floorStatusSchema.parse(req.body);
+    res.json({ stage: await stageService.setFloor(req.user!, projectId, stageId, buildingId ?? null, floorNumber, isDone) });
 });
 
-// PATCH /stages/:stageId/floors
+// PATCH /stages/:stageId/floors   { isDone, buildingId? }  (mark all / clear)
 export const setAllFloors = asyncHandler(async (req: Request, res: Response) => {
     const { projectId, stageId } = stageParams.parse(req.params);
-    const { isDone } = floorStatusSchema.parse(req.body);
-    res.json(await stageService.setAllFloors(req.user!, projectId, stageId, isDone));
+    const { isDone, buildingId } = floorStatusSchema.parse(req.body);
+    res.json(await stageService.setAllFloors(req.user!, projectId, stageId, isDone, buildingId));
 });
 
 // GET /stages/:stageId/costs

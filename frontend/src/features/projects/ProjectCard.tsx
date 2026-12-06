@@ -1,3 +1,4 @@
+import { siteSize } from '../../utils/floors';
 import { formatCurrency, formatDate } from '../../utils/format';
 import type { ProjectCard as ProjectCardData } from '../../types/dashboard';
 import { Button } from '../../components/ui/Button';
@@ -24,7 +25,7 @@ export function ProjectCard({ project, onManage, onEstimate }: ProjectCardProps)
         <h3 className="mt-px mb-0 text-base font-bold">{project.name}</h3>
         <span className={`inline-flex items-center rounded-full px-2 py-1 text-[10px] leading-none font-bold ${health.classes}`}>{health.label}</span>
       </div>
-      <p className="mt-1 mb-4 text-xs text-muted">{project.location || '—'} <span className="px-1">·</span> {project.floors} {project.floors === 1 ? 'floor' : 'floors'}</p>
+      <p className="mt-1 mb-4 text-xs text-muted">{project.location || '—'} <span className="px-1">·</span> {siteSize(project)}</p>
       <div className="mb-1.5 flex items-center justify-between">
         <span className="text-[10px] leading-tight font-bold tracking-[.11em] text-muted">PROGRESS</span>
         <span className="font-mono text-xs tabular-nums">{progress}% <span className="text-muted">/ plan {Math.round(project.plannedProgress)}%</span></span>

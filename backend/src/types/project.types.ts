@@ -3,7 +3,8 @@ export interface Project {
     name: string;
     location: string;
     client: string;
-    floors: number;
+    floors: number;          // all floor levels of all buildings, basements included
+    buildings: number;       // how many buildings the site has
     start_date: string;      
     end_date: string;
     contingency: number;

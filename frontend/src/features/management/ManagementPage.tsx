@@ -15,6 +15,8 @@ import { PageIntro } from '../../components/ui/PageIntro';
 import { NoProjectState } from '../projects/NoProjectState';
 import { ScheduleChart } from './ScheduleChart';
 import { StageTable } from './StageTable';
+import { BuildingTabs } from './BuildingTabs';
+import { siteSize } from '../../utils/floors';
 
 export function ManagementPage() {
   const { projectId } = useParams();
@@ -40,6 +42,8 @@ function ManagementContent({ projectId }: { projectId: string }) {
   const [deleteError, setDeleteError] = useState('');
   // The stage clicked in the Schedule. `clickedAt` makes clicking the same stage again work too.
   const [selectedStage, setSelectedStage] = useState<{ stageId: string; clickedAt: number } | null>(null);
+  // The building whose floors are shown in the stage table.
+  const [buildingId, setBuildingId] = useState('');
 
   if (project.isPending || stages.isPending) {
     return <div className="flex flex-col gap-5 max-sm:gap-3.5"><PageIntro eyebrow="PROJECT MANAGEMENT" title="Project management" /><LoadingState label="Loading stages…" /></div>;
@@ -54,7 +58,9 @@ function ManagementContent({ projectId }: { projectId: string }) {
   }
 
   const activeProject = project.data;
-  const { summary } = stages.data;
+  const { summary, buildings } = stages.data;
+  // The picked building, or the first one (also when the picked one was deleted).
+  const building = buildings.find((b) => b.id === buildingId) ?? buildings[0] ?? null;
   const forecast = health.data?.forecast;
   const progress = Math.round(summary.overallProgress);
   const spentPercent = summary.budget > 0 ? (summary.spent / summary.budget) * 100 : 0;
@@ -73,7 +79,7 @@ function ManagementContent({ projectId }: { projectId: string }) {
       <PageIntro
         eyebrow="PROJECT MANAGEMENT"
         title={activeProject.name}
-        subtitle={`${activeProject.location || '—'} Client: ${activeProject.client || '—'} ${activeProject.floors} floors ${formatDate(activeProject.start_date)} → ${formatDate(activeProject.end_date)}`}
+        subtitle={`${activeProject.location || '—'} Client: ${activeProject.client || '—'} ${siteSize(activeProject)} ${formatDate(activeProject.start_date)} → ${formatDate(activeProject.end_date)}`}
         action={canEdit ? <div className="flex gap-2 max-sm:w-full max-sm:[&>button]:flex-1"> <Button onClick={() => openEditProject(activeProject)}>Edit project</Button><Button variant="danger" icon={<Trash2 size={16} aria-hidden />} onClick={removeProject} disabled={deleteProject.isPending}>{deleteProject.isPending ? 'Deleting…' : 'Delete project'}</Button></div> : undefined}
       />
       {deleteError && <p className="m-0 text-xs text-danger" role="alert">{deleteError}</p>}
@@ -93,9 +99,10 @@ function ManagementContent({ projectId }: { projectId: string }) {
       </div>
       <Panel
         title="Stages"
-        description={`${activeProject.floors} floors. Open a stage's floors and tick each finished floor; progress updates automatically. Use “Add cost” to record money spent, and “Add stage” for work beyond the standard stages.`}
+        description="Pick a building, open a stage's floors and tick each finished floor; progress updates automatically. Use “Add cost” to record money spent, and “Add stage” for work beyond the standard stages (or for site work like roads and fences)."
       >
-        <StageTable projectId={activeProject.id} stages={stages.data.stages} canEdit={canEdit} canRecordWork={canRecordWork} projectStart={activeProject.start_date} projectEnd={activeProject.end_date} selectedStage={selectedStage} />
+        <BuildingTabs projectId={activeProject.id} buildings={buildings} stages={stages.data.stages} selectedId={building?.id ?? ''} onSelect={setBuildingId} canEdit={canEdit} />
+        <StageTable projectId={activeProject.id} stages={stages.data.stages} building={building} canEdit={canEdit} canRecordWork={canRecordWork} projectStart={activeProject.start_date} projectEnd={activeProject.end_date} selectedStage={selectedStage} />
       </Panel>
       <Panel title="Schedule" action={<div className="flex items-center gap-3.5 whitespace-nowrap text-xs text-muted max-sm:gap-2 max-sm:text-[10px]"><span className="inline-flex items-center gap-1.5"><i className="inline-block h-2 w-3 rounded-sm border border-blue bg-blue-light" />Planned span</span><span className="inline-flex items-center gap-1.5"><i className="inline-block h-2 w-3 rounded-sm border border-brand bg-brand" />Completed share</span><span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-0.5 border-0 border-l-2 border-solid border-l-[var(--color-danger-strong)] bg-transparent" />Today</span></div>}>
         <ScheduleChart project={activeProject} stages={stages.data.stages} onSelectStage={(stageId) => setSelectedStage({ stageId, clickedAt: Date.now() })} />

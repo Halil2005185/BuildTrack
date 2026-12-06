@@ -1,3 +1,4 @@
+import { siteSize } from '../../utils/floors';
 import { useState, type FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
@@ -88,7 +89,7 @@ function ReportsContent({ projectId }: { projectId: string }) {
 
   return (
     <div className="flex flex-col gap-5 max-sm:gap-3.5">
-      <PageIntro eyebrow="REPORTS" title={activeProject.name} subtitle={`${activeProject.location || '—'} · Client: ${activeProject.client || '—'} · ${activeProject.floors} floors · ${formatDate(activeProject.start_date)} → ${formatDate(activeProject.end_date)}`} />
+      <PageIntro eyebrow="REPORTS" title={activeProject.name} subtitle={`${activeProject.location || '—'} · Client: ${activeProject.client || '—'} · ${siteSize(activeProject)} · ${formatDate(activeProject.start_date)} → ${formatDate(activeProject.end_date)}`} />
 
       {canWrite && (
         <Panel title="Engineer site reports" description="The engineer writes the report here; the owner reads it below." contentClassName="">

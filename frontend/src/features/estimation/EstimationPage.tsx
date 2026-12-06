@@ -1,3 +1,4 @@
+import { siteSize } from '../../utils/floors';
 import { useState, type FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
@@ -121,7 +122,7 @@ function EstimationContent({ projectId }: { projectId: string }) {
 
   return (
     <div className="flex flex-col gap-5 max-sm:gap-3.5">
-      <PageIntro eyebrow="COST & QUANTITY ESTIMATION" title={activeProject.name} subtitle={`${activeProject.location || '—'} · ${activeProject.floors} floors · ${activeProject.client ? `Client: ${activeProject.client}` : 'No client set'}`} />
+      <PageIntro eyebrow="COST & QUANTITY ESTIMATION" title={activeProject.name} subtitle={`${activeProject.location || '—'} · ${siteSize(activeProject)} · ${activeProject.client ? `Client: ${activeProject.client}` : 'No client set'}`} />
       <div className="grid grid-cols-4 gap-4 max-[980px]:grid-cols-2 max-sm:gap-2.5">
         <MetricCard label="ITEMS ADDED BY YOU" value={String(summary.itemCount)} helper="Added by you" />
         <MetricCard label="ESTIMATED COST" value={formatCurrency(summary.estimatedCost)} helper="Sum of all items" />

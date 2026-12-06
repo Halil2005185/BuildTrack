@@ -1,3 +1,4 @@
+import { siteSize } from '../../utils/floors';
 import { useParams } from 'react-router-dom';
 import { Panel } from '../../components/ui/Panel';
 import { ErrorState, LoadingState } from '../../components/ui/QueryState';
@@ -42,7 +43,7 @@ function AlertsContent({ projectId }: { projectId: string }) {
 
   return (
     <div className="flex flex-col gap-5 max-sm:gap-3.5">
-      <PageIntro eyebrow="ALERTS" title={activeProject.name} subtitle={`${activeProject.location || '—'} · Client: ${activeProject.client || '—'} · ${activeProject.floors} floors · ${formatDate(activeProject.start_date)} → ${formatDate(activeProject.end_date)}`} />
+      <PageIntro eyebrow="ALERTS" title={activeProject.name} subtitle={`${activeProject.location || '—'} · Client: ${activeProject.client || '—'} · ${siteSize(activeProject)} · ${formatDate(activeProject.start_date)} → ${formatDate(activeProject.end_date)}`} />
 
       <Panel title="Open alerts" action={<div className="flex gap-2 max-sm:flex-wrap"><span className="inline-flex items-center rounded-full bg-danger-light px-2 py-1 text-[10px] font-bold text-danger">{criticalCount} critical</span><span className="inline-flex items-center rounded-full bg-warning-light px-2 py-1 text-[10px] font-bold text-warning">{warningCount} warning</span></div>}>
         {alerts.length ? (

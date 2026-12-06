@@ -1,4 +1,5 @@
 export interface StageFloor {
+    buildingId: string | null;   // null for the one row of a site stage
     floor: number;
     isDone: boolean;
     doneAt: string | null;
@@ -10,6 +11,7 @@ export interface StageRow {
     name_en: string;
     name_ar: string;
     is_main: boolean;
+    is_site: boolean;        // whole-site work: one checkbox, no floors
     stage_order: number;
     start_date: string;
     end_date: string;

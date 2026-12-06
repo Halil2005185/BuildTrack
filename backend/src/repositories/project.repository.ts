@@ -7,7 +7,9 @@ type Db = pg.Pool | pg.PoolClient;
 
 const PROJECT_SELECT = `
     SELECT
-    p.id, p.name, p.location, p.client, p.floors,
+    p.id, p.name, p.location, p.client,
+    COALESCE(bl.floors, 0)::int AS floors,
+    COALESCE(bl.buildings, 0)::int AS buildings,
     p.start_date::text AS start_date,
     p.end_date::text   AS end_date,
     p.contingency::float8 AS contingency,
@@ -30,6 +32,10 @@ const PROJECT_SELECT = `
     FROM stage_floors f JOIN stages s ON s.id = f.stage_id
     WHERE s.project_id = p.id
     ) fl ON TRUE
+    LEFT JOIN LATERAL (
+    SELECT COUNT(*) AS buildings, SUM(b.floors + b.basements) AS floors
+    FROM buildings b WHERE b.project_id = p.id
+    ) bl ON TRUE
 `;
 
 
@@ -60,16 +66,16 @@ export async function findProjectById(id: string, db: Db = pool): Promise<Projec
 export async function insertProject(
     db: Db,
     data: {
-        name: string; location: string; client: string; floors: number;
+        name: string; location: string; client: string;
         startDate: string; endDate: string; contingency: number;
         ownerId: string | null; createdBy: string; companyId: string;
     }
 ): Promise<string> {
     const { rows } = await db.query<{ id: string }>(
-        `INSERT INTO projects (name, location, client, floors, start_date, end_date, contingency, owner_id, created_by, company_id)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        `INSERT INTO projects (name, location, client, start_date, end_date, contingency, owner_id, created_by, company_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
         RETURNING id`,
-        [data.name, data.location, data.client, data.floors, data.startDate,
+        [data.name, data.location, data.client, data.startDate,
         data.endDate, data.contingency, data.ownerId, data.createdBy, data.companyId]
     );
     return rows[0].id;
@@ -92,33 +98,10 @@ export async function insertStages(db: Db, projectId: string, stages: NewStage[]
     );
 }
 
-export async function insertFloorsForProject(db: Db, projectId: string, fromFloor: number, toFloor: number) {
-    await db.query(
-        `INSERT INTO stage_floors (stage_id, floor_number)
-        SELECT s.id, g.n
-        FROM stages s
-        CROSS JOIN generate_series($2::int, $3::int) AS g(n)
-        WHERE s.project_id = $1
-        ON CONFLICT (stage_id, floor_number) DO NOTHING`,
-        [projectId, fromFloor, toFloor]
-    );
-}
-
-export async function deleteFloorsAbove(db: Db, projectId: string, floors: number) {
-    await db.query(
-        `DELETE FROM stage_floors f
-        USING stages s
-        WHERE f.stage_id = s.id AND s.project_id = $1 AND f.floor_number > $2`,
-        [projectId, floors]
-    );
-}
-
-
 const UPDATABLE: Record<string, string> = {
     name: "name",
     location: "location",
     client: "client",
-    floors: "floors",
     startDate: "start_date",
     endDate: "end_date",
     contingency: "contingency",

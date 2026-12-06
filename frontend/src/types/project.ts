@@ -3,7 +3,8 @@ export interface Project {
   name: string;
   location: string;
   client: string;
-  floors: number;
+  floors: number;      // all floor levels of all buildings, basements included
+  buildings: number;   // how many buildings the site has
   start_date: string;
   end_date: string;
   contingency: number;
@@ -21,14 +22,16 @@ export interface CreateProjectInput {
   name: string;
   location: string;
   client: string;
-  floors: number;
-  startDate: string;      
+  floors: number;       // the first building: floors above ground, ground included
+  basements?: number;   // the first building: floors under ground
+  startDate: string;
   endDate: string;
   contingency?: number;
   ownerEmail?: string;
 }
 
-export type UpdateProjectInput = Partial<CreateProjectInput>;
+// Floors are changed per building, on the Management page.
+export type UpdateProjectInput = Partial<Omit<CreateProjectInput, 'floors' | 'basements'>>;
 
 export interface Alert {
   severity: "CRITICAL" | "WARNING";

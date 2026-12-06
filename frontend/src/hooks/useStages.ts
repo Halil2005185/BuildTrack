@@ -1,9 +1,9 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "./queryKeys";
 import * as stagesApi from "../api/stages";
-import type { Stage, StagesSummary, CreateStageInput, UpdateStageInput, CreateCostInput } from "../types/stage";
+import type { Stage, StagesSummary, Building, BuildingInput, CreateStageInput, UpdateStageInput, CreateCostInput } from "../types/stage";
 
-type StagesData = { stages: Stage[]; summary: StagesSummary };
+type StagesData = { stages: Stage[]; buildings: Building[]; summary: StagesSummary };
 
 function useRefreshProject(projectId: string) {
     const qc = useQueryClient();
@@ -98,10 +98,10 @@ export function useSetFloor(projectId: string) {
     const key = queryKeys.stages(projectId);
 
     return useMutation({
-        mutationFn: (v: { stageId: string; floorNumber: number; isDone: boolean }) =>
-            stagesApi.setFloor(projectId, v.stageId, v.floorNumber, v.isDone),
+        mutationFn: (v: { stageId: string; buildingId: string | null; floorNumber: number; isDone: boolean }) =>
+            stagesApi.setFloor(projectId, v.stageId, v.buildingId, v.floorNumber, v.isDone),
 
-        onMutate: async ({ stageId, floorNumber, isDone }) => {
+        onMutate: async ({ stageId, buildingId, floorNumber, isDone }) => {
             await qc.cancelQueries({ queryKey: key });
             const previous = qc.getQueryData<StagesData>(key);
 
@@ -109,7 +109,7 @@ export function useSetFloor(projectId: string) {
                 ...old,
                 stages: old.stages.map((s) => {
                     if (s.id !== stageId) return s;
-                    const floors = s.floors.map((f) => (f.floor === floorNumber ? { ...f, isDone } : f));
+                    const floors = s.floors.map((f) => (f.buildingId === buildingId && f.floor === floorNumber ? { ...f, isDone } : f));
                     const doneFloors = floors.filter((f) => f.isDone).length;
                     return { ...s, floors, doneFloors, progress: Math.round((doneFloors / floors.length) * 100) };
                 }),
@@ -130,8 +130,34 @@ export function useSetFloor(projectId: string) {
 export function useSetAllFloors(projectId: string) {
     const refresh = useRefreshProject(projectId);
     return useMutation({
-        mutationFn: ({ stageId, isDone }: { stageId: string; isDone: boolean }) =>
-            stagesApi.setAllFloors(projectId, stageId, isDone),
+        mutationFn: ({ stageId, buildingId, isDone }: { stageId: string; buildingId: string | null; isDone: boolean }) =>
+            stagesApi.setAllFloors(projectId, stageId, buildingId, isDone),
+        onSuccess: refresh,
+    });
+}
+
+// Buildings: add, edit, delete
+export function useCreateBuilding(projectId: string) {
+    const refresh = useRefreshProject(projectId);
+    return useMutation({
+        mutationFn: (data: BuildingInput) => stagesApi.createBuilding(projectId, data),
+        onSuccess: refresh,
+    });
+}
+
+export function useUpdateBuilding(projectId: string) {
+    const refresh = useRefreshProject(projectId);
+    return useMutation({
+        mutationFn: ({ buildingId, data }: { buildingId: string; data: BuildingInput }) =>
+            stagesApi.updateBuilding(projectId, buildingId, data),
+        onSuccess: refresh,
+    });
+}
+
+export function useDeleteBuilding(projectId: string) {
+    const refresh = useRefreshProject(projectId);
+    return useMutation({
+        mutationFn: (buildingId: string) => stagesApi.deleteBuilding(projectId, buildingId),
         onSuccess: refresh,
     });
 }

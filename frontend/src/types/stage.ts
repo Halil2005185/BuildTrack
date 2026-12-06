@@ -1,6 +1,9 @@
 export type StageStatus = "COMPLETE" | "BEHIND" | "ON_TRACK" | "NOT_STARTED";
 
 export interface StageFloor {
+  /** The building this floor belongs to, or null for the one row of a site stage. */
+  buildingId: string | null;
+  /** Floor level: -1 = B1, 0 = Ground, 1, 2, ... */
   floor: number;
   isDone: boolean;
   doneAt: string | null;
@@ -15,6 +18,8 @@ export interface Stage {
   name_ar: string;
   /** Main (structure) stage: finished in order, floor by floor. */
   is_main: boolean;
+  /** Site stage: work for the whole site (roads, fences, ...), one checkbox, no floors. */
+  is_site: boolean;
   stage_order: number;
   start_date: string;
   end_date: string;
@@ -29,8 +34,22 @@ export interface Stage {
   status: StageStatus;
 }
 
+export interface Building {
+  id: string;
+  name: string;
+  floors: number;      // above ground, ground included
+  basements: number;   // under ground
+}
+
+export interface BuildingInput {
+  name: string;
+  floors: number;
+  basements: number;
+}
+
 export interface StagesSummary {
   floors: number;
+  buildings: number;
   overallProgress: number;
   plannedProgress: number;
   spent: number;
@@ -52,6 +71,7 @@ export interface CreateStageInput {
   nameEn: string;
   nameAr?: string;
   isMain?: boolean;
+  isSite?: boolean;
   startDate: string;
   endDate: string;
 }

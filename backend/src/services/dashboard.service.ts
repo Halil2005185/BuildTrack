@@ -50,6 +50,7 @@ export async function getDashboard(user: TokenPayload) {
             location: project.location,
             client: project.client,
             floors: project.floors,
+            buildings: project.buildings,
             budget: project.budget,
             spent: project.spent,
             progress: forecast.overallProgress,

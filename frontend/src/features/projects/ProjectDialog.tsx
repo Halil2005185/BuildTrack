@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import type { CreateProjectInput, Project } from '../../types/project';
+import type { Project } from '../../types/project';
 import { Modal } from '../../components/ui/Modal';
 import { getErrorMessage } from '../../api/client';
 import { useCreateProject, useUpdateProject } from '../../hooks/useProjects';
@@ -17,7 +17,9 @@ export function ProjectDialog({ project, onClose, onSaved }: ProjectDialogProps)
   const [name, setName] = useState(project?.name ?? '');
   const [location, setLocation] = useState(project?.location ?? '');
   const [client, setClient] = useState(project?.client ?? '');
-  const [floors, setFloors] = useState(project?.floors ?? 1);
+  // Only for a new project: its first building. Buildings are managed on the Management page.
+  const [floors, setFloors] = useState(1);
+  const [basements, setBasements] = useState(0);
   const [startDate, setStartDate] = useState(project?.start_date ?? todayInput());
   const [endDate, setEndDate] = useState(project?.end_date ?? '');
   const [contingency, setContingency] = useState(project?.contingency ?? 10);
@@ -35,18 +37,19 @@ export function ProjectDialog({ project, onClose, onSaved }: ProjectDialogProps)
       return;
     }
     // Always send every field (including contingency): the backend PATCH would otherwise reset it to 10.
-    const values: CreateProjectInput = {
+    const values = {
       name: name.trim(),
       location: location.trim(),
       client: client.trim(),
-      floors,
       startDate,
       endDate,
       contingency,
       ...(ownerEmail.trim() ? { ownerEmail: ownerEmail.trim() } : {}),
     };
     try {
-      const saved = project ? await updateProject.mutateAsync(values) : await createProject.mutateAsync(values);
+      const saved = project
+        ? await updateProject.mutateAsync(values)
+        : await createProject.mutateAsync({ ...values, floors, basements });
       onSaved?.(saved);
       onClose();
     } catch (caught) {
@@ -75,10 +78,19 @@ export function ProjectDialog({ project, onClose, onSaved }: ProjectDialogProps)
           <span>Client</span>
           <input required minLength={2} value={client} onChange={(event) => setClient(event.target.value)} placeholder="Client name" />
         </label>
-        <label className={fieldClass}>
-          <span>Number of floors</span>
-          <input type="number" min="1" max="200" step="1" required value={floors} onChange={(event) => { setFloors(Number(event.target.value)); setError(''); }} />
-        </label>
+        {!project && (
+          <>
+            <label className={fieldClass}>
+              <span>Floors (ground floor included)</span>
+              <input type="number" min="1" max="200" step="1" required value={floors} onChange={(event) => { setFloors(Number(event.target.value)); setError(''); }} />
+            </label>
+            <label className={fieldClass}>
+              <span>Basements</span>
+              <input type="number" min="0" max="10" step="1" required value={basements} onChange={(event) => { setBasements(Number(event.target.value)); setError(''); }} />
+            </label>
+            <p className="col-span-full m-0 text-xs text-muted">This is the first building of the site. If the site has more buildings, add them on the project's Management page.</p>
+          </>
+        )}
         <label className={fieldClass}>
           <span>Start date</span>
           <input type="date" required value={startDate} onChange={(event) => setStartDate(event.target.value)} />

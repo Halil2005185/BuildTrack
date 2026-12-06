@@ -19,6 +19,7 @@ export interface ProjectCard {
     location: string;
     client: string;
     floors: number;
+    buildings: number;
     budget: number;
     spent: number;
     progress: number;

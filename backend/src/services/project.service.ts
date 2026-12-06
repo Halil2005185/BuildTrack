@@ -1,4 +1,4 @@
-import { withTransaction } from "../config/db";
+import { pool, withTransaction } from "../config/db";
 import { AppError } from "../utils/AppError";
 import { TokenPayload } from "../utils/jwt";
 import { STAGES } from "../constants/stages";
@@ -6,6 +6,7 @@ import { MANAGERS, WORKERS } from "../constants/roles";
 import { NewStage, Project } from "../types/project.types";
 import { findUserByEmail } from "../repositories/user.repository";
 import * as projectRepo from "../repositories/project.repository";
+import * as buildingRepo from "../repositories/building.repository";
 import { CreateProjectInput, UpdateProjectInput } from "../validators/project.validator";
 
 
@@ -85,7 +86,6 @@ export async function createProject(user: TokenPayload, data: CreateProjectInput
             name: data.name,
             location: data.location,
             client: data.client,
-            floors: data.floors,
             startDate: data.startDate,
             endDate: data.endDate,
             contingency: data.contingency,
@@ -95,7 +95,14 @@ export async function createProject(user: TokenPayload, data: CreateProjectInput
         });
 
         await projectRepo.insertStages(client, id, buildStages(data.startDate, data.endDate));
-        await projectRepo.insertFloorsForProject(client, id, 1, data.floors);
+
+        // Every project starts with one building.
+        const buildingId = await buildingRepo.insertBuilding(client, id, {
+            name: "Main building",
+            floors: data.floors,
+            basements: data.basements,
+        });
+        await buildingRepo.syncBuildingFloors(client, buildingId);
 
         return id;
     });
@@ -115,18 +122,9 @@ export async function updateProject(user: TokenPayload, id: string, data: Update
 
     const ownerId = await resolveOwnerId(user, data.ownerEmail);
 
-    await withTransaction(async (client) => {
-        const { ownerEmail, ...fields } = data;
-        await projectRepo.updateProject(client, id, { ...fields, ownerId });
-
-        if (data.floors !== undefined && data.floors !== project.floors) {
-            if (data.floors > project.floors) {
-                await projectRepo.insertFloorsForProject(client, id, project.floors + 1, data.floors);
-            } else {
-                await projectRepo.deleteFloorsAbove(client, id, data.floors);
-            }
-        }
-    });
+    // Floors are changed per building (see building.service.ts).
+    const { ownerEmail, ...fields } = data;
+    await projectRepo.updateProject(pool, id, { ...fields, ownerId });
 
     return projectRepo.findProjectById(id);
 }

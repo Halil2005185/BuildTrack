@@ -2,9 +2,10 @@ import { AppError } from "../utils/AppError";
 import { TokenPayload } from "../utils/jwt";
 import { withTransaction } from "../config/db";
 import { StageRow } from "../types/stage.types";
-import { RuleStage, lockReason, planSetAll, whyCannotCheck, whyCannotUncheck } from "./floorRules";
+import { RuleStage, levelName, lockReason, planSetAll, whyCannotCheck, whyCannotUncheck } from "./floorRules";
 import { getProject, canEdit, canRecordWork } from "./project.service";
 import * as stageRepo from "../repositories/stage.repository";
+import * as buildingRepo from "../repositories/building.repository";
 import { CreateStageInput, UpdateStageInput, CreateCostInput } from "../validators/stage.validator";
 
 const BEHIND_BY = 8;
@@ -30,7 +31,14 @@ function plannedPercent(startDate: string, endDate: string): number {
 }
 
 function toRule(stage: StageRow): RuleStage {
-    return { id: stage.id, name: stage.name_en, isMain: stage.is_main, stageOrder: stage.stage_order, floors: stage.floors };
+    return {
+        id: stage.id,
+        name: stage.name_en,
+        isMain: stage.is_main,
+        isSite: stage.is_site,
+        stageOrder: stage.stage_order,
+        floors: stage.floors,
+    };
 }
 
 // `all` = every stage of the project, needed to work out which floors are locked.
@@ -50,7 +58,7 @@ function enrichStage(stage: StageRow, all: StageRow[]) {
 
     return {
         ...stage,
-        floors: stage.floors.map((f) => ({ ...f, lockedReason: lockReason(rules, rule, f.floor) })),
+        floors: stage.floors.map((f) => ({ ...f, lockedReason: lockReason(rules, rule, f.buildingId, f.floor) })),
         nameEn: stage.name_en,
         nameAr: stage.name_ar,
         doneFloors,
@@ -97,14 +105,17 @@ export async function listStages(user: TokenPayload, projectId: string) {
     const project = await getProject(user, projectId);
     const rows = await stageRepo.findStagesByProject(projectId);
     const stages = rows.map((row) => enrichStage(row, rows));
+    const buildings = await buildingRepo.findBuildings(projectId);
 
     const avg = (key: "progress" | "planned") =>
         stages.length ? +(stages.reduce((sum, s) => sum + s[key], 0) / stages.length).toFixed(1) : 0;
 
     return {
         stages,
+        buildings,
         summary: {
             floors: project.floors,
+            buildings: project.buildings,
             overallProgress: avg("progress"),
             plannedProgress: avg("planned"),
             spent: project.spent,
@@ -120,12 +131,10 @@ async function assertNameFree(projectId: string, nameEn: string, exceptStageId?:
 }
 
 export async function createStage(user: TokenPayload, projectId: string, data: CreateStageInput) {
-    const project = await getEditableProject(user, projectId);
+    await getEditableProject(user, projectId);
     await assertNameFree(projectId, data.nameEn);
 
-    const stageId = await withTransaction((client) =>
-        stageRepo.insertStage(client, projectId, project.floors, data)
-    );
+    const stageId = await withTransaction((client) => stageRepo.insertStage(client, projectId, data));
     return loadStage(projectId, stageId);
 }
 
@@ -136,6 +145,8 @@ export async function updateStage(user: TokenPayload, projectId: string, stageId
     const startDate = data.startDate ?? stage.start_date;
     const endDate = data.endDate ?? stage.end_date;
     if (endDate < startDate) throw new AppError("End date must be after start date", 400);
+
+    if (stage.is_site && data.isMain) throw new AppError("A site stage can't be a main stage", 400);
 
     const nameEn = data.nameEn ?? stage.name_en;
     if (data.nameEn !== undefined) await assertNameFree(projectId, nameEn, stageId);
@@ -175,13 +186,12 @@ export async function deleteStage(user: TokenPayload, projectId: string, stageId
 }
 
 
+// Ticks / unticks one floor of one building. A site stage has one row: no building, level 0.
 export async function setFloor(
-    user: TokenPayload, projectId: string, stageId: string, floorNumber: number, isDone: boolean
+    user: TokenPayload, projectId: string, stageId: string,
+    buildingId: string | null, floorNumber: number, isDone: boolean
 ) {
-    const project = await getWorkableProject(user, projectId);
-    if (floorNumber > project.floors) {
-        throw new AppError(`This project has only ${project.floors} floors`, 404);
-    }
+    await getWorkableProject(user, projectId);
 
     await withTransaction(async (client) => {
         await stageRepo.lockProjectStages(client, projectId);
@@ -189,21 +199,32 @@ export async function setFloor(
         const stage = rules.find((r) => r.id === stageId);
         if (!stage) throw new AppError("Stage not found", 404);
 
-        const current = stage.floors.find((f) => f.floor === floorNumber);
-        if (!current || current.isDone === isDone) return;   // nothing to change
+        if (stage.isSite) {
+            buildingId = null;
+            floorNumber = 0;
+        } else if (!buildingId) {
+            throw new AppError("Choose the building (buildingId)", 400);
+        }
+
+        const current = stage.floors.find((f) => f.buildingId === buildingId && f.floor === floorNumber);
+        if (!current) throw new AppError("This building has no such floor", 404);
+        if (current.isDone === isDone) return;   // nothing to change
 
         const reason = isDone
-            ? whyCannotCheck(rules, stage, floorNumber)
-            : whyCannotUncheck(rules, stage, floorNumber);
-        if (reason) throw new AppError(`${stage.name}, floor ${floorNumber}: ${reason}`, 409);
+            ? whyCannotCheck(rules, stage, buildingId, floorNumber)
+            : whyCannotUncheck(rules, stage, buildingId, floorNumber);
+        if (reason) throw new AppError(`${stage.name}, ${levelName(floorNumber)}: ${reason}`, 409);
 
-        await stageRepo.setFloorsStatus(client, stageId, [floorNumber], isDone, user.userId);
+        await stageRepo.setFloorsStatus(client, stageId, [{ buildingId, floor: floorNumber }], isDone, user.userId);
     });
     return loadStage(projectId, stageId);
 }
 
 // Mark all finished / Clear: changes every floor the rules allow, and reports how many were skipped.
-export async function setAllFloors(user: TokenPayload, projectId: string, stageId: string, isDone: boolean) {
+// buildingId: only that building, or undefined for every building.
+export async function setAllFloors(
+    user: TokenPayload, projectId: string, stageId: string, isDone: boolean, buildingId?: string
+) {
     await getWorkableProject(user, projectId);
 
     const result = await withTransaction(async (client) => {
@@ -211,7 +232,7 @@ export async function setAllFloors(user: TokenPayload, projectId: string, stageI
         const rules = (await stageRepo.findStagesByProject(projectId, client)).map(toRule);
         if (!rules.some((r) => r.id === stageId)) throw new AppError("Stage not found", 404);
 
-        const plan = planSetAll(rules, stageId, isDone);
+        const plan = planSetAll(rules, stageId, isDone, buildingId);
         await stageRepo.setFloorsStatus(client, stageId, plan.floors, isDone, user.userId);
         return { changed: plan.floors.length, skipped: plan.skipped };
     });

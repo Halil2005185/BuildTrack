@@ -1,13 +1,13 @@
 import { api } from "./client";
 import type {
-    Stage, StagesSummary, StageCost, CreateStageInput, UpdateStageInput, CreateCostInput,
+    Stage, StagesSummary, Building, BuildingInput, StageCost, CreateStageInput, UpdateStageInput, CreateCostInput,
 } from "../types/stage";
 
 const base = (projectId: string) => `/projects/${projectId}/stages`;
 
 // GET /stages
 export async function getStages(projectId: string) {
-    const res = await api.get<{ stages: Stage[]; summary: StagesSummary }>(base(projectId));
+    const res = await api.get<{ stages: Stage[]; buildings: Building[]; summary: StagesSummary }>(base(projectId));
     return res.data;
 }
 
@@ -33,20 +33,40 @@ export async function updateStage(projectId: string, stageId: string, data: Upda
     return res.data.stage;
 }
 
-// PATCH /stages/:stageId/floors/:floorNumber: طابق واحد
-export async function setFloor(projectId: string, stageId: string, floorNumber: number, isDone: boolean) {
+// PATCH /stages/:stageId/floors/:floorNumber: one floor of one building
+// (a site stage has no building: buildingId null, floor 0)
+export async function setFloor(
+    projectId: string, stageId: string, buildingId: string | null, floorNumber: number, isDone: boolean
+) {
     const res = await api.patch<{ stage: Stage }>(
-        `${base(projectId)}/${stageId}/floors/${floorNumber}`, { isDone }
+        `${base(projectId)}/${stageId}/floors/${floorNumber}`, { isDone, buildingId: buildingId ?? undefined }
     );
     return res.data.stage;
 }
 
-// PATCH /stages/:stageId/floors: كل الطوابق المسموح بها حسب ترتيب المراحل الرئيسية
-export async function setAllFloors(projectId: string, stageId: string, isDone: boolean) {
+// PATCH /stages/:stageId/floors: every floor of the building that the floor-order rules allow
+export async function setAllFloors(projectId: string, stageId: string, buildingId: string | null, isDone: boolean) {
     const res = await api.patch<{ stage: Stage; changed: number; skipped: number }>(
-        `${base(projectId)}/${stageId}/floors`, { isDone }
+        `${base(projectId)}/${stageId}/floors`, { isDone, buildingId: buildingId ?? undefined }
     );
     return res.data;
+}
+
+// Buildings of the site
+const buildingsBase = (projectId: string) => `/projects/${projectId}/buildings`;
+
+export async function createBuilding(projectId: string, data: BuildingInput) {
+    const res = await api.post<{ building: Building }>(buildingsBase(projectId), data);
+    return res.data.building;
+}
+
+export async function updateBuilding(projectId: string, buildingId: string, data: BuildingInput) {
+    const res = await api.patch<{ building: Building }>(`${buildingsBase(projectId)}/${buildingId}`, data);
+    return res.data.building;
+}
+
+export async function deleteBuilding(projectId: string, buildingId: string) {
+    await api.delete(`${buildingsBase(projectId)}/${buildingId}`);
 }
 
 // GET /stages/:stageId/costs
