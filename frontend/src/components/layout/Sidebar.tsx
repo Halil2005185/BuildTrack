@@ -9,9 +9,18 @@ export interface SidebarProject {
 export interface SidebarUser {
   name: string;
   role: string;
+  company_name?: string | null;
 }
 
-export type AppView = 'overview' | 'employees' | 'estimation' | 'management' | 'reports' | 'alerts';
+const roleNames: Record<string, string> = {
+  ADMIN: 'PLATFORM ADMIN',
+  COMPANY_ADMIN: 'COMPANY ADMIN',
+  ENGINEER: 'ENGINEER',
+  EMPLOYEE: 'EMPLOYEE',
+  OWNER: 'OWNER',
+};
+
+export type AppView = 'overview' | 'team' | 'companies' | 'estimation' | 'management' | 'reports' | 'alerts';
 
 interface SidebarProps {
   view: AppView;
@@ -21,14 +30,17 @@ interface SidebarProps {
   onSelectProject: (id: string) => void;
   user: SidebarUser | null;
   onLogout: () => void;
-  /** Show the Employees page link (engineers and admins only). */
-  showEmployees?: boolean;
+  /** Show the Team page link (company admins only). */
+  showTeam?: boolean;
+  /** Platform admin: only the Companies page, no projects. */
+  platformAdmin?: boolean;
 }
 
 type NavItem = { id: AppView; label: string; icon: IconName };
 
 const overviewItem: NavItem = { id: 'overview', label: 'All projects', icon: 'grid' };
-const employeesItem: NavItem = { id: 'employees', label: 'Employees', icon: 'users' };
+const teamItem: NavItem = { id: 'team', label: 'Team', icon: 'users' };
+const companiesItem: NavItem = { id: 'companies', label: 'Companies', icon: 'grid' };
 const projectItems: NavItem[] = [
   { id: 'estimation', label: 'Cost & quantity estimation', icon: 'estimate' },
   { id: 'management', label: 'Project management', icon: 'management' },
@@ -99,14 +111,33 @@ function UserBox({ user, onLogout, mobile = false }: { user: SidebarUser | null;
     <div className={mobile ? 'mt-2 flex items-center justify-between gap-2' : 'mt-auto border-t border-line px-4.5 py-4'}>
       <div className="min-w-0">
         <div className="overflow-hidden text-ellipsis whitespace-nowrap text-sm font-semibold text-primary">{user.name}</div>
-        <div className="mt-1 text-[10px] leading-none font-bold tracking-[.08em] text-muted">{user.role}</div>
+        <div className="mt-1 text-[10px] leading-none font-bold tracking-[.08em] text-muted">{roleNames[user.role] ?? user.role}</div>
+        {user.company_name && <div className="mt-1 overflow-hidden text-ellipsis whitespace-nowrap text-xs text-muted">{user.company_name}</div>}
       </div>
       <Button size="sm" className={mobile ? '' : 'mt-3'} onClick={onLogout}>Log out</Button>
     </div>
   );
 }
 
-export function Sidebar({ view, onNavigate, projects, activeProjectId, onSelectProject, user, onLogout, showEmployees = false }: SidebarProps) {
+export function Sidebar({ view, onNavigate, projects, activeProjectId, onSelectProject, user, onLogout, showTeam = false, platformAdmin = false }: SidebarProps) {
+  // The platform admin only manages companies.
+  if (platformAdmin) {
+    return (
+      <aside className="relative flex h-screen w-60 flex-col border-r border-line bg-surface max-[900px]:block max-[900px]:h-auto max-[900px]:w-full max-[900px]:border-r-0 max-[900px]:border-b max-[900px]:border-line">
+        <div className="h-2 flex-[0_0_8px] bg-[repeating-linear-gradient(130deg,var(--color-brand)_0_12px,var(--color-primary)_12px_24px)] max-[900px]:h-1.5" />
+        <div className="px-4.5 pt-6 pb-4.5 max-[900px]:px-3 max-[900px]:pt-4 max-[900px]:pb-3">
+          <div className="text-xl leading-none font-extrabold tracking-[-.035em] text-primary max-[900px]:text-base">SITEBOARD</div>
+          <div className="mt-2.5 whitespace-nowrap text-[10px] tracking-[.08em] text-muted">PLATFORM ADMIN</div>
+        </div>
+        <nav className="px-2 pb-3 max-[900px]:flex max-[900px]:items-center max-[900px]:justify-between max-[900px]:px-3" aria-label="Main navigation">
+          <NavigationItem item={companiesItem} active={view === 'companies'} onNavigate={onNavigate} />
+          <div className="hidden max-[900px]:block"><UserBox user={user} onLogout={onLogout} mobile /></div>
+        </nav>
+        <div className="contents max-[900px]:hidden"><UserBox user={user} onLogout={onLogout} /></div>
+      </aside>
+    );
+  }
+
   return (
     <aside className="relative flex h-screen w-60 flex-col border-r border-line bg-surface max-[900px]:block max-[900px]:h-auto max-[900px]:w-full max-[900px]:border-r-0 max-[900px]:border-b max-[900px]:border-line">
       <div className="h-2 flex-[0_0_8px] bg-[repeating-linear-gradient(130deg,var(--color-brand)_0_12px,var(--color-primary)_12px_24px)] max-[900px]:h-1.5" />
@@ -118,7 +149,7 @@ export function Sidebar({ view, onNavigate, projects, activeProjectId, onSelectP
       <nav className="px-2 pb-3 max-[900px]:hidden" aria-label="Main navigation">
         <div className="mt-2.5 mx-1 mb-2 text-[10px] leading-none font-bold tracking-[.08em] text-muted">COMPANY</div>
         <NavigationItem item={overviewItem} active={view === overviewItem.id} onNavigate={onNavigate} />
-        {showEmployees && <NavigationItem item={employeesItem} active={view === employeesItem.id} onNavigate={onNavigate} />}
+        {showTeam && <NavigationItem item={teamItem} active={view === teamItem.id} onNavigate={onNavigate} />}
 
         <div className="mt-4.5 mx-1 mb-2 text-[10px] leading-none font-bold tracking-[.08em] text-muted">PROJECT</div>
         <ProjectSelector projects={projects} activeProjectId={activeProjectId} onSelectProject={onSelectProject} />
@@ -133,7 +164,7 @@ export function Sidebar({ view, onNavigate, projects, activeProjectId, onSelectP
       <nav className="hidden px-3 pb-2 max-[900px]:block" aria-label="Mobile navigation">
         <div className="flex gap-1">
           <NavigationItem item={overviewItem} active={view === overviewItem.id} mobile onNavigate={onNavigate} />
-          {showEmployees && <NavigationItem item={employeesItem} active={view === employeesItem.id} mobile onNavigate={onNavigate} />}
+          {showTeam && <NavigationItem item={teamItem} active={view === teamItem.id} mobile onNavigate={onNavigate} />}
         </div>
         <ProjectSelector projects={projects} activeProjectId={activeProjectId} onSelectProject={onSelectProject} mobile />
         <div className="-mx-1 mt-2 overflow-x-auto px-1 pb-1">

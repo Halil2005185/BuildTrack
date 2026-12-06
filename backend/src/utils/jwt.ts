@@ -8,10 +8,13 @@ if (!SECRET) {
     throw new Error("JWT_SECRET is missing in .env");
 }
 
+// The logged-in user, as seen by the routes (req.user).
+// The auth middleware reloads role and company from the database on every request,
+// so stopping an account or a company takes effect right away.
 export interface TokenPayload {
     userId: string;
     role: UserRole;
-    managerId?: string | null;   // for employees: the engineer who added them
+    companyId: string | null;   // null only for the platform admin
 }
 
 export function signToken(payload: TokenPayload): string {

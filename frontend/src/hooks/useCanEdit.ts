@@ -1,15 +1,27 @@
 import { useAuthStore } from '../store/authStore';
 
-// Manage projects: create, edit, delete projects and stages. ENGINEER and ADMIN.
-// OWNER accounts are read-only.
+function useRole() {
+  return useAuthStore((state) => state.user?.role);
+}
+
+// Manage projects: create, edit, delete projects, stages and the estimation.
 export function useCanEdit(): boolean {
-  const role = useAuthStore((state) => state.user?.role);
-  return role === 'ENGINEER' || role === 'ADMIN';
+  const role = useRole();
+  return role === 'COMPANY_ADMIN' || role === 'ENGINEER';
 }
 
 // Record site work: tick floors, add costs, write reports.
-// ENGINEER, ADMIN, and EMPLOYEE (site workers added by an engineer).
 export function useCanRecordWork(): boolean {
-  const role = useAuthStore((state) => state.user?.role);
-  return role === 'ENGINEER' || role === 'ADMIN' || role === 'EMPLOYEE';
+  const role = useRole();
+  return role === 'COMPANY_ADMIN' || role === 'ENGINEER' || role === 'EMPLOYEE';
+}
+
+// Manage the company's accounts (the Team page).
+export function useIsCompanyAdmin(): boolean {
+  return useRole() === 'COMPANY_ADMIN';
+}
+
+// The platform admin: manages companies, sees no project data.
+export function useIsPlatformAdmin(): boolean {
+  return useRole() === 'ADMIN';
 }

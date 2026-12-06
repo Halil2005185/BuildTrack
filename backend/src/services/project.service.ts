@@ -2,6 +2,7 @@ import { withTransaction } from "../config/db";
 import { AppError } from "../utils/AppError";
 import { TokenPayload } from "../utils/jwt";
 import { STAGES } from "../constants/stages";
+import { MANAGERS, WORKERS } from "../constants/roles";
 import { NewStage, Project } from "../types/project.types";
 import { findUserByEmail } from "../repositories/user.repository";
 import * as projectRepo from "../repositories/project.repository";
@@ -32,37 +33,40 @@ function buildStages(startDate: string, endDate: string): NewStage[] {
     }));
 }
 
-async function resolveOwnerId(ownerEmail?: string): Promise<string | null | undefined> {
+// The owner (client) must be an OWNER account of the same company.
+async function resolveOwnerId(user: TokenPayload, ownerEmail?: string): Promise<string | null | undefined> {
     if (ownerEmail === undefined) return undefined;   // لم يُرسل: لا نغيّره
     const owner = await findUserByEmail(ownerEmail);
-    if (!owner) throw new AppError("No user found with this owner email", 404);
+    if (!owner || owner.company_id !== user.companyId) {
+        throw new AppError("No owner account with this email in your company", 404);
+    }
     if (owner.role !== "OWNER") throw new AppError("This user is not an owner account", 400);
     return owner.id;
 }
 
+// Everyone only sees projects of their own company.
+// Owners (clients) only see the projects they own.
 function canView(user: TokenPayload, project: Project): boolean {
-    if (user.role === "ADMIN") return true;
-    if (user.role === "ENGINEER") return project.created_by === user.userId;
+    if (project.company_id !== user.companyId) return false;
     if (user.role === "OWNER") return project.owner_id === user.userId;
-    if (user.role === "EMPLOYEE") return project.created_by === user.managerId;
-    return false;
+    return true;
 }
 
-// Manage the project: edit or delete it, add / edit / delete / reorder stages.
+// Manage the project: edit or delete it, add / edit / delete / reorder stages, the estimation.
 export function canEdit(user: TokenPayload, project: Project): boolean {
-    return user.role === "ADMIN" || (user.role === "ENGINEER" && project.created_by === user.userId);
+    if (project.company_id !== user.companyId) return false;
+    return MANAGERS.includes(user.role);
 }
 
 // Record site work: tick floors, add costs, write reports.
-// The project's engineer, or one of the engineer's employees.
 export function canRecordWork(user: TokenPayload, project: Project): boolean {
-    if (canEdit(user, project)) return true;
-    return user.role === "EMPLOYEE" && project.created_by === user.managerId;
+    if (project.company_id !== user.companyId) return false;
+    return WORKERS.includes(user.role);
 }
 
 
 export async function listProjects(user: TokenPayload) {
-    return projectRepo.findProjectsForUser(user.userId, user.role, user.managerId ?? null);
+    return projectRepo.findProjectsForUser(user);
 }
 
 export async function getProject(user: TokenPayload, id: string) {
@@ -74,7 +78,7 @@ export async function getProject(user: TokenPayload, id: string) {
 }
 
 export async function createProject(user: TokenPayload, data: CreateProjectInput) {
-    const ownerId = (await resolveOwnerId(data.ownerEmail)) ?? null;
+    const ownerId = (await resolveOwnerId(user, data.ownerEmail)) ?? null;
 
     const projectId = await withTransaction(async (client) => {
         const id = await projectRepo.insertProject(client, {
@@ -87,6 +91,7 @@ export async function createProject(user: TokenPayload, data: CreateProjectInput
             contingency: data.contingency,
             ownerId,
             createdBy: user.userId,
+            companyId: user.companyId!,
         });
 
         await projectRepo.insertStages(client, id, buildStages(data.startDate, data.endDate));
@@ -108,7 +113,7 @@ export async function updateProject(user: TokenPayload, id: string, data: Update
     const end = data.endDate ?? project.end_date;
     if (end <= start) throw new AppError("End date must be after start date", 400);
 
-    const ownerId = await resolveOwnerId(data.ownerEmail);
+    const ownerId = await resolveOwnerId(user, data.ownerEmail);
 
     await withTransaction(async (client) => {
         const { ownerEmail, ...fields } = data;

@@ -4,13 +4,15 @@ import { AppLayout } from "./app/AppLayout";
 import { ProtectedRoute } from "./app/ProtectedRoute";
 import { viewPath, viewSegments, type ProjectView } from "./app/paths";
 import { LoginPage } from "./features/auth/LoginPage";
-import { RegisterPage } from "./features/auth/RegisterPage";
 import { OverviewPage } from "./features/overview/OverviewPage";
 import { EstimationPage } from "./features/estimation/EstimationPage";
 import { ManagementPage } from "./features/management/ManagementPage";
 import { ReportsPage } from "./features/reports/ReportsPage";
 import { AlertsPage } from "./features/alerts/AlertsPage";
-import { EmployeesPage } from "./features/employees/EmployeesPage";
+import { TeamPage } from "./features/accounts/TeamPage";
+import { CompaniesPage } from "./features/admin/CompaniesPage";
+import { CompanyPage } from "./features/admin/CompanyPage";
+import { useAuthStore } from "./store/authStore";
 import { useProjects } from "./hooks/useProjects";
 import { ErrorState, LoadingState } from "./components/ui/QueryState";
 
@@ -32,12 +34,17 @@ function FirstProjectRedirect({ view }: { view: ProjectView }) {
 
 const projectViews = Object.keys(viewSegments) as ProjectView[];
 
+/** The platform admin starts on the Companies page; everyone else on their projects. */
+function HomePage() {
+  const role = useAuthStore((state) => state.user?.role);
+  return role === "ADMIN" ? <Navigate to="/admin" replace /> : <OverviewPage />;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
         <Route
           element={
             <ProtectedRoute>
@@ -45,8 +52,10 @@ export default function App() {
             </ProtectedRoute>
           }
         >
-          <Route index element={<OverviewPage />} />
-          <Route path="employees" element={<EmployeesPage />} />
+          <Route index element={<HomePage />} />
+          <Route path="team" element={<TeamPage />} />
+          <Route path="admin" element={<CompaniesPage />} />
+          <Route path="admin/companies/:companyId" element={<CompanyPage />} />
           {projectViews.map((view) => (
             <Route key={view} path={`projects/:projectId/${viewSegments[view]}`} element={projectPages[view]()} />
           ))}

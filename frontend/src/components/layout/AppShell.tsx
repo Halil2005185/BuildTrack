@@ -9,7 +9,8 @@ interface AppShellProps {
   onSelectProject: (id: string) => void;
   user: SidebarUser | null;
   onLogout: () => void;
-  showEmployees?: boolean;
+  showTeam?: boolean;
+  platformAdmin?: boolean;
   children: ReactNode;
 }
 

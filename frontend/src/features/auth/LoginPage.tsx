@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { login } from '../../api/auth';
 import { getErrorMessage } from '../../api/client';
@@ -24,7 +24,7 @@ export function LoginPage() {
   }
 
   return (
-    <AuthCard title="Log in" onSubmit={submit} footer={<>No account yet? <Link className="font-semibold text-brand" to="/register">Create one</Link></>}>
+    <AuthCard title="Log in" onSubmit={submit} footer={<>Accounts are created by your company admin.</>}>
       <label className={fieldClass}>
         <span>Email</span>
         <input autoFocus required type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@company.com" />

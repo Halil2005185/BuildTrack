@@ -1,13 +1,17 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-export type UserRole = "ADMIN" | "ENGINEER" | "OWNER" | "EMPLOYEE";
+// ADMIN = platform admin (manages companies). Everyone else belongs to one company.
+export type UserRole = "ADMIN" | "COMPANY_ADMIN" | "ENGINEER" | "EMPLOYEE" | "OWNER";
 
 export interface User {
     id: string;
     name: string;
     email: string;
     role: UserRole;
+    company_id: string | null;
+    company_name: string | null;
+    is_active: boolean;
     created_at: string;
 }
 

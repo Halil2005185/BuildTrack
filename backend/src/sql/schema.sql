@@ -1,5 +1,17 @@
 -- أدوار المستخدمين
-CREATE TYPE user_role AS ENUM ('ADMIN', 'ENGINEER', 'OWNER', 'EMPLOYEE');
+--   ADMIN          = platform admin: manages companies (no company)
+--   COMPANY_ADMIN  = manages their company's accounts and all its projects
+--   ENGINEER       = manages all projects of their company
+--   EMPLOYEE       = records work (floors, costs, reports) on their company's projects
+--   OWNER          = client: views the projects they own
+CREATE TYPE user_role AS ENUM ('ADMIN', 'ENGINEER', 'OWNER', 'EMPLOYEE', 'COMPANY_ADMIN');
+
+CREATE TABLE companies (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid (),
+    name VARCHAR(150) NOT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,     -- a stopped company can't log in
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
 CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid (),
@@ -7,17 +19,16 @@ CREATE TABLE users (
     email VARCHAR(150) NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
     role user_role NOT NULL DEFAULT 'ENGINEER',
-    manager_id UUID REFERENCES users (id) ON DELETE CASCADE,   -- for employees: the engineer who added them
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    company_id UUID REFERENCES companies (id) ON DELETE CASCADE,   -- NULL only for the platform admin
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,                       -- a stopped account can't log in
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT users_company_check CHECK ((role = 'ADMIN') = (company_id IS NULL))
 );
 
-INSERT INTO users (name, email, password_hash, role)
-VALUES (
-    'Halil',
-    'halil@example.com',
-    'hashed_password_here',
-    'ENGINEER'
-);
+CREATE INDEX idx_users_company ON users (company_id);
+
+-- The first account is the platform admin. Create it with:
+--   npm run create-admin -- admin@buildtrack.com
 SELECT * FROM projects;
 INSERT INTO projects (
     name,
@@ -52,8 +63,9 @@ CREATE TABLE projects (
     end_date DATE NOT NULL,
     contingency NUMERIC(5, 2) NOT NULL DEFAULT 10
         CHECK (contingency >= 0 AND contingency <= 50),
+    company_id UUID NOT NULL REFERENCES companies (id) ON DELETE CASCADE,
     owner_id UUID REFERENCES users(id) ON DELETE SET NULL,
-    created_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    created_by UUID REFERENCES users(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT end_after_start CHECK (end_date > start_date)

@@ -1,0 +1,42 @@
+import type { UserRole } from "../store/authStore";
+
+// Roles inside a company (the platform admin role is not one of them).
+export type CompanyRole = Exclude<UserRole, "ADMIN">;
+
+export interface Account {
+  id: string;
+  name: string;
+  email: string;
+  role: CompanyRole;
+  company_id: string;
+  company_name: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface CreateAccountInput {
+  name: string;
+  email: string;
+  password: string;
+  role: CompanyRole;
+}
+
+export interface UpdateAccountInput {
+  name?: string;
+  role?: CompanyRole;
+  isActive?: boolean;
+}
+
+export const roleLabels: Record<CompanyRole, string> = {
+  COMPANY_ADMIN: "Company admin",
+  ENGINEER: "Engineer",
+  EMPLOYEE: "Employee",
+  OWNER: "Owner (client)",
+};
+
+export const roleDescriptions: Record<CompanyRole, string> = {
+  COMPANY_ADMIN: "Manages the company's accounts and all its projects.",
+  ENGINEER: "Creates and manages all of the company's projects.",
+  EMPLOYEE: "Site worker: ticks finished floors, adds costs and writes reports.",
+  OWNER: "Client: can only view the projects they own.",
+};

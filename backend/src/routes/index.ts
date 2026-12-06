@@ -4,7 +4,9 @@ import { query } from "../config/db";
 import authRoutes from "./auth.routes";
 import projectRoutes from "./project.routes";
 import dashboardRoutes from "./dashboard.routes";
-import employeeRoutes from "./employee.routes";   
+import accountRoutes from "./account.routes";
+import adminRoutes from "./admin.routes";
+import { requireAuth, requireRole } from "../middlewares/auth";   
 
 const router = Router();
 
@@ -19,5 +21,6 @@ router.get(
 router.use("/auth", authRoutes);
 router.use("/projects", projectRoutes);  
 router.use("/dashboard", dashboardRoutes);
-router.use("/employees", employeeRoutes);          
+router.use("/team", requireAuth, requireRole("COMPANY_ADMIN"), accountRoutes);   // company admin: own company
+router.use("/admin", adminRoutes);                                              // platform admin          
 export default router;

@@ -1,9 +1,10 @@
 import { Router } from "express";
 import * as reportController from "../controllers/report.controller";
 import { requireRole } from "../middlewares/auth";
+import { WORKERS } from "../constants/roles";
 
 const router = Router({ mergeParams: true });
-const canWrite = requireRole("ENGINEER", "ADMIN", "EMPLOYEE");
+const canWrite = requireRole(...WORKERS);
 
 router.get("/", reportController.list);
 router.post("/", canWrite, reportController.create);

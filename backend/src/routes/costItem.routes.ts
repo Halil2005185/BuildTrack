@@ -1,12 +1,13 @@
 import { Router } from "express";
 import * as itemController from "../controllers/costItem.controller";
 import { requireRole } from "../middlewares/auth";
+import { MANAGERS } from "../constants/roles";
 
 const router = Router({ mergeParams: true });
 
 router.get("/", itemController.list);
-router.post("/", requireRole("ENGINEER", "ADMIN"), itemController.create);
-router.patch("/:itemId", requireRole("ENGINEER", "ADMIN"), itemController.update);
-router.delete("/:itemId", requireRole("ENGINEER", "ADMIN"), itemController.remove);
+router.post("/", requireRole(...MANAGERS), itemController.create);
+router.patch("/:itemId", requireRole(...MANAGERS), itemController.update);
+router.delete("/:itemId", requireRole(...MANAGERS), itemController.remove);
 
 export default router;

@@ -24,7 +24,7 @@ async function getOwnReport(user: TokenPayload, projectId: string, reportId: str
     const report = await reportRepo.findReport(projectId, reportId);
     if (!report) throw new AppError("Report not found", 404);
 
-    if (user.role !== "ADMIN" && report.author_id !== user.userId) {
+    if (user.role !== "COMPANY_ADMIN" && report.author_id !== user.userId) {
         throw new AppError("Only the author can change this report", 403);
     }
     return report;

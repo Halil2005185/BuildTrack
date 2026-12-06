@@ -1,6 +1,6 @@
 import type { AppView } from '../components/layout/Sidebar';
 
-export type ProjectView = Exclude<AppView, 'overview' | 'employees'>;
+export type ProjectView = Exclude<AppView, 'overview' | 'team' | 'companies'>;
 
 // URL segment for each project page: /projects/:projectId/<segment>
 export const viewSegments: Record<ProjectView, string> = {
@@ -12,13 +12,15 @@ export const viewSegments: Record<ProjectView, string> = {
 
 export function viewPath(view: AppView, projectId?: string | null): string {
   if (view === 'overview') return '/';
-  if (view === 'employees') return '/employees';
+  if (view === 'team') return '/team';
+  if (view === 'companies') return '/admin';
   const segment = viewSegments[view];
   return projectId ? `/projects/${projectId}/${segment}` : `/${segment}`;
 }
 
 export function viewFromPath(pathname: string): AppView {
-  if (pathname === '/employees') return 'employees';
+  if (pathname === '/team') return 'team';
+  if (pathname.startsWith('/admin')) return 'companies';
   const last = pathname.split('/').filter(Boolean).pop();
   const match = (Object.entries(viewSegments) as [ProjectView, string][]).find(([, segment]) => segment === last);
   return match ? match[0] : 'overview';

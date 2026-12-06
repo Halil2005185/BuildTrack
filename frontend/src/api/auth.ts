@@ -1,5 +1,5 @@
 import { api } from "./client";
-import type {  User, UserRole } from "../store/authStore";
+import type { User } from "../store/authStore";
 import { useAuthStore } from "../store/authStore";
 import { queryClient } from "../app/queryClient";
 
@@ -7,13 +7,6 @@ import { queryClient } from "../app/queryClient";
 export interface LoginInput {
     email: string;
     password: string;
-}
-
-export interface RegisterInput {
-    name: string;
-    email: string;
-    password: string;
-    role: Exclude<UserRole, "ADMIN" | "EMPLOYEE">;   
 }
 
 interface AuthResponse {
@@ -26,15 +19,6 @@ interface AuthResponse {
 export async function login(data: LoginInput): Promise<User> {
     const res = await api.post<AuthResponse>("/auth/login", data);
     queryClient.clear();   // never show cached data of a previous user
-    useAuthStore.getState().setAuth(res.data.user, res.data.token);
-    queryClient.setQueryData(["auth", "me", res.data.token], res.data.user);   // already verified, skip /auth/me
-    return res.data.user;
-}
-
-// POST /auth/register
-export async function register(data: RegisterInput): Promise<User> {
-    const res = await api.post<AuthResponse>("/auth/register", data);
-    queryClient.clear();
     useAuthStore.getState().setAuth(res.data.user, res.data.token);
     queryClient.setQueryData(["auth", "me", res.data.token], res.data.user);   // already verified, skip /auth/me
     return res.data.user;

@@ -1,0 +1,35 @@
+import { Request, Response } from "express";
+import asyncHandler from "express-async-handler";
+import * as companyService from "../services/company.service";
+import { companyIdParam, createCompanySchema, updateCompanySchema } from "../validators/company.validator";
+
+// GET /api/admin/companies
+export const list = asyncHandler(async (req: Request, res: Response) => {
+    res.json({ companies: await companyService.listCompanies() });
+});
+
+// GET /api/admin/companies/:companyId
+export const getOne = asyncHandler(async (req: Request, res: Response) => {
+    const { companyId } = companyIdParam.parse(req.params);
+    res.json({ company: await companyService.getCompany(companyId) });
+});
+
+// POST /api/admin/companies  { name, adminName, adminEmail, adminPassword }
+export const create = asyncHandler(async (req: Request, res: Response) => {
+    const data = createCompanySchema.parse(req.body);
+    res.status(201).json({ company: await companyService.createCompany(data) });
+});
+
+// PATCH /api/admin/companies/:companyId  { name?, isActive? }
+export const update = asyncHandler(async (req: Request, res: Response) => {
+    const { companyId } = companyIdParam.parse(req.params);
+    const data = updateCompanySchema.parse(req.body);
+    res.json({ company: await companyService.updateCompany(companyId, data) });
+});
+
+// DELETE /api/admin/companies/:companyId
+export const remove = asyncHandler(async (req: Request, res: Response) => {
+    const { companyId } = companyIdParam.parse(req.params);
+    await companyService.deleteCompany(companyId);
+    res.status(204).end();
+});

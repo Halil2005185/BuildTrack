@@ -1,7 +1,7 @@
 import pg from "pg";
 import { pool } from "../config/db";
 import { Project, NewStage } from "../types/project.types";
-import { UserRole } from "../types/user.types";
+import { TokenPayload } from "../utils/jwt";
 
 type Db = pg.Pool | pg.PoolClient;
 
@@ -11,7 +11,7 @@ const PROJECT_SELECT = `
     p.start_date::text AS start_date,
     p.end_date::text   AS end_date,
     p.contingency::float8 AS contingency,
-    p.owner_id, p.created_by, p.created_at, p.updated_at,
+    p.company_id, p.owner_id, p.created_by, p.created_at, p.updated_at,
     COALESCE(ci.estimated, 0)::float8 AS estimated_cost,
     ROUND(COALESCE(ci.estimated, 0) * (1 + p.contingency / 100), 2)::float8 AS budget,
     COALESCE(sc.spent, 0)::float8 AS spent,
@@ -33,13 +33,16 @@ const PROJECT_SELECT = `
 `;
 
 
-export async function findProjectsForUser(userId: string, role: UserRole, managerId: string | null): Promise<Project[]> {
-    let where = "";
-    const params: unknown[] = [];
+// The projects this user can see: all of their company's projects,
+// or for an owner (client) only the projects they own.
+export async function findProjectsForUser(user: TokenPayload): Promise<Project[]> {
+    let where = "WHERE p.company_id = $1";
+    const params: unknown[] = [user.companyId];
 
-    if (role === "ENGINEER") { where = "WHERE p.created_by = $1"; params.push(userId); }
-    if (role === "OWNER") { where = "WHERE p.owner_id = $1"; params.push(userId); }
-    if (role === "EMPLOYEE") { where = "WHERE p.created_by = $1"; params.push(managerId); }
+    if (user.role === "OWNER") {
+        where += " AND p.owner_id = $2";
+        params.push(user.userId);
+    }
 
     const { rows } = await pool.query<Project>(
         `${PROJECT_SELECT} ${where} ORDER BY p.created_at DESC`,
@@ -59,15 +62,15 @@ export async function insertProject(
     data: {
         name: string; location: string; client: string; floors: number;
         startDate: string; endDate: string; contingency: number;
-        ownerId: string | null; createdBy: string;
+        ownerId: string | null; createdBy: string; companyId: string;
     }
 ): Promise<string> {
     const { rows } = await db.query<{ id: string }>(
-        `INSERT INTO projects (name, location, client, floors, start_date, end_date, contingency, owner_id, created_by)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        `INSERT INTO projects (name, location, client, floors, start_date, end_date, contingency, owner_id, created_by, company_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
         RETURNING id`,
         [data.name, data.location, data.client, data.floors, data.startDate,
-        data.endDate, data.contingency, data.ownerId, data.createdBy]
+        data.endDate, data.contingency, data.ownerId, data.createdBy, data.companyId]
     );
     return rows[0].id;
 }

@@ -1,0 +1,28 @@
+import { z } from "zod";
+import { COMPANY_ROLES } from "../constants/roles";
+
+const name = z.string().trim().min(2, "Name must be at least 2 characters").max(100);
+const email = z.string().trim().toLowerCase().email("Invalid email");
+const password = z.string().min(8, "Password must be at least 8 characters").max(100);
+const role = z.enum(COMPANY_ROLES, { message: "Choose a role" });
+
+export const accountIdParam = z.object({
+    accountId: z.string().uuid("Invalid account id"),
+});
+
+export const createAccountSchema = z.object({ name, email, password, role });
+
+export const updateAccountSchema = z
+    .object({
+        name: name.optional(),
+        role: role.optional(),
+        isActive: z.boolean().optional(),
+    })
+    .refine((d) => d.name !== undefined || d.role !== undefined || d.isActive !== undefined, {
+        message: "Nothing to update",
+    });
+
+export const resetPasswordSchema = z.object({ password });
+
+export type CreateAccountInput = z.infer<typeof createAccountSchema>;
+export type UpdateAccountInput = z.infer<typeof updateAccountSchema>;

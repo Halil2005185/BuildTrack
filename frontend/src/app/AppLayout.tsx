@@ -4,7 +4,7 @@ import { AppShell } from '../components/layout/AppShell';
 import type { AppView } from '../components/layout/Sidebar';
 import { ProjectDialog } from '../features/projects/ProjectDialog';
 import { useProjects } from '../hooks/useProjects';
-import { useCanEdit } from '../hooks/useCanEdit';
+import { useCanEdit, useIsCompanyAdmin, useIsPlatformAdmin } from '../hooks/useCanEdit';
 import { logout } from '../api/auth';
 import { useAuthStore } from '../store/authStore';
 import type { Project } from '../types/project';
@@ -18,6 +18,8 @@ export function AppLayout() {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
   const canEdit = useCanEdit();
+  const isCompanyAdmin = useIsCompanyAdmin();
+  const isPlatformAdmin = useIsPlatformAdmin();
   const projects = useProjects();
   const [dialog, setDialog] = useState<DialogState>(null);
 
@@ -57,7 +59,8 @@ export function AppLayout() {
         onSelectProject={selectProject}
         user={user}
         onLogout={logout}
-        showEmployees={canEdit}
+        showTeam={isCompanyAdmin}
+        platformAdmin={isPlatformAdmin}
       >
         <Outlet context={context} />
       </AppShell>

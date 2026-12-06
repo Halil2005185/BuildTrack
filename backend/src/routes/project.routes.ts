@@ -1,6 +1,7 @@
 import { Router } from "express";
 import * as projectController from "../controllers/project.controller";
 import { requireAuth, requireRole } from "../middlewares/auth";
+import { MANAGERS } from "../constants/roles";
 import costItemRoutes from "./costItem.routes";           
 import stageRoutes from "./stage.routes";                  
 import reportRoutes from "./report.routes";                
@@ -14,8 +15,8 @@ router.use("/:projectId/reports", reportRoutes);
 router.get("/:id/health", projectController.health);            
 router.get("/", projectController.list);
 router.get("/:id", projectController.getOne);
-router.post("/", requireRole("ENGINEER", "ADMIN"), projectController.create);
-router.patch("/:id", requireRole("ENGINEER", "ADMIN"), projectController.update);
-router.delete("/:id", requireRole("ENGINEER", "ADMIN"), projectController.remove);
+router.post("/", requireRole(...MANAGERS), projectController.create);
+router.patch("/:id", requireRole(...MANAGERS), projectController.update);
+router.delete("/:id", requireRole(...MANAGERS), projectController.remove);
 
 export default router;

@@ -7,8 +7,9 @@ export interface Project {
     start_date: string;      
     end_date: string;
     contingency: number;
+    company_id: string;
     owner_id: string | null;
-    created_by: string;
+    created_by: string | null;   // null if that account was deleted
     created_at: Date;
     updated_at: Date;
     estimated_cost: number;  

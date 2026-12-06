@@ -1,0 +1,72 @@
+import bcrypt from "bcrypt";
+import { AppError } from "../utils/AppError";
+import { TokenPayload } from "../utils/jwt";
+import * as userRepo from "../repositories/user.repository";
+import { CreateAccountInput, UpdateAccountInput } from "../validators/account.validator";
+
+// Accounts of one company. Used by the company admin (their own company)
+// and by the platform admin (any company).
+
+const SALT_ROUNDS = 10;
+
+async function getAccountOrFail(companyId: string, accountId: string) {
+    const account = await userRepo.findCompanyAccount(companyId, accountId);
+    if (!account) throw new AppError("Account not found", 404);
+    return account;
+}
+
+// A company must always keep at least one active company admin.
+async function checkNotLastAdmin(companyId: string, accountId: string) {
+    const account = await getAccountOrFail(companyId, accountId);
+    if (account.role !== "COMPANY_ADMIN" || !account.is_active) return;
+    const admins = await userRepo.countActiveCompanyAdmins(companyId);
+    if (admins <= 1) {
+        throw new AppError("The company needs at least one active company admin. Add another admin first.", 400);
+    }
+}
+
+export async function listAccounts(companyId: string) {
+    return userRepo.findCompanyAccounts(companyId);
+}
+
+export async function createAccount(companyId: string, data: CreateAccountInput) {
+    if (await userRepo.findUserByEmail(data.email)) {
+        throw new AppError("This email is already used by another account", 409);
+    }
+    const passwordHash = await bcrypt.hash(data.password, SALT_ROUNDS);
+    return userRepo.createUser({
+        name: data.name,
+        email: data.email,
+        passwordHash,
+        role: data.role,
+        companyId,
+    });
+}
+
+export async function updateAccount(actor: TokenPayload, companyId: string, accountId: string, data: UpdateAccountInput) {
+    const account = await getAccountOrFail(companyId, accountId);
+
+    const changesAccess = (data.role !== undefined && data.role !== account.role) || data.isActive === false;
+    if (changesAccess && accountId === actor.userId) {
+        throw new AppError("You can't change your own role or stop your own account", 400);
+    }
+    if (changesAccess) await checkNotLastAdmin(companyId, accountId);
+
+    await userRepo.updateAccount(accountId, {
+        name: data.name ?? account.name,
+        role: data.role ?? account.role,
+        isActive: data.isActive ?? account.is_active,
+    });
+    return getAccountOrFail(companyId, accountId);
+}
+
+export async function resetPassword(companyId: string, accountId: string, password: string) {
+    await getAccountOrFail(companyId, accountId);
+    await userRepo.updatePassword(accountId, await bcrypt.hash(password, SALT_ROUNDS));
+}
+
+export async function deleteAccount(actor: TokenPayload, companyId: string, accountId: string) {
+    if (accountId === actor.userId) throw new AppError("You can't delete your own account", 400);
+    await checkNotLastAdmin(companyId, accountId);
+    await userRepo.deleteUser(accountId);
+}

@@ -8,5 +8,7 @@ export const queryKeys = {
         ["projects", projectId, "stages", stageId, "costs"] as const,
     reports: (projectId: string) => ["projects", projectId, "reports"] as const,
     dashboard: ["dashboard"] as const,
-    employees: ["employees"] as const,
+    accounts: (companyId?: string) => ["accounts", companyId ?? "my-company"] as const,
+    companies: ["companies"] as const,
+    company: (id: string) => ["companies", id] as const,
 };
