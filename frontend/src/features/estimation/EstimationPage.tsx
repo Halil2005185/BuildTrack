@@ -13,7 +13,7 @@ import { useCreateItem, useDeleteItem, useItems, useUpdateItem } from '../../hoo
 import { formatCurrency } from '../../utils/format';
 import type { CostItem } from '../../types/costItem';
 import { NoProjectState } from '../projects/NoProjectState';
-import { PageIntro } from '../overview/OverviewPage';
+import { PageIntro } from '../../components/ui/PageIntro';
 
 export function EstimationPage() {
   const { projectId } = useParams();

@@ -9,7 +9,7 @@ import { useCompany, useUpdateCompany } from '../../hooks/useCompanies';
 import type { Company } from '../../types/company';
 import { AccountsPanel } from '../accounts/AccountsPanel';
 import { fieldClass } from '../accounts/formHelpers';
-import { PageIntro } from '../overview/OverviewPage';
+import { PageIntro } from '../../components/ui/PageIntro';
 
 // Platform admin: one company and its accounts.
 export function CompanyPage() {

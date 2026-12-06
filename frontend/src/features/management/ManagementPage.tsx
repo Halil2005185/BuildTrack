@@ -11,7 +11,7 @@ import { Button } from '../../components/ui/Button';
 import { MetricCard } from '../../components/ui/MetricCard';
 import { Panel } from '../../components/ui/Panel';
 import { ErrorState, LoadingState } from '../../components/ui/QueryState';
-import { PageIntro } from '../overview/OverviewPage';
+import { PageIntro } from '../../components/ui/PageIntro';
 import { NoProjectState } from '../projects/NoProjectState';
 import { ScheduleChart } from './ScheduleChart';
 import { StageTable } from './StageTable';

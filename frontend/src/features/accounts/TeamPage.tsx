@@ -1,7 +1,7 @@
 import { Panel } from '../../components/ui/Panel';
 import { useIsCompanyAdmin } from '../../hooks/useCanEdit';
 import { useAuthStore } from '../../store/authStore';
-import { PageIntro } from '../overview/OverviewPage';
+import { PageIntro } from '../../components/ui/PageIntro';
 import { AccountsPanel } from './AccountsPanel';
 
 // Company admin: manage the accounts of their own company.

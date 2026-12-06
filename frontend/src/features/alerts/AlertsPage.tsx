@@ -5,7 +5,7 @@ import { useLayout } from '../../app/layoutContext';
 import { useProject, useProjectHealth } from '../../hooks/useProjects';
 import { formatDate } from '../../utils/format';
 import { NoProjectState } from '../projects/NoProjectState';
-import { PageIntro } from '../overview/OverviewPage';
+import { PageIntro } from '../../components/ui/PageIntro';
 
 // Mirrors ALERT_RULES in backend/src/constants/alerts.ts. The API does not expose or update them yet.
 const SERVER_ALERT_RULES = { budgetWarnPercent: 90, behindPoints: 8, slipWarnDays: 7, slipCriticalDays: 30 };

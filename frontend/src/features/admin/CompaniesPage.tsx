@@ -12,7 +12,7 @@ import type { Company } from '../../types/company';
 import { formatDate } from '../../utils/format';
 import { CredentialsBox, PasswordField } from '../accounts/PasswordTools';
 import { fieldClass } from '../accounts/formHelpers';
-import { PageIntro } from '../overview/OverviewPage';
+import { PageIntro } from '../../components/ui/PageIntro';
 
 // Platform admin: all companies using the app.
 export function CompaniesPage() {

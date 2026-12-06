@@ -14,7 +14,7 @@ import { useAuthStore } from '../../store/authStore';
 import { formatCurrency, formatDate, todayInput } from '../../utils/format';
 import type { Report } from '../../types/report';
 import { NoProjectState } from '../projects/NoProjectState';
-import { PageIntro } from '../overview/OverviewPage';
+import { PageIntro } from '../../components/ui/PageIntro';
 import { ProgressChart } from './ProgressChart';
 import { ReportTables } from './ReportTables';
 import { SpendingByStage } from './SpendingByStage';

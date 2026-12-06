@@ -1,0 +1,56 @@
+import { Plus } from 'lucide-react';
+import { useLayout } from '../../app/layoutContext';
+import { Button } from '../../components/ui/Button';
+import { PageIntro } from '../../components/ui/PageIntro';
+import { ErrorState, LoadingState } from '../../components/ui/QueryState';
+import { useDashboard } from '../../hooks/useDashboard';
+import { useAuthStore } from '../../store/authStore';
+import { NoProjectState } from './NoProjectState';
+import { ProjectCard } from './ProjectCard';
+
+// The first page after login: create a project, and all of the company's projects.
+// Each project has its own stages, costs, estimation and reports; open one to work on it.
+export function ProjectsPage() {
+  const { openCreateProject, goTo } = useLayout();
+  const companyName = useAuthStore((state) => state.user?.company_name);
+  const dashboard = useDashboard();
+
+  const createButton = openCreateProject && (
+    <Button variant="primary" icon={<Plus size={16} aria-hidden />} onClick={openCreateProject}>Create project</Button>
+  );
+
+  let content;
+  if (dashboard.isPending) {
+    content = <LoadingState label="Loading projects…" />;
+  } else if (dashboard.isError) {
+    content = <ErrorState error={dashboard.error} onRetry={() => void dashboard.refetch()} />;
+  } else if (dashboard.data.projects.length === 0) {
+    content = <NoProjectState onCreate={openCreateProject} />;
+  } else {
+    content = (
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(290px,1fr))] gap-4 max-sm:grid-cols-1">
+        {dashboard.data.projects.map((project) => (
+          <ProjectCard
+            key={project.id}
+            project={project}
+            onManage={() => goTo('management', project.id)}
+            onEstimate={() => goTo('estimation', project.id)}
+          />
+        ))}
+      </div>
+    );
+  }
+
+  const count = dashboard.data?.projects.length ?? 0;
+  return (
+    <div className="flex flex-col gap-5 max-sm:gap-3.5">
+      <PageIntro
+        eyebrow={companyName ? companyName.toUpperCase() : 'PROJECTS'}
+        title="All projects"
+        subtitle={dashboard.isSuccess && count > 0 ? `${count} ${count === 1 ? 'project' : 'projects'}. Open one to manage its stages, costs, estimation and reports.` : undefined}
+        action={createButton}
+      />
+      {content}
+    </div>
+  );
+}
