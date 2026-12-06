@@ -10,6 +10,7 @@ import { EstimationPage } from "./features/estimation/EstimationPage";
 import { ManagementPage } from "./features/management/ManagementPage";
 import { ReportsPage } from "./features/reports/ReportsPage";
 import { AlertsPage } from "./features/alerts/AlertsPage";
+import { EmployeesPage } from "./features/employees/EmployeesPage";
 import { useProjects } from "./hooks/useProjects";
 import { ErrorState, LoadingState } from "./components/ui/QueryState";
 
@@ -45,6 +46,7 @@ export default function App() {
           }
         >
           <Route index element={<OverviewPage />} />
+          <Route path="employees" element={<EmployeesPage />} />
           {projectViews.map((view) => (
             <Route key={view} path={`projects/:projectId/${viewSegments[view]}`} element={projectPages[view]()} />
           ))}

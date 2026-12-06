@@ -1,10 +1,11 @@
-export type UserRole = "ADMIN" | "ENGINEER" | "OWNER";
+export type UserRole = "ADMIN" | "ENGINEER" | "OWNER" | "EMPLOYEE";
 
 export interface User {
   id: string;
   name: string;
   email: string;
   role: UserRole;
+  manager_id: string | null; // for employees: the engineer who added them
   created_at: Date;
 }
 

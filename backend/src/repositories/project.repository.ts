@@ -33,12 +33,13 @@ const PROJECT_SELECT = `
 `;
 
 
-export async function findProjectsForUser(userId: string, role: UserRole): Promise<Project[]> {
+export async function findProjectsForUser(userId: string, role: UserRole, managerId: string | null): Promise<Project[]> {
     let where = "";
     const params: unknown[] = [];
 
     if (role === "ENGINEER") { where = "WHERE p.created_by = $1"; params.push(userId); }
     if (role === "OWNER") { where = "WHERE p.owner_id = $1"; params.push(userId); }
+    if (role === "EMPLOYEE") { where = "WHERE p.created_by = $1"; params.push(managerId); }
 
     const { rows } = await pool.query<Project>(
         `${PROJECT_SELECT} ${where} ORDER BY p.created_at DESC`,
@@ -76,13 +77,13 @@ export async function insertStages(db: Db, projectId: string, stages: NewStage[]
     const params: unknown[] = [projectId];
 
     stages.forEach((s, i) => {
-        const n = i * 4;
-        values.push(`($1, $${n + 2}, $${n + 3}, $${n + 4}, $${n + 5})`);
-        params.push(s.type, s.order, s.startDate, s.endDate);
+        const n = i * 7;
+        values.push(`($1, $${n + 2}, $${n + 3}, $${n + 4}, $${n + 5}, $${n + 6}, $${n + 7}, $${n + 8})`);
+        params.push(s.type, s.nameEn, s.nameAr, s.isMain, s.order, s.startDate, s.endDate);
     });
 
     await db.query(
-        `INSERT INTO stages (project_id, type, stage_order, start_date, end_date)
+        `INSERT INTO stages (project_id, type, name_en, name_ar, is_main, stage_order, start_date, end_date)
         VALUES ${values.join(", ")}`,
         params
     );

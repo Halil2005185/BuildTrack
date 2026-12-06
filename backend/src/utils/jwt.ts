@@ -11,6 +11,7 @@ if (!SECRET) {
 export interface TokenPayload {
     userId: string;
     role: UserRole;
+    managerId?: string | null;   // for employees: the engineer who added them
 }
 
 export function signToken(payload: TokenPayload): string {

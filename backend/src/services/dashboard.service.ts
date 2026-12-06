@@ -62,19 +62,32 @@ export async function getDashboard(user: TokenPayload) {
         };
     });
 
-    const stageMatrix = STAGES.map((s) => ({
-        type: s.type,
-        nameEn: s.en,
-        nameAr: s.ar,
-        projects: details.map((d) => {
-            const stage = d.stages.find((st) => st.type === s.type);
-            return {
-                projectId: d.project.id,
-                progress: stage?.progress ?? 0,
-                status: stage?.status ?? "NOT_STARTED",
-            };
-        }),
-    }));
+    // One row per stage name across all projects (custom stages included).
+    // Default stages keep their usual order; custom ones follow, in project order.
+    const defaultIndex = new Map<string, number>(STAGES.map((s, i) => [s.type, i]));
+    const rows = new Map<string, { type: string; nameEn: string; nameAr: string; rank: number }>();
+    for (const d of details) {
+        for (const st of d.stages) {
+            const key = st.nameEn.trim().toLowerCase();
+            const rank = st.type && defaultIndex.has(st.type) ? defaultIndex.get(st.type)! : 1000 + st.stage_order;
+            const row = rows.get(key);
+            if (!row) rows.set(key, { type: key, nameEn: st.nameEn, nameAr: st.nameAr, rank });
+            else row.rank = Math.min(row.rank, rank);
+        }
+    }
+
+    const stageMatrix = [...rows.values()]
+        .sort((a, b) => a.rank - b.rank)
+        .map(({ type, nameEn, nameAr }) => ({
+            type,
+            nameEn,
+            nameAr,
+            // Only projects that have this stage; the page shows "—" for the others.
+            projects: details.flatMap((d) => {
+                const stage = d.stages.find((st) => st.nameEn.trim().toLowerCase() === type);
+                return stage ? [{ projectId: d.project.id, progress: stage.progress, status: stage.status }] : [];
+            }),
+        }));
 
     return {
         summary,

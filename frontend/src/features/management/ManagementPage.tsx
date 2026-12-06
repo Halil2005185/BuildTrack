@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { Trash2 } from 'lucide-react';
 import { formatCurrency, formatDate } from '../../utils/format';
 import { getErrorMessage } from '../../api/client';
 import { useLayout } from '../../app/layoutContext';
-import { useCanEdit } from '../../hooks/useCanEdit';
+import { useCanEdit, useCanRecordWork } from '../../hooks/useCanEdit';
 import { useDeleteProject, useProject, useProjectHealth } from '../../hooks/useProjects';
 import { useStages } from '../../hooks/useStages';
 import { Button } from '../../components/ui/Button';
@@ -31,11 +32,14 @@ function ManagementContent({ projectId }: { projectId: string }) {
   const navigate = useNavigate();
   const { openEditProject } = useLayout();
   const canEdit = useCanEdit();
+  const canRecordWork = useCanRecordWork();
   const project = useProject(projectId);
   const stages = useStages(projectId);
   const health = useProjectHealth(projectId);
   const deleteProject = useDeleteProject();
   const [deleteError, setDeleteError] = useState('');
+  // The stage clicked in the Schedule. `clickedAt` makes clicking the same stage again work too.
+  const [selectedStage, setSelectedStage] = useState<{ stageId: string; clickedAt: number } | null>(null);
 
   if (project.isPending || stages.isPending) {
     return <div className="flex flex-col gap-5 max-sm:gap-3.5"><PageIntro eyebrow="PROJECT MANAGEMENT" title="Project management" /><LoadingState label="Loading stages…" /></div>;
@@ -70,7 +74,7 @@ function ManagementContent({ projectId }: { projectId: string }) {
         eyebrow="PROJECT MANAGEMENT"
         title={activeProject.name}
         subtitle={`${activeProject.location || '—'} Client: ${activeProject.client || '—'} ${activeProject.floors} floors ${formatDate(activeProject.start_date)} → ${formatDate(activeProject.end_date)}`}
-        action={canEdit ? <div className="flex gap-2 max-sm:w-full max-sm:[&>button]:flex-1"> <Button onClick={() => openEditProject(activeProject)}>Edit project</Button><Button onClick={removeProject} disabled={deleteProject.isPending}>{deleteProject.isPending ? 'Deleting…' : 'Delete project'}</Button></div> : undefined}
+        action={canEdit ? <div className="flex gap-2 max-sm:w-full max-sm:[&>button]:flex-1"> <Button onClick={() => openEditProject(activeProject)}>Edit project</Button><Button variant="danger" icon={<Trash2 size={16} aria-hidden />} onClick={removeProject} disabled={deleteProject.isPending}>{deleteProject.isPending ? 'Deleting…' : 'Delete project'}</Button></div> : undefined}
       />
       {deleteError && <p className="m-0 text-xs text-danger" role="alert">{deleteError}</p>}
       <div className="grid grid-cols-4 gap-4 max-[980px]:grid-cols-2 max-sm:gap-2.5">
@@ -89,12 +93,12 @@ function ManagementContent({ projectId }: { projectId: string }) {
       </div>
       <Panel
         title="Stages"
-        description={`${activeProject.floors} floors. Open a stage's floors and tick each finished floor; progress updates automatically. Use “Add cost” to record money spent.`}
+        description={`${activeProject.floors} floors. Open a stage's floors and tick each finished floor; progress updates automatically. Use “Add cost” to record money spent, and “Add stage” for work beyond the standard stages.`}
       >
-        <StageTable projectId={activeProject.id} stages={stages.data.stages} canEdit={canEdit} />
+        <StageTable projectId={activeProject.id} stages={stages.data.stages} canEdit={canEdit} canRecordWork={canRecordWork} projectStart={activeProject.start_date} projectEnd={activeProject.end_date} selectedStage={selectedStage} />
       </Panel>
       <Panel title="Schedule" action={<div className="flex items-center gap-3.5 whitespace-nowrap text-xs text-muted max-sm:gap-2 max-sm:text-[10px]"><span className="inline-flex items-center gap-1.5"><i className="inline-block h-2 w-3 rounded-sm border border-blue bg-blue-light" />Planned span</span><span className="inline-flex items-center gap-1.5"><i className="inline-block h-2 w-3 rounded-sm border border-brand bg-brand" />Completed share</span><span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-0.5 border-0 border-l-2 border-solid border-l-[var(--color-danger-strong)] bg-transparent" />Today</span></div>}>
-        <ScheduleChart project={activeProject} stages={stages.data.stages} />
+        <ScheduleChart project={activeProject} stages={stages.data.stages} onSelectStage={(stageId) => setSelectedStage({ stageId, clickedAt: Date.now() })} />
       </Panel>
     </div>
   );

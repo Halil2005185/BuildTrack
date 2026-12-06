@@ -57,6 +57,7 @@ export function AppLayout() {
         onSelectProject={selectProject}
         user={user}
         onLogout={logout}
+        showEmployees={canEdit}
       >
         <Outlet context={context} />
       </AppShell>

@@ -1,17 +1,15 @@
 import { AppError } from "../utils/AppError";
 import { TokenPayload } from "../utils/jwt";
-import { STAGES } from "../constants/stages";
 import { Report } from "../types/report.types";
-import { getProject, canEdit } from "./project.service";
+import { getProject, canRecordWork } from "./project.service";
 import * as reportRepo from "../repositories/report.repository";
 import { CreateReportInput, UpdateReportInput } from "../validators/report.validator";
 
 function enrichReport(report: Report) {
-    const stage = STAGES.find((s) => s.type === report.stage_type);
     return {
         ...report,
-        stageNameEn: stage?.en ?? "General",
-        stageNameAr: stage?.ar ?? "عام",
+        stageNameEn: report.stage_name_en ?? "General",
+        stageNameAr: report.stage_name_ar ?? "عام",
     };
 }
 
@@ -41,7 +39,7 @@ export async function listReports(user: TokenPayload, projectId: string) {
 
 export async function createReport(user: TokenPayload, projectId: string, data: CreateReportInput) {
     const project = await getProject(user, projectId);
-    if (!canEdit(user, project)) {
+    if (!canRecordWork(user, project)) {
         throw new AppError("You do not have permission to write reports for this project", 403);
     }
 

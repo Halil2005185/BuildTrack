@@ -6,7 +6,10 @@ export interface StageFloor {
 
 export interface StageRow {
     id: string;
-    type: string;
+    type: string | null;     // one of the 11 defaults, or null for a custom stage
+    name_en: string;
+    name_ar: string;
+    is_main: boolean;
     stage_order: number;
     start_date: string;
     end_date: string;

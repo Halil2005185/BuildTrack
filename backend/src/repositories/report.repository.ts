@@ -4,6 +4,7 @@ import { Report } from "../types/report.types";
 const REPORT_SELECT = `
   SELECT
     r.id, r.project_id, r.stage_id, s.type AS stage_type,
+    s.name_en AS stage_name_en, s.name_ar AS stage_name_ar,
     r.author_id, u.name AS author_name,
     r.title, r.content,
     r.report_date::text AS report_date,

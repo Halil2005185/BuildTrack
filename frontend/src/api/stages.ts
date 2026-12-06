@@ -1,6 +1,6 @@
 import { api } from "./client";
 import type {
-    Stage, StagesSummary, StageCost, UpdateStageInput, CreateCostInput,
+    Stage, StagesSummary, StageCost, CreateStageInput, UpdateStageInput, CreateCostInput,
 } from "../types/stage";
 
 const base = (projectId: string) => `/projects/${projectId}/stages`;
@@ -11,7 +11,23 @@ export async function getStages(projectId: string) {
     return res.data;
 }
 
-// PATCH /stages/:stageId: تعديل التواريخ
+// POST /stages: إضافة مرحلة جديدة في آخر القائمة
+export async function createStage(projectId: string, data: CreateStageInput) {
+    const res = await api.post<{ stage: Stage }>(base(projectId), data);
+    return res.data.stage;
+}
+
+// DELETE /stages/:stageId
+export async function deleteStage(projectId: string, stageId: string) {
+    await api.delete(`${base(projectId)}/${stageId}`);
+}
+
+// PATCH /stages/order: حفظ الترتيب الجديد بعد السحب والإفلات
+export async function reorderStages(projectId: string, stageIds: string[]) {
+    await api.patch(`${base(projectId)}/order`, { stageIds });
+}
+
+// PATCH /stages/:stageId: تعديل الاسم والتواريخ
 export async function updateStage(projectId: string, stageId: string, data: UpdateStageInput) {
     const res = await api.patch<{ stage: Stage }>(`${base(projectId)}/${stageId}`, data);
     return res.data.stage;
@@ -25,10 +41,12 @@ export async function setFloor(projectId: string, stageId: string, floorNumber: 
     return res.data.stage;
 }
 
-// PATCH /stages/:stageId/floors: كل الطوابق
+// PATCH /stages/:stageId/floors: كل الطوابق المسموح بها حسب ترتيب المراحل الرئيسية
 export async function setAllFloors(projectId: string, stageId: string, isDone: boolean) {
-    const res = await api.patch<{ stage: Stage }>(`${base(projectId)}/${stageId}/floors`, { isDone });
-    return res.data.stage;
+    const res = await api.patch<{ stage: Stage; changed: number; skipped: number }>(
+        `${base(projectId)}/${stageId}/floors`, { isDone }
+    );
+    return res.data;
 }
 
 // GET /stages/:stageId/costs

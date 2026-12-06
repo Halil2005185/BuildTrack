@@ -13,7 +13,7 @@ export interface RegisterInput {
     name: string;
     email: string;
     password: string;
-    role: Exclude<UserRole, "ADMIN">;   
+    role: Exclude<UserRole, "ADMIN" | "EMPLOYEE">;   
 }
 
 interface AuthResponse {

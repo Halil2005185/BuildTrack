@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "./queryKeys";
 import * as stagesApi from "../api/stages";
-import type { Stage, StagesSummary, UpdateStageInput, CreateCostInput } from "../types/stage";
+import type { Stage, StagesSummary, CreateStageInput, UpdateStageInput, CreateCostInput } from "../types/stage";
 
 type StagesData = { stages: Stage[]; summary: StagesSummary };
 
@@ -22,6 +22,63 @@ export function useStages(projectId: string | undefined) {
         queryKey: queryKeys.stages(projectId ?? ""),
         queryFn: () => stagesApi.getStages(projectId!),
         enabled: !!projectId,
+    });
+}
+
+export function useCreateStage(projectId: string) {
+    const refresh = useRefreshProject(projectId);
+    return useMutation({
+        mutationFn: (data: CreateStageInput) => stagesApi.createStage(projectId, data),
+        onSuccess: refresh,
+    });
+}
+
+export function useDeleteStage(projectId: string) {
+    const qc = useQueryClient();
+    const refresh = useRefreshProject(projectId);
+    return useMutation({
+        mutationFn: (stageId: string) => stagesApi.deleteStage(projectId, stageId),
+        onSuccess: () => {
+            refresh();
+            // reports linked to the deleted stage now show as "General"
+            qc.invalidateQueries({ queryKey: queryKeys.reports(projectId) });
+        },
+    });
+}
+
+// Drag and drop: show the new order right away, then save it.
+export function useReorderStages(projectId: string) {
+    const qc = useQueryClient();
+    const refresh = useRefreshProject(projectId);
+    const key = queryKeys.stages(projectId);
+
+    return useMutation({
+        mutationFn: (stageIds: string[]) => stagesApi.reorderStages(projectId, stageIds),
+
+        onMutate: async (stageIds) => {
+            await qc.cancelQueries({ queryKey: key });
+            const previous = qc.getQueryData<StagesData>(key);
+
+            // Put the stages in the new order and renumber them 1, 2, 3...
+            qc.setQueryData<StagesData>(key, (old) => {
+                if (!old) return old;
+                const reordered: Stage[] = [];
+                stageIds.forEach((id, index) => {
+                    const stage = old.stages.find((s) => s.id === id);
+                    if (stage) reordered.push({ ...stage, stage_order: index + 1 });
+                });
+                return { ...old, stages: reordered };
+            });
+
+            return { previous };
+        },
+
+        // If saving failed, put the old order back.
+        onError: (_err, _vars, context) => {
+            if (context?.previous) qc.setQueryData(key, context.previous);
+        },
+
+        onSettled: refresh,
     });
 }
 

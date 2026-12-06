@@ -21,7 +21,7 @@ export async function register(data: RegisterInput) {
         role: data.role,
     });
 
-    const token = signToken({ userId: user.id, role: user.role });
+    const token = signToken({ userId: user.id, role: user.role, managerId: user.manager_id });
 
     return { user, token };
 }
@@ -35,7 +35,7 @@ export async function login(data: LoginInput) {
         throw new AppError("Wrong email or password", 401);
     }
 
-    const token = signToken({ userId: user.id, role: user.role });
+    const token = signToken({ userId: user.id, role: user.role, managerId: user.manager_id });
 
     const { password_hash, ...safeUser } = user;
 

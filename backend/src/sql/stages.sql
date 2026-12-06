@@ -16,15 +16,18 @@ CREATE TYPE stage_type AS ENUM (
 CREATE TABLE stages (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid (),
     project_id UUID NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
-    type stage_type NOT NULL,
-    stage_order SMALLINT NOT NULL CHECK (stage_order BETWEEN 1 AND 11),
+    type stage_type,                          -- set for the 11 default stages, NULL for custom ones
+    name_en VARCHAR(100) NOT NULL,
+    name_ar VARCHAR(100) NOT NULL DEFAULT '',
+    is_main BOOLEAN NOT NULL DEFAULT FALSE,     -- structure stage: finished in order, floor by floor
+    stage_order SMALLINT NOT NULL CHECK (stage_order >= 1),
     start_date DATE NOT NULL,
     end_date DATE NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT stage_dates_valid CHECK (end_date >= start_date),
     CONSTRAINT unique_stage_per_type UNIQUE (project_id, type),
-    CONSTRAINT unique_stage_order UNIQUE (project_id, stage_order)
+    CONSTRAINT unique_stage_order UNIQUE (project_id, stage_order) DEFERRABLE INITIALLY IMMEDIATE
 );
 
 CREATE INDEX idx_stages_project ON stages (project_id);

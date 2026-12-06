@@ -4,11 +4,17 @@ export interface StageFloor {
   floor: number;
   isDone: boolean;
   doneAt: string | null;
+  /** Why this floor's checkbox can't be changed right now (floor-order rules), or null. */
+  lockedReason: string | null;
 }
 
 export interface Stage {
   id: string;
-  type: string;
+  type: string | null;   // one of the 11 default stages, or null for a custom stage
+  name_en: string;
+  name_ar: string;
+  /** Main (structure) stage: finished in order, floor by floor. */
+  is_main: boolean;
   stage_order: number;
   start_date: string;
   end_date: string;
@@ -42,7 +48,18 @@ export interface StageCost {
   created_at: string;
 }
 
+export interface CreateStageInput {
+  nameEn: string;
+  nameAr?: string;
+  isMain?: boolean;
+  startDate: string;
+  endDate: string;
+}
+
 export interface UpdateStageInput {
+  nameEn?: string;
+  nameAr?: string;
+  isMain?: boolean;
   startDate?: string;
   endDate?: string;
 }

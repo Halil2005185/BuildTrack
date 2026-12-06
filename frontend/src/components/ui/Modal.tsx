@@ -8,10 +8,17 @@ interface ModalProps {
   onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
   submitLabel?: string;
   submitDisabled?: boolean;
+  /** 'danger' turns the submit button red, for destructive actions. */
+  submitVariant?: 'primary' | 'danger';
   size?: 'md' | 'lg';
 }
 
-export function Modal({ title, onClose, children, onSubmit, submitLabel = 'Save', submitDisabled, size = 'md' }: ModalProps) {
+const submitStyles = {
+  primary: 'border-brand bg-brand hover:border-brand-hover hover:bg-brand-hover',
+  danger: 'border-danger-strong bg-danger-strong hover:border-danger hover:bg-danger',
+};
+
+export function Modal({ title, onClose, children, onSubmit, submitLabel = 'Save', submitDisabled, submitVariant = 'primary', size = 'md' }: ModalProps) {
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
@@ -32,7 +39,7 @@ export function Modal({ title, onClose, children, onSubmit, submitLabel = 'Save'
             <div className="p-5 max-sm:p-4">{children}</div>
             <footer className="flex justify-end gap-2 border-t border-line bg-surface-subtle px-5 py-3.5 max-sm:px-4 max-sm:py-3.5 max-sm:[&>button]:flex-1">
               <button className="inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md border border-line bg-surface px-3 py-2 text-sm font-semibold text-primary hover:border-line hover:bg-surface-subtle" type="button" onClick={onClose}>Cancel</button>
-              <button className="inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md border border-brand bg-brand px-3 py-2 text-sm font-semibold text-white hover:border-brand-hover hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50" type="submit" disabled={submitDisabled}>{submitLabel}</button>
+              <button className={`inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md border px-3 py-2 text-sm font-semibold text-white ${submitStyles[submitVariant]} disabled:cursor-not-allowed disabled:opacity-50`} type="submit" disabled={submitDisabled}>{submitLabel}</button>
             </footer>
           </form>
         ) : <div className="p-5 max-sm:p-4">{children}</div>}

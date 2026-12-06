@@ -215,7 +215,7 @@ export function OverviewPage() {
                         className="text-right font-mono text-xs tabular-nums"
                         key={project.id}
                       >
-                        {Math.round(cell?.progress ?? 0)}%
+                        {cell ? `${Math.round(cell.progress)}%` : <span className="text-muted">—</span>}
                       </td>
                     );
                   })}

@@ -1,5 +1,5 @@
 -- أدوار المستخدمين
-CREATE TYPE user_role AS ENUM ('ADMIN', 'ENGINEER', 'OWNER');
+CREATE TYPE user_role AS ENUM ('ADMIN', 'ENGINEER', 'OWNER', 'EMPLOYEE');
 
 CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid (),
@@ -7,6 +7,7 @@ CREATE TABLE users (
     email VARCHAR(150) NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
     role user_role NOT NULL DEFAULT 'ENGINEER',
+    manager_id UUID REFERENCES users (id) ON DELETE CASCADE,   -- for employees: the engineer who added them
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

@@ -19,9 +19,34 @@ export const costParams = stageParams.extend({
 });
 
 
+const nameEn = z.string().trim().min(2, "Stage name is too short").max(100, "Stage name is too long");
+const nameAr = z.string().trim().max(100, "Arabic name is too long");
+
+export const createStageSchema = z
+    .object({
+        nameEn,
+        nameAr: nameAr.default(""),
+        isMain: z.boolean().default(false),
+        startDate: dateString,
+        endDate: dateString,
+    })
+    .refine((d) => d.endDate >= d.startDate, { message: "End date must be after start date", path: ["endDate"] });
+
 export const updateStageSchema = z
-    .object({ startDate: dateString.optional(), endDate: dateString.optional() })
-    .refine((d) => d.startDate || d.endDate, { message: "Send startDate or endDate" });
+    .object({
+        nameEn: nameEn.optional(),
+        nameAr: nameAr.optional(),
+        isMain: z.boolean().optional(),
+        startDate: dateString.optional(),
+        endDate: dateString.optional(),
+    })
+    .refine((d) => d.nameEn !== undefined || d.nameAr !== undefined || d.isMain !== undefined || d.startDate || d.endDate, {
+        message: "Nothing to update",
+    });
+
+export const reorderStagesSchema = z.object({
+    stageIds: z.array(uuid("stage")).min(1, "Send the stage ids in the new order"),
+});
 
 export const floorStatusSchema = z.object({
     isDone: z.boolean({ message: "isDone must be true or false" }),
@@ -33,5 +58,6 @@ export const createCostSchema = z.object({
     costDate: dateString.optional(),
 });
 
+export type CreateStageInput = z.infer<typeof createStageSchema>;
 export type UpdateStageInput = z.infer<typeof updateStageSchema>;
 export type CreateCostInput = z.infer<typeof createCostSchema>;

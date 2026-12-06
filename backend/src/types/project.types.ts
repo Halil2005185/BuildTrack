@@ -18,7 +18,10 @@ export interface Project {
 }
 
 export interface NewStage {
-    type: string;
+    type: string | null;
+    nameEn: string;
+    nameAr: string;
+    isMain: boolean;
     order: number;
     startDate: string;
     endDate: string;

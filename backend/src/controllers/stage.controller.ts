@@ -3,13 +3,35 @@ import asyncHandler from "express-async-handler";
 import * as stageService from "../services/stage.service";
 import {
     projectIdParam, stageParams, floorParams, costParams,
-    updateStageSchema, floorStatusSchema, createCostSchema,
+    createStageSchema, updateStageSchema, reorderStagesSchema, floorStatusSchema, createCostSchema,
 } from "../validators/stage.validator";
 
 // GET /stages
 export const list = asyncHandler(async (req: Request, res: Response) => {
     const { projectId } = projectIdParam.parse(req.params);
     res.json(await stageService.listStages(req.user!, projectId));
+});
+
+// POST /stages: add a custom stage at the end
+export const create = asyncHandler(async (req: Request, res: Response) => {
+    const { projectId } = projectIdParam.parse(req.params);
+    const data = createStageSchema.parse(req.body);
+    res.status(201).json({ stage: await stageService.createStage(req.user!, projectId, data) });
+});
+
+// PATCH /stages/order: { stageIds: [...] } in the new order (drag and drop)
+export const reorder = asyncHandler(async (req: Request, res: Response) => {
+    const { projectId } = projectIdParam.parse(req.params);
+    const { stageIds } = reorderStagesSchema.parse(req.body);
+    await stageService.reorderStages(req.user!, projectId, stageIds);
+    res.status(204).end();
+});
+
+// DELETE /stages/:stageId
+export const remove = asyncHandler(async (req: Request, res: Response) => {
+    const { projectId, stageId } = stageParams.parse(req.params);
+    await stageService.deleteStage(req.user!, projectId, stageId);
+    res.status(204).end();
 });
 
 // PATCH /stages/:stageId
@@ -30,7 +52,7 @@ export const setFloor = asyncHandler(async (req: Request, res: Response) => {
 export const setAllFloors = asyncHandler(async (req: Request, res: Response) => {
     const { projectId, stageId } = stageParams.parse(req.params);
     const { isDone } = floorStatusSchema.parse(req.body);
-    res.json({ stage: await stageService.setAllFloors(req.user!, projectId, stageId, isDone) });
+    res.json(await stageService.setAllFloors(req.user!, projectId, stageId, isDone));
 });
 
 // GET /stages/:stageId/costs

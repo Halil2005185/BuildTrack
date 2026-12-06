@@ -1,6 +1,6 @@
 import type { ReactNode, SVGProps } from 'react';
 
-export type IconName = 'grid' | 'estimate' | 'management' | 'reports' | 'alerts' | 'menu' | 'close' | 'chevron' | 'plus' | 'calendar' | 'edit' | 'trash' | 'check' | 'arrow';
+export type IconName = 'grid' | 'estimate' | 'management' | 'reports' | 'alerts' | 'menu' | 'close' | 'chevron' | 'plus' | 'calendar' | 'edit' | 'trash' | 'check' | 'arrow' | 'users';
 
 interface IconProps extends SVGProps<SVGSVGElement> {
   name: IconName;
@@ -22,6 +22,7 @@ const icons: Record<IconName, ReactNode> = {
   trash: <><path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3" /></>,
   check: <><path d="m5 12 4 4L19 6" /></>,
   arrow: <><path d="M5 12h14M13 6l6 6-6 6" /></>,
+  users: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5" /></>,
 };
 
 export function Icon({ name, size = 18, ...props }: IconProps) {

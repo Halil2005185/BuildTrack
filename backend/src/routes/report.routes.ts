@@ -3,7 +3,7 @@ import * as reportController from "../controllers/report.controller";
 import { requireRole } from "../middlewares/auth";
 
 const router = Router({ mergeParams: true });
-const canWrite = requireRole("ENGINEER", "ADMIN");
+const canWrite = requireRole("ENGINEER", "ADMIN", "EMPLOYEE");
 
 router.get("/", reportController.list);
 router.post("/", canWrite, reportController.create);

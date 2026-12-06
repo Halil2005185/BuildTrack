@@ -23,6 +23,9 @@ function buildStages(startDate: string, endDate: string): NewStage[] {
 
     return STAGES.map((s, i) => ({
         type: s.type,
+        nameEn: s.en,
+        nameAr: s.ar,
+        isMain: s.main ?? false,
         order: i + 1,
         startDate: fromDays(start + Math.round(span * s.from)),
         endDate: fromDays(start + Math.round(span * s.to)),
@@ -41,16 +44,25 @@ function canView(user: TokenPayload, project: Project): boolean {
     if (user.role === "ADMIN") return true;
     if (user.role === "ENGINEER") return project.created_by === user.userId;
     if (user.role === "OWNER") return project.owner_id === user.userId;
+    if (user.role === "EMPLOYEE") return project.created_by === user.managerId;
     return false;
 }
 
+// Manage the project: edit or delete it, add / edit / delete / reorder stages.
 export function canEdit(user: TokenPayload, project: Project): boolean {
     return user.role === "ADMIN" || (user.role === "ENGINEER" && project.created_by === user.userId);
 }
 
+// Record site work: tick floors, add costs, write reports.
+// The project's engineer, or one of the engineer's employees.
+export function canRecordWork(user: TokenPayload, project: Project): boolean {
+    if (canEdit(user, project)) return true;
+    return user.role === "EMPLOYEE" && project.created_by === user.managerId;
+}
+
 
 export async function listProjects(user: TokenPayload) {
-    return projectRepo.findProjectsForUser(user.userId, user.role);
+    return projectRepo.findProjectsForUser(user.userId, user.role, user.managerId ?? null);
 }
 
 export async function getProject(user: TokenPayload, id: string) {

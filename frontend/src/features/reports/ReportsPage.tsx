@@ -6,7 +6,7 @@ import { Panel } from '../../components/ui/Panel';
 import { ErrorState, LoadingState } from '../../components/ui/QueryState';
 import { getErrorMessage } from '../../api/client';
 import { useLayout } from '../../app/layoutContext';
-import { useCanEdit } from '../../hooks/useCanEdit';
+import { useCanRecordWork } from '../../hooks/useCanEdit';
 import { useProject, useProjectHealth } from '../../hooks/useProjects';
 import { useStages } from '../../hooks/useStages';
 import { useCreateReport, useDeleteReport, useReports } from '../../hooks/useReports';
@@ -33,7 +33,7 @@ const goodOrWarn = (ok: boolean) => (ok ? 'bg-success-light text-success' : 'bg-
 
 function ReportsContent({ projectId }: { projectId: string }) {
   const user = useAuthStore((state) => state.user);
-  const canEdit = useCanEdit();
+  const canWrite = useCanRecordWork();
   const project = useProject(projectId);
   const stages = useStages(projectId);
   const reports = useReports(projectId);
@@ -84,13 +84,13 @@ function ReportsContent({ projectId }: { projectId: string }) {
     deleteReport.mutate(report.id, { onError: (caught) => setListError(getErrorMessage(caught)) });
   }
 
-  const canDelete = (report: Report) => canEdit && (user?.role === 'ADMIN' || report.author_id === user?.id);
+  const canDelete = (report: Report) => canWrite && (user?.role === 'ADMIN' || report.author_id === user?.id);
 
   return (
     <div className="flex flex-col gap-5 max-sm:gap-3.5">
       <PageIntro eyebrow="REPORTS" title={activeProject.name} subtitle={`${activeProject.location || '—'} · Client: ${activeProject.client || '—'} · ${activeProject.floors} floors · ${formatDate(activeProject.start_date)} → ${formatDate(activeProject.end_date)}`} />
 
-      {canEdit && (
+      {canWrite && (
         <Panel title="Engineer site reports" description="The engineer writes the report here; the owner reads it below." contentClassName="">
           <form onSubmit={publishReport} className="flex flex-col gap-3">
             <div className="grid grid-cols-3 gap-3.5 max-[980px]:grid-cols-1">

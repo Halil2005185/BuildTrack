@@ -1,3 +1,4 @@
+import { useSlideOnReorder } from '../../hooks/useSlideOnReorder';
 import { formatDate } from '../../utils/format';
 import type { Project } from '../../types/project';
 import type { Stage } from '../../types/stage';
@@ -5,9 +6,14 @@ import type { Stage } from '../../types/stage';
 interface ScheduleChartProps {
   project: Project;
   stages: Stage[];
+  /** Called when the user clicks a stage row. */
+  onSelectStage: (stageId: string) => void;
 }
 
-export function ScheduleChart({ project, stages }: ScheduleChartProps) {
+export function ScheduleChart({ project, stages, onSelectStage }: ScheduleChartProps) {
+  // Rows slide to their new place when the stage order changes.
+  const rememberRow = useSlideOnReorder(stages.map((s) => s.id).join(','));
+
   const start = new Date(`${project.start_date}T00:00:00`);
   const end = new Date(`${project.end_date}T00:00:00`);
   const range = Math.max(end.getTime() - start.getTime(), 1);
@@ -35,8 +41,22 @@ export function ScheduleChart({ project, stages }: ScheduleChartProps) {
           const left = Math.max(0, ((stageStart - start.getTime()) / range) * 100);
           const width = Math.max(1.5, Math.min(100 - left, ((stageEnd - stageStart) / range) * 100));
           return (
-            <div className="grid min-h-9 grid-cols-[220px_minmax(0,1fr)] items-center" key={stage.id}>
-              <div className="overflow-hidden text-ellipsis whitespace-nowrap text-xs text-primary">{stage.stage_order}. {stage.nameEn}</div>
+            <div
+              className="grid min-h-9 cursor-pointer grid-cols-[220px_minmax(0,1fr)] items-center rounded hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-blue"
+              key={stage.id}
+              ref={(row) => rememberRow(stage.id, row)}
+              role="button"
+              tabIndex={0}
+              title={`Go to ${stage.nameEn} in the stages table`}
+              onClick={() => onSelectStage(stage.id)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  onSelectStage(stage.id);
+                }
+              }}
+            >
+              <div className="overflow-hidden px-1 text-ellipsis whitespace-nowrap text-xs text-primary">{stage.stage_order}. {stage.nameEn}</div>
               <div className="relative h-7">
                 <div className="absolute inset-0 border-l border-chart-grid bg-[linear-gradient(to_right,var(--color-chart-grid)_1px,transparent_1px)] bg-repeat" style={{ backgroundSize: `${100 / Math.max(months.length, 1)}% 100%` }} />
                 {today >= start.getTime() && today <= end.getTime() && <div className="absolute top-0 bottom-0 z-[1] w-px bg-danger-strong" style={{ left: `${todayPct}%` }} />}
