@@ -23,7 +23,7 @@ ALTER TABLE stages ADD COLUMN IF NOT EXISTS is_site BOOLEAN NOT NULL DEFAULT FAL
 
 -- Every existing project gets one building with its old number of floors.
 INSERT INTO buildings (project_id, name, floors)
-SELECT p.id, 'Main building', p.floors
+SELECT p.id, 'Building 1', p.floors
 FROM projects p
 WHERE NOT EXISTS (SELECT 1 FROM buildings b WHERE b.project_id = p.id);
 

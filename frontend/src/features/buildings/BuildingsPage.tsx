@@ -220,7 +220,7 @@ function AddBuildingsDialog({ projectId, buildings, onClose }: { projectId: stri
   );
 }
 
-function EditBuildingDialog({ projectId, building, onClose }: { projectId: string; building: Building; onClose: () => void }) {
+export function EditBuildingDialog({ projectId, building, onClose }: { projectId: string; building: Building; onClose: () => void }) {
   const updateBuilding = useUpdateBuilding(projectId);
   const [name, setName] = useState(building.name);
   const [floors, setFloors] = useState(building.floors);
