@@ -71,7 +71,7 @@ export function CompanyLayout() {
           onClose={() => setDialog(null)}
           onSaved={(saved) => {
             // A new project opens straight away.
-            if (dialog.mode === 'new') navigate(viewPath('management', saved.id));
+            if (dialog.mode === 'new') navigate(viewPath('buildings', saved.id));   // next step: add the buildings
           }}
         />
       )}

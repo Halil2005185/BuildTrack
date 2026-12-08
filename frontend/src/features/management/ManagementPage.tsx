@@ -32,7 +32,7 @@ const goodOrWarn = (ok: boolean) => (ok ? 'bg-success-light text-success' : 'bg-
 
 function ManagementContent({ projectId }: { projectId: string }) {
   const navigate = useNavigate();
-  const { openEditProject } = useLayout();
+  const { openEditProject, goTo } = useLayout();
   const canEdit = useCanEdit();
   const canRecordWork = useCanRecordWork();
   const project = useProject(projectId);
@@ -101,7 +101,7 @@ function ManagementContent({ projectId }: { projectId: string }) {
         title="Stages"
         description="Pick a building, open a stage's floors and tick each finished floor; progress updates automatically. Use “Add cost” to record money spent, and “Add stage” for work beyond the standard stages (or for site work like roads and fences)."
       >
-        <BuildingTabs projectId={activeProject.id} buildings={buildings} stages={stages.data.stages} selectedId={building?.id ?? ''} onSelect={setBuildingId} canEdit={canEdit} />
+        <BuildingTabs buildings={buildings} stages={stages.data.stages} selectedId={building?.id ?? ''} onSelect={setBuildingId} onManage={() => goTo('buildings', activeProject.id)} canEdit={canEdit} />
         <StageTable projectId={activeProject.id} stages={stages.data.stages} building={building} canEdit={canEdit} canRecordWork={canRecordWork} projectStart={activeProject.start_date} projectEnd={activeProject.end_date} selectedStage={selectedStage} />
       </Panel>
       <Panel title="Schedule" action={<div className="flex items-center gap-3.5 whitespace-nowrap text-xs text-muted max-sm:gap-2 max-sm:text-[10px]"><span className="inline-flex items-center gap-1.5"><i className="inline-block h-2 w-3 rounded-sm border border-blue bg-blue-light" />Planned span</span><span className="inline-flex items-center gap-1.5"><i className="inline-block h-2 w-3 rounded-sm border border-brand bg-brand" />Completed share</span><span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-0.5 border-0 border-l-2 border-solid border-l-[var(--color-danger-strong)] bg-transparent" />Today</span></div>}>

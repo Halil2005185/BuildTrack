@@ -20,7 +20,7 @@ const roleNames: Record<string, string> = {
   OWNER: 'OWNER',
 };
 
-export type AppView = 'overview' | 'team' | 'companies' | 'estimation' | 'management' | 'reports' | 'alerts';
+export type AppView = 'overview' | 'team' | 'companies' | 'buildings' | 'estimation' | 'management' | 'reports' | 'alerts';
 
 interface SidebarProps {
   view: AppView;
@@ -42,6 +42,7 @@ const overviewItem: NavItem = { id: 'overview', label: 'All projects', icon: 'gr
 const teamItem: NavItem = { id: 'team', label: 'Team', icon: 'users' };
 const companiesItem: NavItem = { id: 'companies', label: 'Companies', icon: 'grid' };
 const projectItems: NavItem[] = [
+  { id: 'buildings', label: 'Buildings', icon: 'building' },
   { id: 'estimation', label: 'Cost & quantity estimation', icon: 'estimate' },
   { id: 'management', label: 'Project management', icon: 'management' },
   { id: 'reports', label: 'Reports', icon: 'reports' },

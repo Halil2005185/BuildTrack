@@ -8,6 +8,7 @@ import { ProjectsPage } from "./features/projects/ProjectsPage";
 import { CompanyLayout } from "./app/CompanyLayout";
 import { EstimationPage } from "./features/estimation/EstimationPage";
 import { ManagementPage } from "./features/management/ManagementPage";
+import { BuildingsPage } from "./features/buildings/BuildingsPage";
 import { ReportsPage } from "./features/reports/ReportsPage";
 import { AlertsPage } from "./features/alerts/AlertsPage";
 import { TeamPage } from "./features/accounts/TeamPage";
@@ -18,6 +19,7 @@ import { useProjects } from "./hooks/useProjects";
 import { ErrorState, LoadingState } from "./components/ui/QueryState";
 
 const projectPages: Record<ProjectView, () => ReactNode> = {
+  buildings: () => <BuildingsPage />,
   estimation: () => <EstimationPage />,
   management: () => <ManagementPage />,
   reports: () => <ReportsPage />,

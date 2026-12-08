@@ -6,7 +6,6 @@ import { MANAGERS, WORKERS } from "../constants/roles";
 import { NewStage, Project } from "../types/project.types";
 import { findUserByEmail } from "../repositories/user.repository";
 import * as projectRepo from "../repositories/project.repository";
-import * as buildingRepo from "../repositories/building.repository";
 import { CreateProjectInput, UpdateProjectInput } from "../validators/project.validator";
 
 
@@ -94,15 +93,8 @@ export async function createProject(user: TokenPayload, data: CreateProjectInput
             companyId: user.companyId!,
         });
 
+        // The stages start without floors: they get floors when buildings are added.
         await projectRepo.insertStages(client, id, buildStages(data.startDate, data.endDate));
-
-        // Every project starts with one building.
-        const buildingId = await buildingRepo.insertBuilding(client, id, {
-            name: "Main building",
-            floors: data.floors,
-            basements: data.basements,
-        });
-        await buildingRepo.syncBuildingFloors(client, buildingId);
 
         return id;
     });

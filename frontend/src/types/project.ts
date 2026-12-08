@@ -22,16 +22,14 @@ export interface CreateProjectInput {
   name: string;
   location: string;
   client: string;
-  floors: number;       // the first building: floors above ground, ground included
-  basements?: number;   // the first building: floors under ground
   startDate: string;
   endDate: string;
   contingency?: number;
   ownerEmail?: string;
 }
 
-// Floors are changed per building, on the Management page.
-export type UpdateProjectInput = Partial<Omit<CreateProjectInput, 'floors' | 'basements'>>;
+// Buildings and their floors are managed on the Buildings page.
+export type UpdateProjectInput = Partial<CreateProjectInput>;
 
 export interface Alert {
   severity: "CRITICAL" | "WARNING";

@@ -1,0 +1,255 @@
+import { useState, type FormEvent } from 'react';
+import { useParams } from 'react-router-dom';
+import { ArrowRight, Building2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { getErrorMessage } from '../../api/client';
+import { useLayout } from '../../app/layoutContext';
+import { Button } from '../../components/ui/Button';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { Modal } from '../../components/ui/Modal';
+import { PageIntro } from '../../components/ui/PageIntro';
+import { Panel } from '../../components/ui/Panel';
+import { ErrorState, LoadingState } from '../../components/ui/QueryState';
+import { useCanEdit } from '../../hooks/useCanEdit';
+import { useProject } from '../../hooks/useProjects';
+import { useCreateBuilding, useDeleteBuilding, useStages, useUpdateBuilding } from '../../hooks/useStages';
+import { buildingProgress, floorRange, siteSize } from '../../utils/floors';
+import type { Building } from '../../types/stage';
+
+// The buildings of a site: how many buildings, and the floors and basements of each one.
+// Every building gets all the stages; its floors are ticked on the Project management page.
+export function BuildingsPage() {
+  const { projectId } = useParams();
+  const { goTo } = useLayout();
+  const canEdit = useCanEdit();
+  const project = useProject(projectId);
+  const stages = useStages(projectId);
+  const deleteBuilding = useDeleteBuilding(projectId ?? '');
+  const [addOpen, setAddOpen] = useState(false);
+  const [editing, setEditing] = useState<Building | null>(null);
+  const [deleting, setDeleting] = useState<Building | null>(null);
+
+  if (project.isPending || stages.isPending) {
+    return <div className="flex flex-col gap-5"><PageIntro eyebrow="BUILDINGS" title="Buildings" /><LoadingState label="Loading buildings…" /></div>;
+  }
+  if (project.isError || stages.isError) {
+    return (
+      <div className="flex flex-col gap-5">
+        <PageIntro eyebrow="BUILDINGS" title="Buildings" />
+        <ErrorState error={project.error ?? stages.error} onRetry={() => { void project.refetch(); void stages.refetch(); }} />
+      </div>
+    );
+  }
+
+  const site = project.data;
+  const buildings = stages.data.buildings;
+  const addButton = canEdit && (
+    <Button variant="primary" size="sm" icon={<Plus size={14} aria-hidden />} onClick={() => setAddOpen(true)}>Add buildings</Button>
+  );
+
+  return (
+    <div className="flex flex-col gap-5 max-sm:gap-3.5">
+      <PageIntro
+        eyebrow="BUILDINGS"
+        title={site.name}
+        subtitle={buildings.length > 0 ? `${site.location || '—'} · ${siteSize(site)}` : site.location || undefined}
+        action={buildings.length > 0 && (
+          <Button icon={<ArrowRight size={16} aria-hidden />} onClick={() => goTo('management', site.id)}>Next: stages & floors</Button>
+        )}
+      />
+
+      <Panel
+        title="Buildings of this site"
+        description="Add each building with its floors. Every building gets all the stages, and its floors are ticked on the Project management page."
+        action={buildings.length > 0 ? addButton : undefined}
+      >
+        {buildings.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 rounded-md border border-dashed border-line px-4 py-10 text-center">
+            <Building2 size={28} className="text-muted" aria-hidden />
+            <p className="m-0 text-sm font-semibold text-primary">This site has no buildings yet</p>
+            <p className="m-0 max-w-md text-xs text-muted">How many buildings are on the site, and how many floors does each one have? You can add several buildings with the same floors at once, then change each one.</p>
+            {addButton}
+          </div>
+        ) : (
+          <div className="w-full overflow-x-auto">
+            <table className="w-full min-w-[680px] border-collapse text-sm text-primary [&_td]:border-b [&_td]:border-line [&_td]:px-2 [&_td]:py-3 [&_th]:border-b [&_th]:border-line [&_th]:px-2 [&_th]:py-2.5 [&_th]:text-left [&_th]:text-[10px] [&_th]:font-bold [&_th]:tracking-[.09em] [&_th]:text-muted">
+              <thead>
+                <tr><th>#</th><th>BUILDING</th><th>FLOORS</th><th>BASEMENTS</th><th>FLOOR RANGE</th><th>PROGRESS</th><th /></tr>
+              </thead>
+              <tbody>
+                {buildings.map((building, index) => {
+                  const progress = buildingProgress(building.id, stages.data.stages);
+                  return (
+                    <tr key={building.id}>
+                      <td className="font-mono text-xs text-muted">{index + 1}</td>
+                      <td className="font-semibold">{building.name}</td>
+                      <td className="font-mono tabular-nums">{building.floors}</td>
+                      <td className="font-mono tabular-nums">{building.basements}</td>
+                      <td className="whitespace-nowrap text-xs text-muted">{floorRange(building)}</td>
+                      <td className="min-w-28">
+                        <div className="mb-1.5 font-mono text-xs tabular-nums">{progress}%</div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full border border-track-border bg-track"><div className="h-full rounded-full bg-blue" style={{ width: `${progress}%` }} /></div>
+                      </td>
+                      <td>
+                        {canEdit && (
+                          <div className="flex justify-end gap-1.5">
+                            <Button size="sm" aria-label={`Edit ${building.name}`} title="Edit building" onClick={() => setEditing(building)}><Pencil size={14} aria-hidden /></Button>
+                            <Button size="sm" variant="danger" aria-label={`Delete ${building.name}`} title="Delete building" onClick={() => setDeleting(building)}><Trash2 size={14} aria-hidden /></Button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <p className="mt-3 mb-0 text-xs text-muted">Floors = above ground, the ground floor included. Floor names: B2, B1 (basements), Ground, Floor 1, Floor 2…</p>
+          </div>
+        )}
+      </Panel>
+
+      {addOpen && <AddBuildingsDialog projectId={site.id} buildings={buildings} onClose={() => setAddOpen(false)} />}
+      {editing && <EditBuildingDialog projectId={site.id} building={editing} onClose={() => setEditing(null)} />}
+      {deleting && (
+        <ConfirmDialog
+          title="Delete building"
+          isPending={deleteBuilding.isPending}
+          onClose={() => setDeleting(null)}
+          onConfirm={async () => {
+            await deleteBuilding.mutateAsync(deleting.id);
+            setDeleting(null);
+          }}
+        >
+          <p>Delete the building <strong>{deleting.name}</strong>?</p>
+          <p className="text-xs text-muted">All the finished floors recorded for this building are deleted too. Costs and reports stay with the site. This cannot be undone.</p>
+        </ConfirmDialog>
+      )}
+    </div>
+  );
+}
+
+const fieldClass = 'flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-muted [&_input]:h-10 [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-md [&_input]:border [&_input]:border-line [&_input]:bg-surface [&_input]:px-3 [&_input]:text-sm [&_input]:font-normal [&_input]:text-primary';
+
+// Names for several new buildings: "Building 1", "Building 2", ... skipping names already used.
+function makeNames(prefix: string, count: number, buildings: Building[]): string[] {
+  const used = buildings.map((b) => b.name.toLowerCase());
+  const names: string[] = [];
+  let number = 1;
+  while (names.length < count) {
+    const name = `${prefix} ${number}`;
+    if (!used.includes(name.toLowerCase())) names.push(name);
+    number++;
+  }
+  return names;
+}
+
+// Add one building, or several buildings with the same floors at once.
+function AddBuildingsDialog({ projectId, buildings, onClose }: { projectId: string; buildings: Building[]; onClose: () => void }) {
+  const createBuilding = useCreateBuilding(projectId);
+  const [count, setCount] = useState(1);
+  const [name, setName] = useState(`Building ${buildings.length + 1}`);   // when adding one
+  const [prefix, setPrefix] = useState('Building');                       // when adding several
+  const [floors, setFloors] = useState(1);
+  const [basements, setBasements] = useState(0);
+  const [added, setAdded] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const names = count > 1 ? makeNames(prefix.trim() || 'Building', count, buildings) : [name.trim()];
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError('');
+    setSaving(true);
+    // Add them one by one; if one fails, stop and show why.
+    for (let i = added; i < names.length; i++) {
+      try {
+        await createBuilding.mutateAsync({ name: names[i], floors, basements });
+        setAdded(i + 1);
+      } catch (caught) {
+        setError(getErrorMessage(caught));
+        setSaving(false);
+        return;
+      }
+    }
+    onClose();
+  }
+
+  const label = saving ? `Adding ${added + 1} of ${names.length}…` : count > 1 ? `Add ${count} buildings` : 'Add building';
+
+  return (
+    <Modal title="Add buildings" onClose={onClose} onSubmit={submit} submitLabel={label} submitDisabled={saving}>
+      <div className="grid grid-cols-2 gap-3.5 max-sm:grid-cols-1">
+        <label className={fieldClass}>
+          <span>How many buildings?</span>
+          <input autoFocus type="number" min="1" max="50" step="1" required disabled={added > 0} value={count} onChange={(e) => { setCount(Number(e.target.value)); setError(''); }} />
+        </label>
+        {count > 1 ? (
+          <label className={fieldClass}>
+            <span>Names start with</span>
+            <input required maxLength={90} disabled={added > 0} value={prefix} onChange={(e) => { setPrefix(e.target.value); setError(''); }} placeholder="e.g. Building, Villa, Tower" />
+          </label>
+        ) : (
+          <label className={fieldClass}>
+            <span>Building name</span>
+            <input required maxLength={100} disabled={added > 0} value={name} onChange={(e) => { setName(e.target.value); setError(''); }} placeholder="e.g. Tower A" />
+          </label>
+        )}
+        <label className={fieldClass}>
+          <span>Floors (ground floor included)</span>
+          <input type="number" min="1" max="200" step="1" required value={floors} onChange={(e) => { setFloors(Number(e.target.value)); setError(''); }} />
+        </label>
+        <label className={fieldClass}>
+          <span>Basements</span>
+          <input type="number" min="0" max="10" step="1" required value={basements} onChange={(e) => { setBasements(Number(e.target.value)); setError(''); }} />
+        </label>
+      </div>
+      {count > 1 && (
+        <p className="mt-3 mb-0 text-xs text-muted">
+          Adds: {names.slice(0, 4).join(', ')}{names.length > 4 ? `, … ${names[names.length - 1]}` : ''}. Each one can be changed afterwards.
+        </p>
+      )}
+      {error && <p className="text-xs text-danger" role="alert">{error}</p>}
+    </Modal>
+  );
+}
+
+function EditBuildingDialog({ projectId, building, onClose }: { projectId: string; building: Building; onClose: () => void }) {
+  const updateBuilding = useUpdateBuilding(projectId);
+  const [name, setName] = useState(building.name);
+  const [floors, setFloors] = useState(building.floors);
+  const [basements, setBasements] = useState(building.basements);
+  const [error, setError] = useState('');
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try {
+      await updateBuilding.mutateAsync({ buildingId: building.id, data: { name: name.trim(), floors, basements } });
+      onClose();
+    } catch (caught) {
+      setError(getErrorMessage(caught));
+    }
+  }
+
+  const removesFloors = floors < building.floors || basements < building.basements;
+
+  return (
+    <Modal title={`Edit building · ${building.name}`} onClose={onClose} onSubmit={submit} submitLabel={updateBuilding.isPending ? 'Saving…' : 'Save changes'} submitDisabled={updateBuilding.isPending}>
+      <div className="grid grid-cols-2 gap-3.5 max-sm:grid-cols-1">
+        <label className={`col-span-full max-sm:col-auto ${fieldClass}`}>
+          <span>Building name</span>
+          <input autoFocus required maxLength={100} value={name} onChange={(e) => { setName(e.target.value); setError(''); }} />
+        </label>
+        <label className={fieldClass}>
+          <span>Floors (ground floor included)</span>
+          <input type="number" min="1" max="200" step="1" required value={floors} onChange={(e) => { setFloors(Number(e.target.value)); setError(''); }} />
+        </label>
+        <label className={fieldClass}>
+          <span>Basements</span>
+          <input type="number" min="0" max="10" step="1" required value={basements} onChange={(e) => { setBasements(Number(e.target.value)); setError(''); }} />
+        </label>
+      </div>
+      {removesFloors && <p className="mt-3 mb-0 rounded-md border border-danger-border bg-danger-light px-3 py-2 text-xs text-danger">Removed floors lose their finished ticks.</p>}
+      {error && <p className="text-xs text-danger" role="alert">{error}</p>}
+    </Modal>
+  );
+}

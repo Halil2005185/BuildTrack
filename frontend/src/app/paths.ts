@@ -4,6 +4,7 @@ export type ProjectView = Exclude<AppView, 'overview' | 'team' | 'companies'>;
 
 // URL segment for each project page: /projects/:projectId/<segment>
 export const viewSegments: Record<ProjectView, string> = {
+  buildings: 'buildings',
   estimation: 'estimate',
   management: 'management',
   reports: 'reports',

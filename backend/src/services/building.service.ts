@@ -67,10 +67,5 @@ export async function updateBuilding(
 export async function deleteBuilding(user: TokenPayload, projectId: string, buildingId: string) {
     await getEditableProject(user, projectId);
     await getBuildingOrFail(projectId, buildingId);
-
-    const buildings = await buildingRepo.findBuildings(projectId);
-    if (buildings.length === 1) {
-        throw new AppError("A site needs at least one building", 400);
-    }
     await buildingRepo.deleteBuilding(projectId, buildingId);
 }

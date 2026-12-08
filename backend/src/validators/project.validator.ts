@@ -15,11 +15,8 @@ const projectFields = z.object({
   ownerEmail: z.string().trim().toLowerCase().email("Invalid owner email").optional(),
 });
 
-// A new project starts with one building. More buildings are added on the Management page.
-export const createProjectSchema = projectFields.extend({
-  floors: z.number().int("Floors must be a whole number").min(1, "At least 1 floor").max(200),
-  basements: z.number().int("Basements must be a whole number").min(0).max(10).default(0),
-}).refine(
+// The buildings and their floors are added after the project is created (Buildings page).
+export const createProjectSchema = projectFields.refine(
   (data) => data.endDate > data.startDate,
   { message: "End date must be after start date", path: ["endDate"] }
 );

@@ -69,8 +69,7 @@ export function AppLayout() {
           project={dialog.mode === 'edit' ? dialog.project : undefined}
           onClose={() => setDialog(null)}
           onSaved={(saved) => {
-            if (dialog.mode === 'new' && view !== 'overview') navigate(viewPath(view, saved.id));
-            else if (dialog.mode === 'new') setLastProjectId(saved.id);
+            if (dialog.mode === 'new') navigate(viewPath('buildings', saved.id));   // next step: add the buildings
           }}
         />
       )}
