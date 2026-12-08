@@ -59,15 +59,17 @@ export function useReorderStages(projectId: string) {
             await qc.cancelQueries({ queryKey: key });
             const previous = qc.getQueryData<StagesData>(key);
 
-            // Put the stages in the new order and renumber them 1, 2, 3...
+            // Put this building's stages in the new order and renumber them 1, 2, 3...
+            // The stages of the other buildings stay as they are.
             qc.setQueryData<StagesData>(key, (old) => {
                 if (!old) return old;
+                const others = old.stages.filter((s) => !stageIds.includes(s.id));
                 const reordered: Stage[] = [];
                 stageIds.forEach((id, index) => {
                     const stage = old.stages.find((s) => s.id === id);
                     if (stage) reordered.push({ ...stage, stage_order: index + 1 });
                 });
-                return { ...old, stages: reordered };
+                return { ...old, stages: [...others, ...reordered] };
             });
 
             return { previous };
@@ -98,10 +100,10 @@ export function useSetFloor(projectId: string) {
     const key = queryKeys.stages(projectId);
 
     return useMutation({
-        mutationFn: (v: { stageId: string; buildingId: string | null; floorNumber: number; isDone: boolean }) =>
-            stagesApi.setFloor(projectId, v.stageId, v.buildingId, v.floorNumber, v.isDone),
+        mutationFn: (v: { stageId: string; floorNumber: number; isDone: boolean }) =>
+            stagesApi.setFloor(projectId, v.stageId, v.floorNumber, v.isDone),
 
-        onMutate: async ({ stageId, buildingId, floorNumber, isDone }) => {
+        onMutate: async ({ stageId, floorNumber, isDone }) => {
             await qc.cancelQueries({ queryKey: key });
             const previous = qc.getQueryData<StagesData>(key);
 
@@ -109,7 +111,7 @@ export function useSetFloor(projectId: string) {
                 ...old,
                 stages: old.stages.map((s) => {
                     if (s.id !== stageId) return s;
-                    const floors = s.floors.map((f) => (f.buildingId === buildingId && f.floor === floorNumber ? { ...f, isDone } : f));
+                    const floors = s.floors.map((f) => (f.floor === floorNumber ? { ...f, isDone } : f));
                     const doneFloors = floors.filter((f) => f.isDone).length;
                     return { ...s, floors, doneFloors, progress: Math.round((doneFloors / floors.length) * 100) };
                 }),
@@ -130,8 +132,8 @@ export function useSetFloor(projectId: string) {
 export function useSetAllFloors(projectId: string) {
     const refresh = useRefreshProject(projectId);
     return useMutation({
-        mutationFn: ({ stageId, buildingId, isDone }: { stageId: string; buildingId: string | null; isDone: boolean }) =>
-            stagesApi.setAllFloors(projectId, stageId, buildingId, isDone),
+        mutationFn: ({ stageId, isDone }: { stageId: string; isDone: boolean }) =>
+            stagesApi.setAllFloors(projectId, stageId, isDone),
         onSuccess: refresh,
     });
 }

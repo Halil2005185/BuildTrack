@@ -33,21 +33,18 @@ export async function updateStage(projectId: string, stageId: string, data: Upda
     return res.data.stage;
 }
 
-// PATCH /stages/:stageId/floors/:floorNumber: one floor of one building
-// (a site stage has no building: buildingId null, floor 0)
-export async function setFloor(
-    projectId: string, stageId: string, buildingId: string | null, floorNumber: number, isDone: boolean
-) {
+// PATCH /stages/:stageId/floors/:floorNumber: one floor (a site stage has one row: floor 0)
+export async function setFloor(projectId: string, stageId: string, floorNumber: number, isDone: boolean) {
     const res = await api.patch<{ stage: Stage }>(
-        `${base(projectId)}/${stageId}/floors/${floorNumber}`, { isDone, buildingId: buildingId ?? undefined }
+        `${base(projectId)}/${stageId}/floors/${floorNumber}`, { isDone }
     );
     return res.data.stage;
 }
 
-// PATCH /stages/:stageId/floors: every floor of the building that the floor-order rules allow
-export async function setAllFloors(projectId: string, stageId: string, buildingId: string | null, isDone: boolean) {
+// PATCH /stages/:stageId/floors: every floor that the floor-order rules allow
+export async function setAllFloors(projectId: string, stageId: string, isDone: boolean) {
     const res = await api.patch<{ stage: Stage; changed: number; skipped: number }>(
-        `${base(projectId)}/${stageId}/floors`, { isDone, buildingId: buildingId ?? undefined }
+        `${base(projectId)}/${stageId}/floors`, { isDone }
     );
     return res.data;
 }

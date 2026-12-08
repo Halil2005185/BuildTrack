@@ -5,6 +5,7 @@ export interface Report {
     stage_type: string | null;
     stage_name_en: string | null;
     stage_name_ar: string | null;
+    stage_building: string | null;   // the stage's building name, or "Site"
     author_id: string | null;
     author_name: string | null;
     title: string;

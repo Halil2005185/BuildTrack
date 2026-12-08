@@ -13,6 +13,9 @@ export interface StageFloor {
 
 export interface Stage {
   id: string;
+  /** The building this stage belongs to; null for a site stage. */
+  building_id: string | null;
+  building_name: string | null;
   type: string | null;   // one of the 11 default stages, or null for a custom stage
   name_en: string;
   name_ar: string;
@@ -27,6 +30,8 @@ export interface Stage {
   floors: StageFloor[];
   nameEn: string;
   nameAr: string;
+  /** "Tower A · Concrete" or "Site · Fence": for lists that mix all buildings. */
+  fullName: string;
   doneFloors: number;
   totalFloors: number;
   progress: number;   
@@ -71,7 +76,8 @@ export interface CreateStageInput {
   nameEn: string;
   nameAr?: string;
   isMain?: boolean;
-  isSite?: boolean;
+  /** The building to add the stage to; leave it out for a site stage. */
+  buildingId?: string;
   startDate: string;
   endDate: string;
 }

@@ -1,6 +1,6 @@
 // Floor order rules
 // -----------------
-// Each building is checked on its own. Floor levels: -1 = B1, 0 = Ground, 1, 2, ...
+// Each building has its own stages and is checked on its own (pass only one building's stages). Floor levels: -1 = B1, 0 = Ground, 1, 2, ...
 // 1. Main stages (Carpentry -> Steel -> Concrete) are done in order:
 //    - On the same floor: Steel needs Carpentry, Concrete needs Steel.
 //    - Next floor up: Carpentry on floor 2 needs Concrete on floor 1 (same building).
@@ -127,9 +127,8 @@ export function lockReason(stages: RuleStage[], stage: RuleStage, buildingId: st
 }
 
 // "Mark all finished" (done = true) or "Clear" (done = false) for one stage.
-// buildingId: only that building's floors, or undefined for every building.
 // Changes only the floors the rules allow. Returns the changed floors and how many were skipped.
-export function planSetAll(stages: RuleStage[], stageId: string, done: boolean, buildingId?: string) {
+export function planSetAll(stages: RuleStage[], stageId: string, done: boolean) {
     // Work on a copy, so we can tick floors one by one without touching the real data.
     const copy: RuleStage[] = stages.map((s) => ({
         ...s,
@@ -137,8 +136,7 @@ export function planSetAll(stages: RuleStage[], stageId: string, done: boolean, 
     }));
     const stage = copy.find((s) => s.id === stageId)!;
 
-    let floors = stage.floors;
-    if (buildingId) floors = floors.filter((f) => f.buildingId === buildingId);
+    const floors = stage.floors;
 
     // Ticking goes from the bottom floor up, unticking from the top floor down.
     floors.sort((a, b) => (done ? a.floor - b.floor : b.floor - a.floor));

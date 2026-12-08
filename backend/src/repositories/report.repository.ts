@@ -5,6 +5,7 @@ const REPORT_SELECT = `
   SELECT
     r.id, r.project_id, r.stage_id, s.type AS stage_type,
     s.name_en AS stage_name_en, s.name_ar AS stage_name_ar,
+    CASE WHEN s.id IS NULL THEN NULL ELSE COALESCE(b.name, 'Site') END AS stage_building,
     r.author_id, u.name AS author_name,
     r.title, r.content,
     r.report_date::text AS report_date,
@@ -12,6 +13,7 @@ const REPORT_SELECT = `
     FROM reports r
     LEFT JOIN users  u ON u.id = r.author_id
     LEFT JOIN stages s ON s.id = r.stage_id
+    LEFT JOIN buildings b ON b.id = s.building_id
 `;
 
 export async function findReportsByProject(projectId: string): Promise<Report[]> {

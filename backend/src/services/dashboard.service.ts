@@ -4,6 +4,21 @@ import { listProjects } from "./project.service";
 import { listStages } from "./stage.service";
 import { calcForecast, buildAlerts } from "./alert.service";
 
+type StageStatus = "COMPLETE" | "BEHIND" | "ON_TRACK" | "NOT_STARTED";
+
+function stagesAverage(stages: { progress: number }[]): number {
+    const total = stages.reduce((sum, st) => sum + st.progress, 0);
+    return Math.round(total / stages.length);
+}
+
+// Behind if one building is behind, complete if all are complete, not started if none started.
+function combinedStatus(stages: { status: StageStatus }[]): StageStatus {
+    if (stages.some((st) => st.status === "BEHIND")) return "BEHIND";
+    if (stages.every((st) => st.status === "COMPLETE")) return "COMPLETE";
+    if (stages.every((st) => st.status === "NOT_STARTED")) return "NOT_STARTED";
+    return "ON_TRACK";
+}
+
 export async function getDashboard(user: TokenPayload) {
     const projects = await listProjects(user);
 
@@ -84,9 +99,11 @@ export async function getDashboard(user: TokenPayload) {
             nameEn,
             nameAr,
             // Only projects that have this stage; the page shows "—" for the others.
+            // A stage that every building has (e.g. Concrete) is combined over the buildings.
             projects: details.flatMap((d) => {
-                const stage = d.stages.find((st) => st.nameEn.trim().toLowerCase() === type);
-                return stage ? [{ projectId: d.project.id, progress: stage.progress, status: stage.status }] : [];
+                const same = d.stages.filter((st) => st.nameEn.trim().toLowerCase() === type);
+                if (same.length === 0) return [];
+                return [{ projectId: d.project.id, progress: stagesAverage(same), status: combinedStatus(same) }];
             }),
         }));
 

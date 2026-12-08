@@ -41,9 +41,14 @@ function toRule(stage: StageRow): RuleStage {
     };
 }
 
+// The floor-order rules only look at the stages of the same building.
+function rulesFor(all: StageRow[], stage: StageRow): RuleStage[] {
+    return all.filter((s) => s.building_id === stage.building_id).map(toRule);
+}
+
 // `all` = every stage of the project, needed to work out which floors are locked.
 function enrichStage(stage: StageRow, all: StageRow[]) {
-    const rules = all.map(toRule);
+    const rules = rulesFor(all, stage);
     const rule = rules.find((r) => r.id === stage.id)!;
     const totalFloors = stage.floors.length;
     const doneFloors = stage.floors.filter((f) => f.isDone).length;
@@ -61,6 +66,8 @@ function enrichStage(stage: StageRow, all: StageRow[]) {
         floors: stage.floors.map((f) => ({ ...f, lockedReason: lockReason(rules, rule, f.buildingId, f.floor) })),
         nameEn: stage.name_en,
         nameAr: stage.name_ar,
+        // "Tower A · Concrete" or "Site · Fence": used where stages of all buildings are listed together.
+        fullName: `${stage.building_name ?? "Site"} · ${stage.name_en}`,
         doneFloors,
         totalFloors,
         progress,
@@ -124,17 +131,23 @@ export async function listStages(user: TokenPayload, projectId: string) {
     };
 }
 
-async function assertNameFree(projectId: string, nameEn: string, exceptStageId?: string) {
-    if (await stageRepo.nameTaken(projectId, nameEn, exceptStageId)) {
-        throw new AppError(`This project already has a stage called "${nameEn}"`, 409);
+async function assertNameFree(projectId: string, buildingId: string | null, nameEn: string, exceptStageId?: string) {
+    if (await stageRepo.nameTaken(projectId, buildingId, nameEn, exceptStageId)) {
+        const place = buildingId ? "This building" : "The site stages";
+        throw new AppError(`${place} already has a stage called "${nameEn}"`, 409);
     }
 }
 
+// A stage of a building (buildingId), or a site stage (no buildingId).
 export async function createStage(user: TokenPayload, projectId: string, data: CreateStageInput) {
     await getEditableProject(user, projectId);
-    await assertNameFree(projectId, data.nameEn);
+    const buildingId = data.buildingId ?? null;
+    if (buildingId && !(await buildingRepo.findBuilding(projectId, buildingId))) {
+        throw new AppError("Building not found", 404);
+    }
+    await assertNameFree(projectId, buildingId, data.nameEn);
 
-    const stageId = await withTransaction((client) => stageRepo.insertStage(client, projectId, data));
+    const stageId = await withTransaction((client) => stageRepo.insertStage(client, projectId, buildingId, data));
     return loadStage(projectId, stageId);
 }
 
@@ -149,7 +162,7 @@ export async function updateStage(user: TokenPayload, projectId: string, stageId
     if (stage.is_site && data.isMain) throw new AppError("A site stage can't be a main stage", 400);
 
     const nameEn = data.nameEn ?? stage.name_en;
-    if (data.nameEn !== undefined) await assertNameFree(projectId, nameEn, stageId);
+    if (data.nameEn !== undefined) await assertNameFree(projectId, stage.building_id, nameEn, stageId);
 
     await stageRepo.updateStage(stageId, {
         nameEn,
@@ -161,18 +174,21 @@ export async function updateStage(user: TokenPayload, projectId: string, stageId
     return loadStage(projectId, stageId);
 }
 
-// Drag and drop: saves the new order of all the project's stages.
+// Drag and drop: saves the new order of one building's stages (or of the site stages).
 export async function reorderStages(user: TokenPayload, projectId: string, stageIds: string[]) {
     await getEditableProject(user, projectId);
 
-    // The list must contain every stage of the project exactly once.
-    const stages = await stageRepo.findStagesByProject(projectId);
+    // The list must contain every stage of that building exactly once.
+    const all = await stageRepo.findStagesByProject(projectId);
+    const first = all.find((s) => s.id === stageIds[0]);
+    if (!first) throw new AppError("Stage not found", 404);
+    const stages = all.filter((s) => s.building_id === first.building_id);
     const sameStages =
         stageIds.length === stages.length &&
         new Set(stageIds).size === stageIds.length &&
         stages.every((s) => stageIds.includes(s.id));
     if (!sameStages) {
-        throw new AppError("The list must contain every stage of this project exactly once", 400);
+        throw new AppError("The list must contain every stage of this building exactly once", 400);
     }
 
     await withTransaction((client) => stageRepo.setStageOrder(client, projectId, stageIds));
@@ -186,27 +202,24 @@ export async function deleteStage(user: TokenPayload, projectId: string, stageId
 }
 
 
-// Ticks / unticks one floor of one building. A site stage has one row: no building, level 0.
+// Ticks / unticks one floor of the stage's building. A site stage has one row: level 0.
 export async function setFloor(
-    user: TokenPayload, projectId: string, stageId: string,
-    buildingId: string | null, floorNumber: number, isDone: boolean
+    user: TokenPayload, projectId: string, stageId: string, floorNumber: number, isDone: boolean
 ) {
     await getWorkableProject(user, projectId);
 
     await withTransaction(async (client) => {
         await stageRepo.lockProjectStages(client, projectId);
-        const rules = (await stageRepo.findStagesByProject(projectId, client)).map(toRule);
-        const stage = rules.find((r) => r.id === stageId);
-        if (!stage) throw new AppError("Stage not found", 404);
+        const rows = await stageRepo.findStagesByProject(projectId, client);
+        const row = rows.find((r) => r.id === stageId);
+        if (!row) throw new AppError("Stage not found", 404);
+        const rules = rulesFor(rows, row);
+        const stage = rules.find((r) => r.id === stageId)!;
 
-        if (stage.isSite) {
-            buildingId = null;
-            floorNumber = 0;
-        } else if (!buildingId) {
-            throw new AppError("Choose the building (buildingId)", 400);
-        }
+        const buildingId = row.building_id;
+        if (stage.isSite) floorNumber = 0;
 
-        const current = stage.floors.find((f) => f.buildingId === buildingId && f.floor === floorNumber);
+        const current = stage.floors.find((f) => f.floor === floorNumber);
         if (!current) throw new AppError("This building has no such floor", 404);
         if (current.isDone === isDone) return;   // nothing to change
 
@@ -221,18 +234,16 @@ export async function setFloor(
 }
 
 // Mark all finished / Clear: changes every floor the rules allow, and reports how many were skipped.
-// buildingId: only that building, or undefined for every building.
-export async function setAllFloors(
-    user: TokenPayload, projectId: string, stageId: string, isDone: boolean, buildingId?: string
-) {
+export async function setAllFloors(user: TokenPayload, projectId: string, stageId: string, isDone: boolean) {
     await getWorkableProject(user, projectId);
 
     const result = await withTransaction(async (client) => {
         await stageRepo.lockProjectStages(client, projectId);
-        const rules = (await stageRepo.findStagesByProject(projectId, client)).map(toRule);
-        if (!rules.some((r) => r.id === stageId)) throw new AppError("Stage not found", 404);
+        const rows = await stageRepo.findStagesByProject(projectId, client);
+        const row = rows.find((r) => r.id === stageId);
+        if (!row) throw new AppError("Stage not found", 404);
 
-        const plan = planSetAll(rules, stageId, isDone, buildingId);
+        const plan = planSetAll(rulesFor(rows, row), stageId, isDone);
         await stageRepo.setFloorsStatus(client, stageId, plan.floors, isDone, user.userId);
         return { changed: plan.floors.length, skipped: plan.skipped };
     });

@@ -22,7 +22,9 @@ export function viewPath(view: AppView, projectId?: string | null): string {
 export function viewFromPath(pathname: string): AppView {
   if (pathname === '/team') return 'team';
   if (pathname.startsWith('/admin')) return 'companies';
-  const last = pathname.split('/').filter(Boolean).pop();
-  const match = (Object.entries(viewSegments) as [ProjectView, string][]).find(([, segment]) => segment === last);
+  // /projects/:projectId/<segment>/... or /<segment>
+  const parts = pathname.split('/').filter(Boolean);
+  const segment = parts[0] === 'projects' ? parts[2] : parts[0];
+  const match = (Object.entries(viewSegments) as [ProjectView, string][]).find(([, s]) => s === segment);
   return match ? match[0] : 'overview';
 }

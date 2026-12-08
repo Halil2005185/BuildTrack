@@ -6,7 +6,8 @@ type Db = pg.Pool | pg.PoolClient;
 
 const STAGE_SELECT = `
     SELECT
-    s.id, s.type, s.name_en, s.name_ar, s.is_main, s.is_site, s.stage_order,
+    s.id, s.building_id, b.name AS building_name,
+    s.type, s.name_en, s.name_ar, s.is_main, s.is_site, s.stage_order,
     s.start_date::text AS start_date,
     s.end_date::text   AS end_date,
     COALESCE((SELECT SUM(c.amount) FROM stage_costs c WHERE c.stage_id = s.id), 0)::float8 AS spent,
@@ -18,6 +19,7 @@ const STAGE_SELECT = `
     FROM stage_floors f WHERE f.stage_id = s.id
     ), '[]'::json) AS floors
     FROM stages s
+    LEFT JOIN buildings b ON b.id = s.building_id
 `;
 
 
@@ -52,37 +54,43 @@ export async function lockProjectStages(db: Db, projectId: string) {
     await db.query(`SELECT id FROM stages WHERE project_id = $1 FOR UPDATE`, [projectId]);
 }
 
-// Is another stage in this project already using this name? (case-insensitive)
-export async function nameTaken(projectId: string, nameEn: string, exceptStageId?: string): Promise<boolean> {
+// Is another stage of this building (or of the site stages, buildingId null) already using this name? (case-insensitive)
+export async function nameTaken(
+    projectId: string, buildingId: string | null, nameEn: string, exceptStageId?: string
+): Promise<boolean> {
     const { rows } = await pool.query(
         `SELECT 1 FROM stages
-        WHERE project_id = $1 AND lower(name_en) = lower($2) AND ($3::uuid IS NULL OR id <> $3::uuid)
+        WHERE project_id = $1 AND building_id IS NOT DISTINCT FROM $2::uuid
+        AND lower(name_en) = lower($3) AND ($4::uuid IS NULL OR id <> $4::uuid)
         LIMIT 1`,
-        [projectId, nameEn, exceptStageId ?? null]
+        [projectId, buildingId, nameEn, exceptStageId ?? null]
     );
     return rows.length > 0;
 }
 
-// Adds a custom stage at the end of the list, with its unfinished rows:
-// one per floor of every building, or a single row (no building, level 0) for a site stage.
+// Adds a custom stage at the end of its building's list, with its unfinished rows:
+// one per floor of the building, or for a site stage (buildingId null) a single row (level 0).
 export async function insertStage(
     db: Db,
     projectId: string,
-    data: { nameEn: string; nameAr: string; isMain: boolean; isSite: boolean; startDate: string; endDate: string }
+    buildingId: string | null,
+    data: { nameEn: string; nameAr: string; isMain: boolean; startDate: string; endDate: string }
 ): Promise<string> {
+    const isSite = buildingId === null;
     const { rows } = await db.query<{ id: string }>(
-        `INSERT INTO stages (project_id, type, name_en, name_ar, is_main, is_site, stage_order, start_date, end_date)
+        `INSERT INTO stages (project_id, building_id, type, name_en, name_ar, is_main, is_site, stage_order, start_date, end_date)
         VALUES (
-            $1, NULL, $2, $3, $4, $5,
-            (SELECT COALESCE(MAX(stage_order), 0) + 1 FROM stages WHERE project_id = $1),
-            $6, $7
+            $1, $2, NULL, $3, $4, $5, $6,
+            (SELECT COALESCE(MAX(stage_order), 0) + 1 FROM stages
+             WHERE project_id = $1 AND building_id IS NOT DISTINCT FROM $2::uuid),
+            $7, $8
         )
         RETURNING id`,
-        [projectId, data.nameEn, data.nameAr, data.isMain, data.isSite, data.startDate, data.endDate]
+        [projectId, buildingId, data.nameEn, data.nameAr, data.isMain, isSite, data.startDate, data.endDate]
     );
     const stageId = rows[0].id;
 
-    if (data.isSite) {
+    if (isSite) {
         await db.query(`INSERT INTO stage_floors (stage_id, building_id, floor_number) VALUES ($1, NULL, 0)`, [stageId]);
     } else {
         await db.query(
@@ -90,15 +98,15 @@ export async function insertStage(
             SELECT $1, b.id, g.n
             FROM buildings b
             CROSS JOIN generate_series(-b.basements, b.floors - 1) AS g(n)
-            WHERE b.project_id = $2`,
-            [stageId, projectId]
+            WHERE b.id = $2`,
+            [stageId, buildingId]
         );
     }
     return stageId;
 }
 
-// Saves a new order for all stages of a project (used by drag and drop).
-// stageIds is the full list of stage ids, in the new order.
+// Saves a new order for the stages of one building, or for the site stages (used by drag and drop).
+// stageIds is the full list of that building's stage ids, in the new order.
 export async function setStageOrder(db: Db, projectId: string, stageIds: string[]) {
     // Check "no two stages with the same number" only at the end,
     // because while we renumber, two stages can briefly share a number.
@@ -113,16 +121,17 @@ export async function setStageOrder(db: Db, projectId: string, stageIds: string[
 }
 
 // Deletes a stage (its floors and costs go with it; reports keep existing as "General")
-// and closes the gap in the numbering.
+// and closes the gap in its building's numbering.
 export async function deleteStage(db: Db, projectId: string, stageId: string): Promise<boolean> {
-    const { rows } = await db.query<{ stage_order: number }>(
-        `DELETE FROM stages WHERE id = $1 AND project_id = $2 RETURNING stage_order`,
+    const { rows } = await db.query<{ stage_order: number; building_id: string | null }>(
+        `DELETE FROM stages WHERE id = $1 AND project_id = $2 RETURNING stage_order, building_id`,
         [stageId, projectId]
     );
     if (!rows[0]) return false;
     await db.query(
-        `UPDATE stages SET stage_order = stage_order - 1 WHERE project_id = $1 AND stage_order > $2`,
-        [projectId, rows[0].stage_order]
+        `UPDATE stages SET stage_order = stage_order - 1
+        WHERE project_id = $1 AND building_id IS NOT DISTINCT FROM $2::uuid AND stage_order > $3`,
+        [projectId, rows[0].building_id, rows[0].stage_order]
     );
     return true;
 }

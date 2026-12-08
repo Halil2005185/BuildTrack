@@ -2,12 +2,40 @@ import { withTransaction } from "../config/db";
 import { AppError } from "../utils/AppError";
 import { TokenPayload } from "../utils/jwt";
 import { getProject, canEdit } from "./project.service";
+import { STAGES } from "../constants/stages";
+import { NewStage } from "../types/project.types";
 import * as buildingRepo from "../repositories/building.repository";
 import * as stageRepo from "../repositories/stage.repository";
 import { CreateBuildingInput, UpdateBuildingInput } from "../validators/building.validator";
 
 // Buildings of a site: add, edit (name, floors, basements) and delete.
-// Every building gets a row for each floor in every stage (site stages excluded).
+// Each building has its own stages (the standard ones are added with it),
+// and each of its stages has a row for every floor of the building.
+
+function toDays(date: string): number {
+    const [y, m, d] = date.split("-").map(Number);
+    return Date.UTC(y, m - 1, d) / 86400000;
+}
+
+function fromDays(days: number): string {
+    return new Date(days * 86400000).toISOString().slice(0, 10);
+}
+
+// The standard stages, spread over the project's dates.
+function buildStages(startDate: string, endDate: string): NewStage[] {
+    const start = toDays(startDate);
+    const span = toDays(endDate) - start;
+
+    return STAGES.map((s, i) => ({
+        type: s.type,
+        nameEn: s.en,
+        nameAr: s.ar,
+        isMain: s.main ?? false,
+        order: i + 1,
+        startDate: fromDays(start + Math.round(span * s.from)),
+        endDate: fromDays(start + Math.round(span * s.to)),
+    }));
+}
 
 async function getEditableProject(user: TokenPayload, projectId: string) {
     const project = await getProject(user, projectId);
@@ -30,12 +58,12 @@ async function assertNameFree(projectId: string, name: string, exceptBuildingId?
 }
 
 export async function createBuilding(user: TokenPayload, projectId: string, data: CreateBuildingInput) {
-    await getEditableProject(user, projectId);
+    const project = await getEditableProject(user, projectId);
     await assertNameFree(projectId, data.name);
 
     const buildingId = await withTransaction(async (client) => {
-        await stageRepo.lockProjectStages(client, projectId);
         const id = await buildingRepo.insertBuilding(client, projectId, data);
+        await buildingRepo.insertDefaultStages(client, projectId, id, buildStages(project.start_date, project.end_date));
         await buildingRepo.syncBuildingFloors(client, id);
         return id;
     });

@@ -7,6 +7,8 @@ export interface StageFloor {
 
 export interface StageRow {
     id: string;
+    building_id: string | null;     // null for a site stage
+    building_name: string | null;
     type: string | null;     // one of the 11 defaults, or null for a custom stage
     name_en: string;
     name_ar: string;

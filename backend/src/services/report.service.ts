@@ -8,7 +8,8 @@ import { CreateReportInput, UpdateReportInput } from "../validators/report.valid
 function enrichReport(report: Report) {
     return {
         ...report,
-        stageNameEn: report.stage_name_en ?? "General",
+        // "Tower A · Concrete", or "General" when the report is not about one stage
+        stageNameEn: report.stage_name_en ? `${report.stage_building} · ${report.stage_name_en}` : "General",
         stageNameAr: report.stage_name_ar ?? "عام",
     };
 }

@@ -16,6 +16,7 @@ CREATE TYPE stage_type AS ENUM (
 CREATE TABLE stages (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid (),
     project_id UUID NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+    building_id UUID REFERENCES buildings (id) ON DELETE CASCADE,   -- NULL for a site stage
     type stage_type,                          -- set for the 11 default stages, NULL for custom ones
     name_en VARCHAR(100) NOT NULL,
     name_ar VARCHAR(100) NOT NULL DEFAULT '',
@@ -27,11 +28,14 @@ CREATE TABLE stages (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT stage_dates_valid CHECK (end_date >= start_date),
-    CONSTRAINT unique_stage_per_type UNIQUE (project_id, type),
-    CONSTRAINT unique_stage_order UNIQUE (project_id, stage_order) DEFERRABLE INITIALLY IMMEDIATE
+    CONSTRAINT stage_place_check CHECK (is_site = (building_id IS NULL)),
+    CONSTRAINT unique_stage_per_type UNIQUE (building_id, type),
+    -- order numbers are counted per building (and separately for the site stages)
+    CONSTRAINT unique_stage_order UNIQUE NULLS NOT DISTINCT (project_id, building_id, stage_order) DEFERRABLE INITIALLY IMMEDIATE
 );
 
 CREATE INDEX idx_stages_project ON stages (project_id);
+CREATE INDEX idx_stages_building ON stages (building_id);
 
 SELECT unnest(enum_range(NULL::stage_type));
 

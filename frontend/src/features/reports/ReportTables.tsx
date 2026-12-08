@@ -36,7 +36,7 @@ export function ReportTables({ project, forecast, stages }: { project: Project; 
         <div className="w-full overflow-x-auto max-sm:-mr-px">
           <table className="min-w-[480px] w-full border-collapse text-xs text-primary [&_th]:border-b [&_td]:border-b [&_th]:border-line [&_td]:border-line [&_th]:px-2 [&_th]:py-2 [&_td]:px-2 [&_td]:py-2 [&_th]:text-left [&_th]:text-[10px] [&_th]:leading-tight [&_th]:font-bold [&_th]:tracking-[.09em] [&_th]:text-muted [&_.text-right]:text-right [&_.arabic-name]:mt-1 [&_.arabic-name]:block [&_.arabic-name]:text-xs [&_.arabic-name]:text-muted [&_.arabic-name]:[direction:rtl] [&_.arabic-name]:text-left">
             <thead><tr><th>STAGE</th><th className="text-right">SPENT</th><th className="text-right">PROGRESS</th><th className="text-right">PLANNED</th></tr></thead>
-            <tbody>{stages.map((stage) => <tr key={stage.id}><td><span>{stage.nameEn}</span><small className="mt-1 block text-xs text-muted [direction:rtl] text-left">{stage.nameAr}</small></td><td className="text-right">{formatCurrency(stage.spent)}</td><td className="text-right">{stage.progress}%</td><td className="text-right">{stage.planned}%</td></tr>)}</tbody>
+            <tbody>{stages.map((stage) => <tr key={stage.id}><td><span>{stage.fullName}</span><small className="mt-1 block text-xs text-muted [direction:rtl] text-left">{stage.nameAr}</small></td><td className="text-right">{formatCurrency(stage.spent)}</td><td className="text-right">{stage.progress}%</td><td className="text-right">{stage.planned}%</td></tr>)}</tbody>
           </table>
         </div>
       </Panel>

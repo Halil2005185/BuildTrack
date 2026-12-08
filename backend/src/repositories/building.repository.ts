@@ -1,6 +1,7 @@
 import pg from "pg";
 import { pool } from "../config/db";
 import { Building } from "../types/building.types";
+import { NewStage } from "../types/project.types";
 
 type Db = pg.Pool | pg.PoolClient;
 
@@ -52,14 +53,14 @@ export async function updateBuilding(
     );
 }
 
-// Makes the building's floor rows match its floors and basements, for every stage of the project
-// (site stages excluded): adds the missing floors, removes floors that no longer exist.
+// Makes the building's floor rows match its floors and basements, for every stage of the building:
+// adds the missing floors, removes floors that no longer exist.
 export async function syncBuildingFloors(db: Db, buildingId: string) {
     await db.query(
         `INSERT INTO stage_floors (stage_id, building_id, floor_number)
         SELECT s.id, b.id, g.n
         FROM buildings b
-        JOIN stages s ON s.project_id = b.project_id AND NOT s.is_site
+        JOIN stages s ON s.building_id = b.id
         CROSS JOIN generate_series(-b.basements, b.floors - 1) AS g(n)
         WHERE b.id = $1
         ON CONFLICT ON CONSTRAINT unique_floor_per_stage DO NOTHING`,
@@ -74,7 +75,18 @@ export async function syncBuildingFloors(db: Db, buildingId: string) {
     );
 }
 
-// Deletes the building; its floor rows go with it.
+// Adds the standard stages to a new building.
+export async function insertDefaultStages(db: Db, projectId: string, buildingId: string, stages: NewStage[]) {
+    for (const s of stages) {
+        await db.query(
+            `INSERT INTO stages (project_id, building_id, type, name_en, name_ar, is_main, stage_order, start_date, end_date)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+            [projectId, buildingId, s.type, s.nameEn, s.nameAr, s.isMain, s.order, s.startDate, s.endDate]
+        );
+    }
+}
+
+// Deletes the building; its stages, floors and costs go with it.
 export async function deleteBuilding(projectId: string, buildingId: string): Promise<boolean> {
     const { rowCount } = await pool.query(
         `DELETE FROM buildings WHERE id = $1 AND project_id = $2`,

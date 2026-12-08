@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowRight, Building2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { getErrorMessage } from '../../api/client';
 import { useLayout } from '../../app/layoutContext';
@@ -16,10 +16,11 @@ import { buildingProgress, floorRange, siteSize } from '../../utils/floors';
 import type { Building } from '../../types/stage';
 
 // The buildings of a site: how many buildings, and the floors and basements of each one.
-// Every building gets all the stages; its floors are ticked on the Project management page.
+// Each building has its own project management (stages, floors, schedule): "Open" goes there.
 export function BuildingsPage() {
   const { projectId } = useParams();
   const { goTo } = useLayout();
+  const navigate = useNavigate();
   const canEdit = useCanEdit();
   const project = useProject(projectId);
   const stages = useStages(projectId);
@@ -59,7 +60,7 @@ export function BuildingsPage() {
 
       <Panel
         title="Buildings of this site"
-        description="Add each building with its floors. Every building gets all the stages, and its floors are ticked on the Project management page."
+        description="Add each building with its floors. Each building gets the standard stages and has its own project management: click “Open” to manage its stages and tick its floors."
         action={buildings.length > 0 ? addButton : undefined}
       >
         {buildings.length === 0 ? (
@@ -90,8 +91,14 @@ export function BuildingsPage() {
                         <div className="h-1.5 w-full overflow-hidden rounded-full border border-track-border bg-track"><div className="h-full rounded-full bg-blue" style={{ width: `${progress}%` }} /></div>
                       </td>
                       <td>
+                        {!canEdit && (
+                          <div className="flex justify-end">
+                            <Button size="sm" variant="primary" icon={<ArrowRight size={14} aria-hidden />} onClick={() => navigate(`/projects/${site.id}/management/${building.id}`)}>Open</Button>
+                          </div>
+                        )}
                         {canEdit && (
                           <div className="flex justify-end gap-1.5">
+                            <Button size="sm" variant="primary" icon={<ArrowRight size={14} aria-hidden />} onClick={() => navigate(`/projects/${site.id}/management/${building.id}`)}>Open</Button>
                             <Button size="sm" aria-label={`Edit ${building.name}`} title="Edit building" onClick={() => setEditing(building)}><Pencil size={14} aria-hidden /></Button>
                             <Button size="sm" variant="danger" aria-label={`Delete ${building.name}`} title="Delete building" onClick={() => setDeleting(building)}><Trash2 size={14} aria-hidden /></Button>
                           </div>
@@ -120,7 +127,7 @@ export function BuildingsPage() {
           }}
         >
           <p>Delete the building <strong>{deleting.name}</strong>?</p>
-          <p className="text-xs text-muted">All the finished floors recorded for this building are deleted too. Costs and reports stay with the site. This cannot be undone.</p>
+          <p className="text-xs text-muted">Its stages, finished floors and recorded costs are deleted too. Reports about its stages are kept and marked “General”. This cannot be undone.</p>
         </ConfirmDialog>
       )}
     </div>
@@ -205,7 +212,7 @@ function AddBuildingsDialog({ projectId, buildings, onClose }: { projectId: stri
       </div>
       {count > 1 && (
         <p className="mt-3 mb-0 text-xs text-muted">
-          Adds: {names.slice(0, 4).join(', ')}{names.length > 4 ? `, … ${names[names.length - 1]}` : ''}. Each one can be changed afterwards.
+          Adds: {names.slice(0, 4).join(', ')}{names.length > 4 ? `, … ${names[names.length - 1]}` : ''}. Each gets the standard stages and can be changed afterwards.
         </p>
       )}
       {error && <p className="text-xs text-danger" role="alert">{error}</p>}

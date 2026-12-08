@@ -1,6 +1,6 @@
 import pg from "pg";
 import { pool } from "../config/db";
-import { Project, NewStage } from "../types/project.types";
+import { Project } from "../types/project.types";
 import { TokenPayload } from "../utils/jwt";
 
 type Db = pg.Pool | pg.PoolClient;
@@ -79,23 +79,6 @@ export async function insertProject(
         data.endDate, data.contingency, data.ownerId, data.createdBy, data.companyId]
     );
     return rows[0].id;
-}
-
-export async function insertStages(db: Db, projectId: string, stages: NewStage[]) {
-    const values: string[] = [];
-    const params: unknown[] = [projectId];
-
-    stages.forEach((s, i) => {
-        const n = i * 7;
-        values.push(`($1, $${n + 2}, $${n + 3}, $${n + 4}, $${n + 5}, $${n + 6}, $${n + 7}, $${n + 8})`);
-        params.push(s.type, s.nameEn, s.nameAr, s.isMain, s.order, s.startDate, s.endDate);
-    });
-
-    await db.query(
-        `INSERT INTO stages (project_id, type, name_en, name_ar, is_main, stage_order, start_date, end_date)
-        VALUES ${values.join(", ")}`,
-        params
-    );
 }
 
 const UPDATABLE: Record<string, string> = {

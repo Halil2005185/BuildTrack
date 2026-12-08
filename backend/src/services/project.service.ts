@@ -1,37 +1,12 @@
 import { pool, withTransaction } from "../config/db";
 import { AppError } from "../utils/AppError";
 import { TokenPayload } from "../utils/jwt";
-import { STAGES } from "../constants/stages";
 import { MANAGERS, WORKERS } from "../constants/roles";
-import { NewStage, Project } from "../types/project.types";
+import { Project } from "../types/project.types";
 import { findUserByEmail } from "../repositories/user.repository";
 import * as projectRepo from "../repositories/project.repository";
 import { CreateProjectInput, UpdateProjectInput } from "../validators/project.validator";
 
-
-function toDays(date: string): number {
-    const [y, m, d] = date.split("-").map(Number);
-    return Date.UTC(y, m - 1, d) / 86400000;
-}
-
-function fromDays(days: number): string {
-    return new Date(days * 86400000).toISOString().slice(0, 10);
-}
-
-function buildStages(startDate: string, endDate: string): NewStage[] {
-    const start = toDays(startDate);
-    const span = toDays(endDate) - start;
-
-    return STAGES.map((s, i) => ({
-        type: s.type,
-        nameEn: s.en,
-        nameAr: s.ar,
-        isMain: s.main ?? false,
-        order: i + 1,
-        startDate: fromDays(start + Math.round(span * s.from)),
-        endDate: fromDays(start + Math.round(span * s.to)),
-    }));
-}
 
 // The owner (client) must be an OWNER account of the same company.
 async function resolveOwnerId(user: TokenPayload, ownerEmail?: string): Promise<string | null | undefined> {
@@ -93,8 +68,7 @@ export async function createProject(user: TokenPayload, data: CreateProjectInput
             companyId: user.companyId!,
         });
 
-        // The stages start without floors: they get floors when buildings are added.
-        await projectRepo.insertStages(client, id, buildStages(data.startDate, data.endDate));
+        // Stages come with each building (Buildings page).
 
         return id;
     });

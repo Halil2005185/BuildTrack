@@ -75,6 +75,8 @@ export default function App() {
           {projectViews.map((view) => (
             <Route key={`${view}-first`} path={viewSegments[view]} element={<FirstProjectRedirect view={view} />} />
           ))}
+          {/* One building's stages ('site' = the site works) */}
+          <Route path="projects/:projectId/management/:buildingId" element={<ManagementPage />} />
           <Route path="projects/:projectId" element={<Navigate to="management" replace />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

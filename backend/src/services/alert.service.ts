@@ -100,7 +100,7 @@ export function buildAlerts(
         if (today > s.end_date) {
             alerts.push({
                 severity: "CRITICAL", type: "STAGE_OVERDUE", stageId: s.id,
-                title: `${s.nameEn}: past its finish date`,
+                title: `${s.fullName}: past its finish date`,
                 detail: `Planned finish ${s.end_date}, now ${s.progress}% complete.`,
             });
         } else if (s.planned - s.progress >= R.behindPoints) {
@@ -108,7 +108,7 @@ export function buildAlerts(
             alerts.push({
                 severity: lag >= R.behindPoints * 2 ? "CRITICAL" : "WARNING",
                 type: "STAGE_BEHIND", stageId: s.id,
-                title: `${s.nameEn}: ${lag} points behind schedule`,
+                title: `${s.fullName}: ${lag} points behind schedule`,
                 detail: `Planned ${s.planned}% by today, actual ${s.progress}% (${s.doneFloors} of ${s.totalFloors} floors).`,
             });
         }

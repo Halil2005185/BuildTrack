@@ -13,7 +13,7 @@ import type { Building, Stage, StageFloor, StageStatus } from '../../types/stage
 interface StageTableProps {
   projectId: string;
   stages: Stage[];
-  /** The building picked in the building tabs: its floors are shown. */
+  /** The building these stages belong to, or null for the site stages (roads, fences, ...). */
   building: Building | null;
   /** Manage stages: add, edit, delete, reorder. */
   canEdit: boolean;
@@ -116,25 +116,19 @@ export function StageTable({ projectId, stages, building, canEdit, canRecordWork
     return from < to ? 'below' : 'above';
   }
 
-  // The floors of a stage to show: the selected building's floors, or the one row of a site stage.
-  function visibleFloors(stage: Stage): StageFloor[] {
-    if (stage.is_site) return stage.floors;
-    return stage.floors.filter((f) => f.buildingId === building?.id);
-  }
-
   // Tick / untick one floor (or the one checkbox of a site stage).
   function changeFloor(stage: Stage, floor: StageFloor, isDone: boolean) {
     setError('');
     setNotice('');
-    setFloor.mutate({ stageId: stage.id, buildingId: floor.buildingId, floorNumber: floor.floor, isDone }, { onError });
+    setFloor.mutate({ stageId: stage.id, floorNumber: floor.floor, isDone }, { onError });
   }
 
-  // "Mark all finished" (isDone = true) or "Clear" (isDone = false), for the selected building.
+  // "Mark all finished" (isDone = true) or "Clear" (isDone = false).
   // The server skips floors the rules don't allow; tell the user how many.
   function markAll(stage: Stage, isDone: boolean) {
     setError('');
     setNotice('');
-    setAllFloors.mutate({ stageId: stage.id, buildingId: building?.id ?? null, isDone }, {
+    setAllFloors.mutate({ stageId: stage.id, isDone }, {
       onError,
       onSuccess: (result) => {
         if (result.skipped === 0) return;
@@ -159,15 +153,13 @@ export function StageTable({ projectId, stages, building, canEdit, canRecordWork
         <table className="min-w-[1020px] w-full border-collapse text-xs text-primary [&_th]:border-b [&_td]:border-b [&_th]:border-line [&_td]:border-line [&_th]:px-2 [&_th]:py-2.5 [&_td]:px-2 [&_td]:py-2.5 [&_th]:text-left [&_th]:text-[10px] [&_th]:leading-tight [&_th]:font-bold [&_th]:tracking-[.09em] [&_th]:text-muted [&_.text-right]:text-right [&_.arabic-name]:mt-1 [&_.arabic-name]:block [&_.arabic-name]:text-xs [&_.arabic-name]:text-muted [&_.arabic-name]:[direction:rtl] [&_.arabic-name]:text-left">
           <thead><tr><th>#</th><th>STAGE</th><th>DATES</th><th className="text-right">SPENT</th><th>PROGRESS</th><th className="text-right">PLANNED</th><th>STATUS</th><th /></tr></thead>
           <tbody>
-            {stages.length === 0 && <tr><td colSpan={8} className="text-center text-muted">This project has no stages yet.</td></tr>}
+            {stages.length === 0 && <tr><td colSpan={8} className="text-center text-muted">{building ? 'This building has no stages yet.' : 'No site stages yet. Add work for the whole site, like roads, fences or landscaping.'}</td></tr>}
             {stages.map((stage, index) => {
               const isExpanded = expandedId === stage.id;
               return (
                 <StageRow
                   key={stage.id}
                   stage={stage}
-                  floors={visibleFloors(stage)}
-                  buildingName={building?.name ?? ''}
                   canEdit={canEdit}
                   canRecordWork={canRecordWork}
                   isExpanded={isExpanded}
@@ -215,17 +207,14 @@ export function StageTable({ projectId, stages, building, canEdit, canRecordWork
             nameEn: editStage.nameEn,
             nameAr: editStage.nameAr,
             isMain: editStage.is_main,
-            isSite: editStage.is_site,
             startDate: editStage.start_date,
             endDate: editStage.end_date,
           }}
-          canChangeSite={false}
+          isSite={editStage.is_site}
           isPending={updateStage.isPending}
           onClose={() => setEditStage(null)}
           onSave={async (form) => {
-            // A stage can't switch between site stage and floor stage after it is created.
-            const data = { nameEn: form.nameEn, nameAr: form.nameAr, isMain: form.isMain, startDate: form.startDate, endDate: form.endDate };
-            await updateStage.mutateAsync({ stageId: editStage.id, data });
+            await updateStage.mutateAsync({ stageId: editStage.id, data: form });
             setEditStage(null);
           }}
         />
@@ -254,15 +243,17 @@ export function StageTable({ projectId, stages, building, canEdit, canRecordWork
       )}
       {addOpen && (
         <StageDialog
-          title="Add stage"
+          title={building ? `Add stage · ${building.name}` : 'Add site stage'}
           submitLabel="Add stage"
-          note="The stage is added at the end of the list with every floor of every building unfinished. You can move it up afterwards."
-          initial={{ nameEn: '', nameAr: '', isMain: false, isSite: false, startDate: projectStart, endDate: projectEnd }}
-          canChangeSite
+          note={building
+            ? `The stage is added to ${building.name} only, at the end of its list, with every floor unfinished. You can move it up afterwards.`
+            : 'A site stage is work for the whole site, like roads, fences or landscaping. It has one “finished” checkbox instead of floors.'}
+          initial={{ nameEn: '', nameAr: '', isMain: false, startDate: projectStart, endDate: projectEnd }}
+          isSite={!building}
           isPending={createStage.isPending}
           onClose={() => setAddOpen(false)}
           onSave={async (form) => {
-            await createStage.mutateAsync(form);
+            await createStage.mutateAsync({ ...form, buildingId: building?.id });
             setAddOpen(false);
           }}
         />
@@ -287,11 +278,8 @@ function statusLabel(stage: Stage): string {
   }
 }
 
-function StageRow({ stage, floors, buildingName, canEdit, canRecordWork, isExpanded, bulkPending, onToggle, onFloorChange, onSetAll, onAddCost, onEdit, onDelete, deletePending, isFirst, isLast, onMove, isHighlighted, keepRow, isDragging, dropLine, onDragStart, onDragOver, onDrop, onDragEnd }: {
+function StageRow({ stage, canEdit, canRecordWork, isExpanded, bulkPending, onToggle, onFloorChange, onSetAll, onAddCost, onEdit, onDelete, deletePending, isFirst, isLast, onMove, isHighlighted, keepRow, isDragging, dropLine, onDragStart, onDragOver, onDrop, onDragEnd }: {
   stage: Stage;
-  /** The floors shown when the row is opened (the selected building's floors). */
-  floors: StageFloor[];
-  buildingName: string;
   canEdit: boolean;
   canRecordWork: boolean;
   isExpanded: boolean;
@@ -325,7 +313,8 @@ function StageRow({ stage, floors, buildingName, canEdit, canRecordWork, isExpan
   if (dropLine === 'above') rowClass = 'shadow-[inset_0_2px_0_var(--color-blue)]';
   if (dropLine === 'below') rowClass = 'shadow-[inset_0_-2px_0_var(--color-blue)]';
 
-  const doneHere = floors.filter((f) => f.isDone).length;
+  const floors = stage.floors;
+  const doneHere = stage.doneFloors;
   const arrow = 'grid h-5 w-5 cursor-pointer place-items-center rounded border-0 bg-transparent p-0 text-muted hover:bg-surface-subtle hover:text-primary disabled:cursor-not-allowed disabled:opacity-30';
   return (
     <>
@@ -399,7 +388,7 @@ function StageRow({ stage, floors, buildingName, canEdit, canRecordWork, isExpan
         <tr ref={(row) => keepRow(`${stage.id}:floors`, row)} className="bg-surface-subtle">
           <td className="!p-0" colSpan={8}>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-13 py-3 text-xs text-muted max-sm:pl-3.5 [&_strong]:text-primary [&_input]:accent-blue">
-              <strong>{stage.nameEn} · {buildingName} ({doneHere} of {floors.length})</strong>
+              <strong>{stage.nameEn} · floors ({doneHere} of {floors.length})</strong>
               {floors.length === 0 && <span>No floors recorded for this building.</span>}
               {floors.map((floor) => {
                 const locked = canRecordWork && !!floor.lockedReason;
@@ -467,18 +456,17 @@ interface StageForm {
   nameEn: string;
   nameAr: string;
   isMain: boolean;
-  isSite: boolean;
   startDate: string;
   endDate: string;
 }
 
 // One dialog used for both "Add stage" and "Edit stage".
-function StageDialog({ title, submitLabel, initial, canChangeSite = false, note, isPending, onClose, onSave }: {
+function StageDialog({ title, submitLabel, initial, isSite, note, isPending, onClose, onSave }: {
   title: string;
   submitLabel: string;
   initial: StageForm;
-  /** Site stage or floor stage can only be chosen when adding a stage. */
-  canChangeSite?: boolean;
+  /** A site stage has no floors, so it can't be a main stage. */
+  isSite: boolean;
   note?: string;
   isPending: boolean;
   onClose: () => void;
@@ -530,16 +518,7 @@ function StageDialog({ title, submitLabel, initial, canChangeSite = false, note,
           <span>Planned finish</span>
           <input type="date" required value={form.endDate} onChange={(e) => setField('endDate', e.target.value)} />
         </label>
-        {canChangeSite && (
-          <label className={optionBox}>
-            <input type="checkbox" checked={form.isSite} onChange={(e) => setForm({ ...form, isSite: e.target.checked, isMain: false })} />
-            <span>
-              <strong className="block text-sm text-primary">Site stage (no floors)</strong>
-              Work for the whole site, like roads, fences or landscaping. It has one “finished” checkbox instead of floors.
-            </span>
-          </label>
-        )}
-        {!form.isSite && (
+        {!isSite && (
           <label className={optionBox}>
             <input type="checkbox" checked={form.isMain} onChange={(e) => setField('isMain', e.target.checked)} />
             <span>

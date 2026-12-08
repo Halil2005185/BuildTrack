@@ -13,7 +13,7 @@ export function SpendingByStage({ stages, budget }: { stages: Stage[]; budget: n
           const spentPercent = Math.round((stage.spent / denominator) * 100);
           return (
             <div key={stage.id}>
-              <div className="mb-1.5 flex items-center justify-between gap-3 text-xs text-primary max-sm:items-start max-sm:flex-col max-sm:gap-1"><span className="min-w-0">{stage.nameEn} <span className="text-xs text-muted [direction:rtl]">{stage.nameAr}</span></span><span className="shrink-0 font-mono text-xs tabular-nums">{formatCurrency(stage.spent)} <i className="px-1 text-muted not-italic">·</i> {spentPercent}%</span></div>
+              <div className="mb-1.5 flex items-center justify-between gap-3 text-xs text-primary max-sm:items-start max-sm:flex-col max-sm:gap-1"><span className="min-w-0">{stage.fullName} <span className="text-xs text-muted [direction:rtl]">{stage.nameAr}</span></span><span className="shrink-0 font-mono text-xs tabular-nums">{formatCurrency(stage.spent)} <i className="px-1 text-muted not-italic">·</i> {spentPercent}%</span></div>
               <div className="h-1.5 w-full overflow-hidden rounded-full border border-track-border bg-track"><div className="h-full min-w-0 rounded-full bg-blue transition-[width] duration-200" style={{ width: `${Math.min(100, Math.max(spentPercent, stage.spent > 0 ? 1 : 0))}%` }} /></div>
             </div>
           );
