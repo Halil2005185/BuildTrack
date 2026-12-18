@@ -1,14 +1,14 @@
 # BuildTrack
 
-نظام ويب لإدارة مشاريع البناء: من تقدير التكلفة، إلى متابعة كل طابق في كل مبنى، إلى التقارير والتنبيهات.
+A web app for managing construction projects: cost estimation, floor-by-floor progress in every building, reports and alerts.
 
-> **حالة المشروع:** قيد التطوير ولم يكتمل بعد. انظر [مشاكل معروفة](#مشاكل-معروفة-وما-لم-يكتمل).
+> **Status:** in development, not finished yet. See [Known issues and unfinished work](#known-issues-and-unfinished-work).
 
-## فكرة المشروع
+## The idea
 
-في موقع البناء تتوزع المعلومات عادةً بين الأوراق والمحادثات وملفات Excel، فيصعب معرفة ما أُنجز فعلاً، وكم صُرف، وهل المشروع متأخر.
+On a construction site, information is usually spread across paper, chats and Excel files. That makes it hard to know what is really finished, how much has been spent, and whether the project is late.
 
-يجمع BuildTrack ذلك في مكان واحد. يضع المهندس التقدير والمراحل، ويعلّم فريق الموقع الطوابق المنجزة ويسجّل المصاريف، ثم يحسب النظام نسبة الإنجاز والتوقعات والتنبيهات.
+BuildTrack keeps it all in one place. The engineer sets up the estimation and the stages, the site team ticks finished floors and records costs, and the system works out progress, forecasts and alerts.
 
 ```text
 Company
@@ -22,85 +22,85 @@ Company
     └── Reports
 ```
 
-## الميزات
+## Features
 
-- **الشركات والحسابات:** لكل شركة مشاريعها وحساباتها، ولا ترى بيانات غيرها. يمكن إيقاف حساب أو شركة، ويسري ذلك فوراً.
-- **المباني:** يحتوي المشروع على مبنى أو أكثر، ولكل مبنى اسمه وعدد طوابقه وأقبيته.
-- **إدارة مستقلة لكل مبنى:** لكل مبنى مراحله وتواريخه وطوابقه ومصاريفه وجدوله الزمني.
-- **المراحل:** يبدأ كل مبنى بـ 11 مرحلة جاهزة، مع إمكانية إضافة المراحل وتعديلها وحذفها وإعادة ترتيبها.
-- **أعمال الموقع:** أعمال مشتركة مثل الطرق والأسوار، ولكل منها علامة إنجاز واحدة بدل الطوابق.
-- **تقدير التكلفة:** جدول كميات (الكمية × سعر الوحدة) مع نسبة احتياطي لحساب الميزانية.
-- **التقارير:** تقارير موقع مرتبطة بالمراحل، مع عرض الإنجاز والمصاريف.
-- **التنبيهات:** تظهر عند تجاوز الميزانية أو تأخر مرحلة أو توقّع تأخر التسليم.
-- **لوحة عامة:** ملخص لكل المشاريع وحالة مراحلها.
+- **Companies and accounts:** each company has its own projects and accounts and cannot see another company's data. Stopping an account or a company takes effect immediately.
+- **Buildings:** a project has one or more buildings, each with its own name, floors and basements.
+- **Separate management per building:** every building has its own stages, dates, floors, costs and schedule.
+- **Stages:** each building starts with 11 standard stages. Stages can be added, edited, deleted and reordered.
+- **Site works:** work shared by the whole site, such as roads and fences. Each one has a single "finished" checkbox instead of floors.
+- **Cost estimation:** a bill of quantities (quantity × unit cost) plus a contingency percentage gives the project budget.
+- **Reports:** site reports linked to stages, with progress and spending views.
+- **Alerts:** warnings when the budget is exceeded, a stage falls behind or the finish date is expected to slip.
+- **Dashboard:** a summary of all projects and the state of their stages.
 
-### المراحل الجاهزة
+### Standard stages
 
-| النوع | المراحل |
+| Type | Stages |
 |---|---|
-| رئيسية (الهيكل) | النجارة، الحدادة، الباطون |
-| أخرى | الجدران، البرواز (الأبواب والنوافذ)، الكهرباء، الماء، الجبس أو الزريقة، الأرضيات، الأسقف، الواجهات |
+| Main (structure) | Carpentry (formwork), Steel fixing (rebar), Concrete |
+| Other | Walls, Frames (doors and windows), Electrical, Water and plumbing, Gypsum or plaster, Flooring, Ceilings, Facades |
 
-### قواعد ترتيب الطوابق
+### Floor order rules
 
-تُطبَّق القواعد داخل كل مبنى على حدة:
+The rules apply inside each building separately:
 
-1. المراحل الرئيسية تُنجز بالترتيب في كل طابق: النجارة ثم الحدادة ثم الباطون.
-2. لا يبدأ هيكل طابق قبل انتهاء باطون الطابق الذي تحته.
-3. بقية المراحل تُنجز بأي ترتيب، لكن بعد انتهاء هيكل الطابق نفسه.
-4. لا يمكن إلغاء إنجاز طابق ما دام هناك عمل منجز يعتمد عليه.
+1. On each floor, the main stages are finished in order: Carpentry, then Steel, then Concrete.
+2. The structure of a floor can't start until the concrete of the floor below is finished.
+3. The other stages can be done in any order, but only on floors whose structure is finished.
+4. A finished floor can't be unticked while other finished work depends on it.
 
-## الأدوار والصلاحيات
+## Roles
 
-| الدور | الصلاحيات |
+| Role | What they can do |
 |---|---|
-| `ADMIN` | مدير المنصة: يدير الشركات وحساباتها، ولا يرى بيانات المشاريع |
-| `COMPANY_ADMIN` | مدير الشركة: يدير حسابات شركته وكل مشاريعها |
-| `ENGINEER` | المهندس: يدير المشاريع والمباني والمراحل والتقدير |
-| `EMPLOYEE` | موظف الموقع: يعلّم الطوابق ويسجّل المصاريف ويكتب التقارير |
-| `OWNER` | صاحب المشروع (العميل): يشاهد مشاريعه فقط |
+| `ADMIN` | Platform admin: manages companies and their accounts, sees no project data |
+| `COMPANY_ADMIN` | Manages the company's accounts and all its projects |
+| `ENGINEER` | Manages projects, buildings, stages and the estimation |
+| `EMPLOYEE` | Ticks floors, records costs and writes reports |
+| `OWNER` | The client: views only the projects they own |
 
-لا يوجد تسجيل عام. ينشئ مدير المنصة الشركة مع أول مدير لها، ثم ينشئ مدير الشركة بقية الحسابات.
+There is no public sign-up. The platform admin creates a company with its first company admin, who then creates the other accounts.
 
-## الأدوات والتقنيات
+## Tools and technologies
 
-### الواجهة الأمامية
+### Frontend
 
-| الأداة | لماذا استخدمناها |
+| Tool | What we use it for |
 |---|---|
-| React 19 | بناء الواجهة من مكوّنات |
-| TypeScript | كشف أخطاء الأنواع قبل التشغيل |
-| Vite | خادم التطوير وبناء نسخة الإنتاج |
-| React Router 7 | التنقل بين الصفحات |
-| TanStack React Query | جلب بيانات الخادم وتخزينها مؤقتاً وتحديثها |
-| Zustand | حفظ جلسة المستخدم في المتصفح |
-| Axios | إرسال الطلبات وإرفاق رمز الدخول بها |
-| Tailwind CSS 4 | تنسيق الواجهة |
-| Lucide React | الأيقونات |
-| ESLint | فحص جودة الكود |
+| React 19 | Building the interface from components |
+| TypeScript | Catching type errors before running the code |
+| Vite | Development server and production build |
+| React Router 7 | Moving between pages |
+| TanStack React Query | Loading, caching and refreshing server data |
+| Zustand | Keeping the login session in the browser |
+| Axios | Sending requests with the login token attached |
+| Tailwind CSS 4 | Styling |
+| Lucide React | Icons |
+| ESLint | Checking code quality |
 
-### الواجهة الخلفية
+### Backend
 
-| الأداة | لماذا استخدمناها |
+| Tool | What we use it for |
 |---|---|
-| Node.js | تشغيل الخادم |
-| Express 5 | بناء REST API |
-| TypeScript و tsx | كتابة الخادم وتشغيله مباشرة أثناء التطوير |
-| node-postgres (`pg`) | الاتصال بقاعدة البيانات باستعلامات SQL مباشرة، دون ORM |
-| Zod | التحقق من صحة البيانات القادمة من المستخدم |
-| JSON Web Token | إثبات هوية المستخدم بعد الدخول |
-| bcrypt | تشفير كلمات المرور (hash) |
-| dotenv | قراءة الإعدادات من ملف `.env` |
-| cors | السماح للواجهة بالاتصال بالخادم |
-| express-async-handler | تمرير أخطاء الدوال غير المتزامنة إلى معالج الأخطاء |
+| Node.js | Running the server |
+| Express 5 | Building the REST API |
+| TypeScript and tsx | Writing the server and running it directly during development |
+| node-postgres (`pg`) | Connecting to the database with plain SQL, without an ORM |
+| Zod | Validating the data users send |
+| JSON Web Token | Proving who the user is after login |
+| bcrypt | Hashing passwords |
+| dotenv | Reading settings from the `.env` file |
+| cors | Letting the frontend call the API |
+| express-async-handler | Passing errors from async code to the error handler |
 
-### قاعدة البيانات والمساعدة
+### Database and other tools
 
-- **قاعدة البيانات:** PostgreSQL (طُوّر المشروع على الإصدار 18، ويلزم 15 أو أحدث).
-- **إدارة الكود:** Git و GitHub.
-- **الذكاء الاصطناعي:** استُخدم للنقاش والمساعدة أثناء البناء فقط، ولم يُبنَ المشروع به بالكامل.
+- **Database:** PostgreSQL. The project is developed on version 18 and needs version 15 or newer.
+- **Version control:** Git and GitHub.
+- **AI:** used for discussion and for help during development. It did not build the whole project.
 
-## بنية المشروع
+## Project structure
 
 ```text
 BuildTrack/
@@ -124,54 +124,54 @@ BuildTrack/
     └── utils/          formatting and floor helpers
 ```
 
-يمر كل طلب في الخادم بالترتيب التالي:
+Every request goes through the backend in this order:
 
 ```text
 Route → Controller → Service → Repository → PostgreSQL
 ```
 
-### جداول قاعدة البيانات
+### Database tables
 
-| الجدول | محتواه |
+| Table | What it stores |
 |---|---|
-| `companies` | الشركات |
-| `users` | الحسابات والأدوار |
-| `projects` | المشاريع |
-| `buildings` | مباني كل مشروع |
-| `stages` | مراحل كل مبنى وأعمال الموقع |
-| `stage_floors` | حالة إنجاز كل طابق في كل مرحلة |
-| `stage_costs` | المصاريف المسجّلة على المراحل |
-| `cost_items` | بنود تقدير التكلفة |
-| `reports` | تقارير الموقع |
+| `companies` | Companies |
+| `users` | Accounts and roles |
+| `projects` | Projects |
+| `buildings` | The buildings of each project |
+| `stages` | The stages of each building, and site works |
+| `stage_floors` | Whether each floor is finished, per stage |
+| `stage_costs` | Costs recorded on stages |
+| `cost_items` | Estimation items |
+| `reports` | Site reports |
 
-## كيف تُحسب الأرقام
+## How the numbers are calculated
 
-| القيمة | الحساب |
+| Value | Calculation |
 |---|---|
-| إنجاز المرحلة | الطوابق المنجزة ÷ كل طوابق المرحلة |
-| الميزانية | التكلفة المقدّرة + نسبة الاحتياطي |
-| القيمة المكتسبة (EV) | التكلفة المقدّرة × نسبة الإنجاز الفعلي |
-| القيمة المخططة (PV) | التكلفة المقدّرة × نسبة الإنجاز المخطط حتى اليوم |
-| مؤشر التكلفة (CPI) | EV ÷ المصروف الفعلي |
-| مؤشر الجدول (SPI) | EV ÷ PV |
-| التكلفة المتوقعة | التكلفة المقدّرة ÷ CPI |
+| Stage progress | Finished floors ÷ all floors of the stage |
+| Budget | Estimated cost + contingency percentage |
+| Earned value (EV) | Estimated cost × actual progress |
+| Planned value (PV) | Estimated cost × progress planned by today |
+| Cost index (CPI) | EV ÷ money spent |
+| Schedule index (SPI) | EV ÷ PV |
+| Forecast cost | Estimated cost ÷ CPI |
 
-إذا كان CPI أو SPI أقل من 1 فالمشروع يتجاوز التكلفة المخططة أو يتأخر عن الجدول.
+A CPI below 1 means the work is costing more than planned. An SPI below 1 means the project is behind schedule.
 
-## التشغيل على جهازك
+## Running it locally
 
-**المتطلبات:** Node.js و npm و PostgreSQL 15 أو أحدث.
+**Requirements:** Node.js, npm and PostgreSQL 15 or newer.
 
-### 1. تحميل المشروع
+### 1. Get the code
 
 ```bash
 git clone https://github.com/Halil2005185/BuildTrack.git
 cd BuildTrack
 ```
 
-### 2. إنشاء قاعدة البيانات
+### 2. Create the database
 
-قبل البدء أضف الفاصلة المنقوطة الناقصة في `stages.sql` كما هو موضّح في [مشاكل معروفة](#مشاكل-معروفة-وما-لم-يكتمل)، ثم نفّذ الملفات بهذا الترتيب:
+First add the missing semicolon in `stages.sql`, as described in [Known issues](#known-issues-and-unfinished-work). Then run the files in this order:
 
 ```bash
 createdb -U postgres buildtrack
@@ -183,11 +183,11 @@ psql -U postgres -d buildtrack -f backend/src/sql/reports.sql
 psql -U postgres -d buildtrack -f backend/src/sql/updated_at_trigger.sql
 ```
 
-ملفات `*_migration*.sql` مخصّصة لتحديث قاعدة بيانات قديمة، ولا تلزم في التثبيت الجديد.
+The `*_migration*.sql` files are only for updating an older database. A new install doesn't need them.
 
-### 3. تشغيل الخادم
+### 3. Start the backend
 
-أنشئ الملف `backend/.env`:
+Create `backend/.env`:
 
 ```env
 PORT=5000
@@ -200,7 +200,7 @@ JWT_SECRET=a_long_random_secret
 JWT_EXPIRES_IN=7d
 ```
 
-ثم ثبّت الحزم، وأنشئ حساب مدير المنصة، وشغّل الخادم:
+Then install the packages, create the platform admin and start the server:
 
 ```bash
 cd backend
@@ -209,17 +209,17 @@ npm run create-admin -- admin@example.com "Admin"
 npm run dev
 ```
 
-تظهر كلمة مرور المدير مرة واحدة فقط، فاحفظها.
+The admin password is printed only once, so save it.
 
-### 4. تشغيل الواجهة
+### 4. Start the frontend
 
-أنشئ الملف `frontend/.env`:
+Create `frontend/.env`:
 
 ```env
 VITE_API_URL=http://localhost:5000/api
 ```
 
-ثم في نافذة طرفية ثانية:
+Then, in a second terminal:
 
 ```bash
 cd frontend
@@ -227,37 +227,37 @@ npm install
 npm run dev
 ```
 
-افتح <http://localhost:5173> وسجّل الدخول بحساب المدير، ثم أنشئ شركة مع مديرها. بعدها سجّل الدخول بحساب مدير الشركة لإنشاء المشاريع.
+Open <http://localhost:5173>, log in as the platform admin and create a company with its admin. Then log in as that company admin to create projects.
 
-لا ترفع ملفات `.env` إلى GitHub، فهي تحتوي على كلمات سر.
+Never push the `.env` files to GitHub: they contain secrets.
 
-## مسارات الـ API
+## API overview
 
-كل المسارات تبدأ بـ `/api`، وتحتاج إلى تسجيل دخول ما عدا `/health` و `/auth/login`.
+All paths start with `/api`. Everything except `/health` and `/auth/login` requires a login.
 
-| المسار | الوظيفة |
+| Path | Purpose |
 |---|---|
-| `/health` | فحص الخادم وقاعدة البيانات |
-| `/auth/login` و `/auth/me` | الدخول وبيانات المستخدم الحالي |
-| `/admin/companies` | إدارة الشركات وحساباتها |
-| `/team` | حسابات الشركة |
-| `/dashboard` | ملخص المشاريع |
-| `/projects` | المشاريع |
-| `/projects/:id/health` | التوقعات والتنبيهات |
-| `/projects/:projectId/buildings` | المباني |
-| `/projects/:projectId/stages` | المراحل والطوابق والمصاريف |
-| `/projects/:projectId/items` | بنود التقدير |
-| `/projects/:projectId/reports` | التقارير |
+| `/health` | Check the server and the database |
+| `/auth/login`, `/auth/me` | Log in, get the current user |
+| `/admin/companies` | Companies and their accounts |
+| `/team` | The company's own accounts |
+| `/dashboard` | Summary of all projects |
+| `/projects` | Projects |
+| `/projects/:id/health` | Forecast and alerts |
+| `/projects/:projectId/buildings` | Buildings |
+| `/projects/:projectId/stages` | Stages, floors and costs |
+| `/projects/:projectId/items` | Estimation items |
+| `/projects/:projectId/reports` | Reports |
 
-## مشاكل معروفة وما لم يكتمل
+## Known issues and unfinished work
 
-- **فاصلة ناقصة في `backend/src/sql/stages.sql`:** لا ينتهي أمر إنشاء الجدول `stage_floors` بفاصلة منقوطة، فلا يُنشأ الجدول في التثبيت الجديد. الحل المؤقت: غيّر القوس الأخير `)` قبل `SELECT * FROM stage_floors;` إلى `);`.
-- **استعلامات تجريبية في ملفات SQL:** تظهر بسببها بعض رسائل الخطأ عند تنفيذ `schema.sql` و `cost_items.sql`، لكنها لا تمنع إنشاء الجداول.
-- **قواعد التنبيهات ثابتة:** حدودها مكتوبة في كود الخادم، ولا يمكن تغييرها من الواجهة بعد.
-- **كود تجريبي قديم:** ما زالت في الواجهة طبقة بيانات وهمية من بداية المشروع، ولا تستخدمها الصفحات الحالية.
-- **لا توجد اختبارات آلية** في المستودع بعد.
+- **Missing semicolon in `backend/src/sql/stages.sql`:** the statement that creates `stage_floors` has no semicolon at the end, so a new install doesn't get that table. Until it is fixed, change the last `)` before `SELECT * FROM stage_floors;` to `);`.
+- **Test queries left in the SQL files:** `schema.sql` and `cost_items.sql` print some errors because of them. The tables are still created.
+- **Fixed alert rules:** the limits are written in the backend code and can't be changed from the app yet.
+- **Old mock code:** the frontend still contains a mock data layer from the start of the project. The current pages don't use it.
+- **No automated tests** in the repository yet.
 
-## المساهمون
+## Contributors
 
 - [Halil Ismail](https://github.com/Halil2005185)
 - [salam-mhimid](https://github.com/salam-mhimid)
