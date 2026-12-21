@@ -12,9 +12,3 @@ CREATE TABLE reports (
 
 
 CREATE INDEX idx_reports_project_date ON reports (project_id, report_date DESC);
-
-
-
-SELECT table_name FROM information_schema.tables
-WHERE table_schema = 'public'
-ORDER BY table_name;

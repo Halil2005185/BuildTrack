@@ -37,10 +37,6 @@ CREATE TABLE stages (
 CREATE INDEX idx_stages_project ON stages (project_id);
 CREATE INDEX idx_stages_building ON stages (building_id);
 
-SELECT unnest(enum_range(NULL::stage_type));
-
-SELECT * FROM stages;
-
 CREATE TABLE stage_floors (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid (),
     stage_id UUID NOT NULL REFERENCES stages (id) ON DELETE CASCADE,
@@ -60,6 +56,4 @@ CREATE TABLE stage_floors (
             AND done_at IS NULL
         )
     )
-)
-
-SELECT * FROM stage_floors;
+);

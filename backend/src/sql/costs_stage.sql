@@ -8,5 +8,4 @@ CREATE TABLE stage_costs (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-SELECT * FROM stage_costs;
 CREATE INDEX idx_stage_costs_stage ON stage_costs (stage_id);

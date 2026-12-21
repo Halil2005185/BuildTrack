@@ -9,8 +9,3 @@ CREATE TABLE cost_items (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
-INSERT INTO cost_items (project_id, name, quantity, unit, unit_price)
-VALUES ('eabca21f-2735-499d-8ada-0782b7f702ab', 'Cement 50kg bag', 100, 'bag', 7.5);
-
-SELECT name, quantity, unit_price, total FROM cost_items;

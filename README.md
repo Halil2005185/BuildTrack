@@ -215,8 +215,6 @@ A CPI or SPI below 1 means the project is over budget or behind schedule.
 
 **1. Database**
 
-First add the missing semicolon in `stages.sql` (see [Known limitations](#known-limitations)), then:
-
 ```bash
 createdb -U postgres buildtrack
 psql -U postgres -d buildtrack -f backend/src/sql/schema.sql
@@ -259,6 +257,13 @@ npm run dev
 
 Open <http://localhost:5173>, log in as the platform admin, create a company with its admin, then log in as that admin to create projects.
 
+**4. Tests**
+
+```bash
+cd backend
+npm test
+```
+
 ## API overview
 
 All paths start with `/api`. Everything except `/health` and `/auth/login` needs a token.
@@ -278,11 +283,9 @@ All paths start with `/api`. Everything except `/health` and `/auth/login` needs
 
 ## Known limitations
 
-- `backend/src/sql/stages.sql` is missing a semicolon after the `stage_floors` table: change the last `)` before `SELECT * FROM stage_floors;` to `);`.
-- Some test queries left in `schema.sql` and `cost_items.sql` print errors; the tables are still created.
 - Alert limits are set in the backend code and can't be changed from the app yet.
 - The frontend still contains an unused mock data layer from early development.
-- No automated tests yet.
+- Automated tests cover the floor-order rules and the SQL files only; the API and the frontend have none yet.
 
 ## Contributors
 
