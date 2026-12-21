@@ -1,14 +1,36 @@
 # BuildTrack
 
-A web app for managing construction projects: cost estimation, floor-by-floor progress in every building, reports and alerts.
+**A full-stack web app for managing construction projects.** It tracks cost estimation, floor-by-floor progress in every building, spending, site reports and alerts. Several companies can use it, and each one sees only its own data.
 
-> **Status:** in development, not finished yet. See [Known issues and unfinished work](#known-issues-and-unfinished-work).
+![Dashboard](docs/screenshots/dashboard.png)
 
-## The idea
+> **Status:** in active development. The main features work end to end; see [Known limitations](#known-limitations).
 
-On a construction site, information is usually spread across paper, chats and Excel files. That makes it hard to know what is really finished, how much has been spent, and whether the project is late.
+---
 
-BuildTrack keeps it all in one place. The engineer sets up the estimation and the stages, the site team ticks finished floors and records costs, and the system works out progress, forecasts and alerts.
+## At a glance
+
+| | |
+|---|---|
+| **Type** | Multi-tenant web app (SaaS-style) |
+| **Domain** | Construction project management |
+| **Frontend** | React 19, TypeScript, Vite, Tailwind CSS 4 |
+| **Backend** | Node.js, Express 5, TypeScript, REST API |
+| **Database** | PostgreSQL, plain SQL (no ORM) |
+| **Auth** | JWT and bcrypt, five roles |
+| **Languages** | TypeScript, SQL, HTML, CSS |
+| **Team** | 2 developers |
+
+## The problem and the idea
+
+On a construction site, information is usually spread across paper, chat groups and Excel files. It's hard to know what is really finished, how much has been spent and whether the project is late.
+
+BuildTrack puts it all in one place:
+
+1. The **engineer** sets up the project, its buildings, the stages and the bill of quantities.
+2. The **site team** ticks finished floors, records costs and writes daily reports.
+3. The **system** calculates progress, earned value, forecasts and alerts.
+4. The **client** logs in to see the progress of their own project.
 
 ```text
 Company
@@ -22,156 +44,178 @@ Company
     └── Reports
 ```
 
+## Screenshots
+
+> The screenshots use made-up demo data.
+
+### Building management: stages, floors and schedule
+Each building has its own stages with planned dates, money spent, progress and status, plus a Gantt-style schedule.
+
+![Building management](docs/screenshots/management.png)
+
+### Cost and quantity estimation
+A bill of quantities (quantity × unit cost) plus a contingency percentage gives the project budget.
+
+![Estimation](docs/screenshots/estimation.png)
+
+### Reports and earned value
+Site reports for the client, with planned vs. actual progress, CPI/SPI and a forecast finish date.
+
+![Reports](docs/screenshots/reports.png)
+
+<table>
+  <tr>
+    <td width="50%"><b>Buildings</b><br><img src="docs/screenshots/buildings.png" alt="Buildings"></td>
+    <td width="50%"><b>Alerts</b><br><img src="docs/screenshots/alerts.png" alt="Alerts"></td>
+  </tr>
+  <tr>
+    <td><b>Team and roles</b><br><img src="docs/screenshots/team.png" alt="Team"></td>
+    <td><b>Platform admin: companies</b><br><img src="docs/screenshots/companies.png" alt="Companies"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><b>Login</b><br><img src="docs/screenshots/login.png" alt="Login" width="60%"></td>
+  </tr>
+</table>
+
 ## Features
 
-- **Companies and accounts:** each company has its own projects and accounts and cannot see another company's data. Stopping an account or a company takes effect immediately.
-- **Buildings:** a project has one or more buildings, each with its own name, floors and basements.
-- **Separate management per building:** every building has its own stages, dates, floors, costs and schedule.
-- **Stages:** each building starts with 11 standard stages. Stages can be added, edited, deleted and reordered.
-- **Site works:** work shared by the whole site, such as roads and fences. Each one has a single "finished" checkbox instead of floors.
-- **Cost estimation:** a bill of quantities (quantity × unit cost) plus a contingency percentage gives the project budget.
-- **Reports:** site reports linked to stages, with progress and spending views.
+- **Multi-tenant companies:** each company has its own projects and accounts and can't see another company's data. Stopping an account or a company takes effect immediately.
+- **Role-based access:** five roles, from platform admin to read-only client, checked on every API request.
+- **Buildings and floors:** a project has one or more buildings, each with its own floors and basements.
+- **Stages:** every building starts with 11 standard stages (formwork, rebar, concrete, walls, electrical, ...). Stages can be added, edited, deleted and reordered by drag and drop.
+- **Floor order rules:** the server enforces real construction order (see below), so the data stays realistic.
+- **Site works:** work shared by the whole site, such as roads and fences.
+- **Cost estimation:** bill of quantities with contingency, giving the project budget.
+- **Cost tracking:** costs recorded on each stage, compared with the budget.
+- **Earned value management:** PV, EV, AC, CPI, SPI and forecast cost and finish date.
 - **Alerts:** warnings when the budget is exceeded, a stage falls behind or the finish date is expected to slip.
-- **Dashboard:** a summary of all projects and the state of their stages.
-
-### Standard stages
-
-| Type | Stages |
-|---|---|
-| Main (structure) | Carpentry (formwork), Steel fixing (rebar), Concrete |
-| Other | Walls, Frames (doors and windows), Electrical, Water and plumbing, Gypsum or plaster, Flooring, Ceilings, Facades |
+- **Reports:** site reports linked to stages, with progress and spending views.
+- **Bilingual stage names:** English and Arabic.
 
 ### Floor order rules
 
-The rules apply inside each building separately:
+Applied inside each building:
 
-1. On each floor, the main stages are finished in order: Carpentry, then Steel, then Concrete.
-2. The structure of a floor can't start until the concrete of the floor below is finished.
-3. The other stages can be done in any order, but only on floors whose structure is finished.
+1. On each floor, the structure is finished in order: formwork, then rebar, then concrete.
+2. A floor's structure can't start until the concrete of the floor below is done.
+3. Finishing stages can be done in any order, but only on floors whose structure is done.
 4. A finished floor can't be unticked while other finished work depends on it.
 
-## Roles
+### Roles
 
-| Role | What they can do |
+| Role | Can do |
 |---|---|
-| `ADMIN` | Platform admin: manages companies and their accounts, sees no project data |
+| `ADMIN` | Platform admin: manages companies and their admins, sees no project data |
 | `COMPANY_ADMIN` | Manages the company's accounts and all its projects |
 | `ENGINEER` | Manages projects, buildings, stages and the estimation |
 | `EMPLOYEE` | Ticks floors, records costs and writes reports |
 | `OWNER` | The client: views only the projects they own |
 
-There is no public sign-up. The platform admin creates a company with its first company admin, who then creates the other accounts.
-
-## Tools and technologies
+## Tech stack
 
 ### Frontend
 
-| Tool | What we use it for |
+| Library | Used for |
 |---|---|
-| React 19 | Building the interface from components |
-| TypeScript | Catching type errors before running the code |
-| Vite | Development server and production build |
-| React Router 7 | Moving between pages |
-| TanStack React Query | Loading, caching and refreshing server data |
-| Zustand | Keeping the login session in the browser |
-| Axios | Sending requests with the login token attached |
-| Tailwind CSS 4 | Styling |
-| Lucide React | Icons |
-| ESLint | Checking code quality |
+| **React 19** | Component-based UI |
+| **TypeScript** | Static typing |
+| **Vite 8** | Dev server and production build |
+| **React Router 7** | Page routing and nested layouts |
+| **TanStack React Query 5** | Fetching, caching and refreshing server data |
+| **Zustand 5** | Login session state, saved in the browser |
+| **Axios** | HTTP client with the JWT token attached |
+| **Tailwind CSS 4** | Styling |
+| **Lucide React** | Icons |
+| **ESLint** | Code quality |
 
 ### Backend
 
-| Tool | What we use it for |
+| Library | Used for |
 |---|---|
-| Node.js | Running the server |
-| Express 5 | Building the REST API |
-| TypeScript and tsx | Writing the server and running it directly during development |
-| node-postgres (`pg`) | Connecting to the database with plain SQL, without an ORM |
-| Zod | Validating the data users send |
-| JSON Web Token | Proving who the user is after login |
-| bcrypt | Hashing passwords |
-| dotenv | Reading settings from the `.env` file |
-| cors | Letting the frontend call the API |
-| express-async-handler | Passing errors from async code to the error handler |
+| **Node.js** | Server runtime |
+| **Express 5** | REST API |
+| **TypeScript and tsx** | Typed server code, run directly in development |
+| **node-postgres (`pg`)** | Database access with plain SQL and transactions |
+| **Zod 4** | Validating request bodies and URL parameters |
+| **jsonwebtoken** | Stateless authentication |
+| **bcrypt** | Password hashing |
+| **dotenv, cors, express-async-handler** | Configuration, cross-origin requests, async error handling |
 
-### Database and other tools
+### Database and tools
 
-- **Database:** PostgreSQL. The project is developed on version 18 and needs version 15 or newer.
-- **Version control:** Git and GitHub.
-- **AI:** used for discussion and for help during development. It did not build the whole project.
+- **PostgreSQL** (developed on 18, needs 15 or newer): 9 tables, foreign keys, triggers for `updated_at`
+- **Git and GitHub** for version control
+- **VS Code** as the editor
+- **AI assistants** for discussion and help during development
 
-## Project structure
+## Architecture
+
+The backend is built in layers, each with one job:
+
+```text
+Request → Route → Middleware (auth, role) → Controller → Service → Repository → PostgreSQL
+```
+
+| Layer | Job |
+|---|---|
+| Routes | API paths and the roles allowed on each |
+| Middlewares | JWT check, role check, central error handler |
+| Validators | Zod schemas for every input |
+| Controllers | Read the request, send the response |
+| Services | Business rules: floor order, progress, earned value, alerts |
+| Repositories | SQL queries |
+
+The frontend is organised by feature (`features/management`, `features/reports`, ...), with all server calls in `api/` and wrapped in React Query hooks in `hooks/`.
 
 ```text
 BuildTrack/
 ├── backend/src/
-│   ├── routes/         API paths and permissions
-│   ├── controllers/    read the request, send the response
-│   ├── services/       business rules
-│   ├── repositories/   SQL queries
-│   ├── validators/     Zod schemas
-│   ├── middlewares/    authentication and error handling
-│   ├── constants/      roles, default stages, alert rules
+│   ├── routes/  controllers/  services/  repositories/
+│   ├── validators/  middlewares/  constants/
 │   ├── scripts/        create the platform admin
 │   └── sql/            tables and migrations
-└── frontend/src/
-    ├── features/       pages, grouped by feature
-    ├── components/     shared layout and UI
-    ├── api/            calls to the backend
-    ├── hooks/          React Query hooks and permissions
-    ├── store/          login session
-    ├── types/          TypeScript types
-    └── utils/          formatting and floor helpers
-```
-
-Every request goes through the backend in this order:
-
-```text
-Route → Controller → Service → Repository → PostgreSQL
+├── frontend/src/
+│   ├── features/       pages, grouped by feature
+│   ├── components/     shared layout and UI
+│   ├── api/  hooks/  store/  types/  utils/
+└── docs/screenshots/
 ```
 
 ### Database tables
 
-| Table | What it stores |
-|---|---|
-| `companies` | Companies |
-| `users` | Accounts and roles |
-| `projects` | Projects |
-| `buildings` | The buildings of each project |
-| `stages` | The stages of each building, and site works |
-| `stage_floors` | Whether each floor is finished, per stage |
-| `stage_costs` | Costs recorded on stages |
-| `cost_items` | Estimation items |
-| `reports` | Site reports |
+`companies` · `users` · `projects` · `buildings` · `stages` · `stage_floors` · `stage_costs` · `cost_items` · `reports`
 
-## How the numbers are calculated
+### How the numbers are calculated
 
 | Value | Calculation |
 |---|---|
 | Stage progress | Finished floors ÷ all floors of the stage |
-| Budget | Estimated cost + contingency percentage |
+| Budget | Estimated cost + contingency |
 | Earned value (EV) | Estimated cost × actual progress |
 | Planned value (PV) | Estimated cost × progress planned by today |
-| Cost index (CPI) | EV ÷ money spent |
+| Cost index (CPI) | EV ÷ actual cost |
 | Schedule index (SPI) | EV ÷ PV |
-| Forecast cost | Estimated cost ÷ CPI |
+| Forecast cost (EAC) | Estimated cost ÷ CPI |
 
-A CPI below 1 means the work is costing more than planned. An SPI below 1 means the project is behind schedule.
+A CPI or SPI below 1 means the project is over budget or behind schedule.
+
+## Skills shown in this project
+
+- Designing a relational schema for a real domain, and writing SQL by hand with transactions
+- Building a layered REST API with validation, central error handling and role-based access
+- Multi-tenant data isolation: every query is scoped to the user's company
+- Turning real construction rules into server-side business logic
+- Earned value management (CPI, SPI, EAC) and alert rules
+- Server state on the frontend with React Query: caching, invalidation and optimistic UI
+- Working in a team with Git and GitHub
 
 ## Running it locally
 
-**Requirements:** Node.js, npm and PostgreSQL 15 or newer.
+**Requirements:** Node.js, npm and PostgreSQL 15+.
 
-### 1. Get the code
+**1. Database**
 
-```bash
-git clone https://github.com/Halil2005185/BuildTrack.git
-cd BuildTrack
-```
-
-### 2. Create the database
-
-First add the missing semicolon in `stages.sql`, as described in [Known issues](#known-issues-and-unfinished-work). Then run the files in this order:
+First add the missing semicolon in `stages.sql` (see [Known limitations](#known-limitations)), then:
 
 ```bash
 createdb -U postgres buildtrack
@@ -183,11 +227,9 @@ psql -U postgres -d buildtrack -f backend/src/sql/reports.sql
 psql -U postgres -d buildtrack -f backend/src/sql/updated_at_trigger.sql
 ```
 
-The `*_migration*.sql` files are only for updating an older database. A new install doesn't need them.
+The `*_migration*.sql` files only update an older database.
 
-### 3. Start the backend
-
-Create `backend/.env`:
+**2. Backend:** create `backend/.env`
 
 ```env
 PORT=5000
@@ -200,26 +242,14 @@ JWT_SECRET=a_long_random_secret
 JWT_EXPIRES_IN=7d
 ```
 
-Then install the packages, create the platform admin and start the server:
-
 ```bash
 cd backend
 npm install
-npm run create-admin -- admin@example.com "Admin"
+npm run create-admin -- admin@example.com "Admin"   # prints the password once
 npm run dev
 ```
 
-The admin password is printed only once, so save it.
-
-### 4. Start the frontend
-
-Create `frontend/.env`:
-
-```env
-VITE_API_URL=http://localhost:5000/api
-```
-
-Then, in a second terminal:
+**3. Frontend:** create `frontend/.env` with `VITE_API_URL=http://localhost:5000/api`, then:
 
 ```bash
 cd frontend
@@ -227,19 +257,16 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:5173>, log in as the platform admin and create a company with its admin. Then log in as that company admin to create projects.
-
-Never push the `.env` files to GitHub: they contain secrets.
+Open <http://localhost:5173>, log in as the platform admin, create a company with its admin, then log in as that admin to create projects.
 
 ## API overview
 
-All paths start with `/api`. Everything except `/health` and `/auth/login` requires a login.
+All paths start with `/api`. Everything except `/health` and `/auth/login` needs a token.
 
 | Path | Purpose |
 |---|---|
-| `/health` | Check the server and the database |
 | `/auth/login`, `/auth/me` | Log in, get the current user |
-| `/admin/companies` | Companies and their accounts |
+| `/admin/companies` | Companies and their accounts (platform admin) |
 | `/team` | The company's own accounts |
 | `/dashboard` | Summary of all projects |
 | `/projects` | Projects |
@@ -249,13 +276,13 @@ All paths start with `/api`. Everything except `/health` and `/auth/login` requi
 | `/projects/:projectId/items` | Estimation items |
 | `/projects/:projectId/reports` | Reports |
 
-## Known issues and unfinished work
+## Known limitations
 
-- **Missing semicolon in `backend/src/sql/stages.sql`:** the statement that creates `stage_floors` has no semicolon at the end, so a new install doesn't get that table. Until it is fixed, change the last `)` before `SELECT * FROM stage_floors;` to `);`.
-- **Test queries left in the SQL files:** `schema.sql` and `cost_items.sql` print some errors because of them. The tables are still created.
-- **Fixed alert rules:** the limits are written in the backend code and can't be changed from the app yet.
-- **Old mock code:** the frontend still contains a mock data layer from the start of the project. The current pages don't use it.
-- **No automated tests** in the repository yet.
+- `backend/src/sql/stages.sql` is missing a semicolon after the `stage_floors` table: change the last `)` before `SELECT * FROM stage_floors;` to `);`.
+- Some test queries left in `schema.sql` and `cost_items.sql` print errors; the tables are still created.
+- Alert limits are set in the backend code and can't be changed from the app yet.
+- The frontend still contains an unused mock data layer from early development.
+- No automated tests yet.
 
 ## Contributors
 
