@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "tsx --test src/services/floorRules.test.ts",
     "dev": "tsx watch src/server.ts ",
     "create-admin": "tsx src/scripts/createAdmin.ts"
   },
