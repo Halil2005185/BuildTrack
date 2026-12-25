@@ -46,7 +46,7 @@ function partOf(type: string, parentType: string, name: string): ModelPart {
     return "interior";
 }
 
-// Architects often leave the default grey, so plain colours are replaced by a calm palette.
+// Used only where the file has no real colour: many programs write the same plain grey for everything.
 const PALETTE: Partial<Record<ModelPart, Vec3>> = {
     structure: [184, 180, 172], floor: [199, 160, 118], walls: [238, 231, 220], frames: [52, 54, 58],
     facades: [92, 98, 106], ceilings: [240, 237, 231], water: [244, 243, 240], electrical: [250, 214, 120],
@@ -54,9 +54,9 @@ const PALETTE: Partial<Record<ModelPart, Vec3>> = {
 };
 function colorOf(part: ModelPart, c: number[]): Vec3 {
     const rgb = [c[0], c[1], c[2]].map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255)) as Vec3;
-    const colorful = Math.max(...rgb) - Math.min(...rgb) > 30;
-    const useFile = part === "interior" || part === "site" || part === "frames" ? colorful || (part === "interior" && rgb[0] < 90) : false;
-    return useFile ? rgb : PALETTE[part] ?? rgb;
+    const grey = Math.max(...rgb) - Math.min(...rgb) < 8;
+    const plain = grey && rgb[0] > 95 && rgb[0] < 200;
+    return plain ? PALETTE[part] ?? rgb : rgb;
 }
 
 /** Metres per unit of length in the file. */
@@ -218,7 +218,10 @@ function readShapes(api: WebIFC.IfcAPI, model: number, parents: Map<number, numb
                 }
             }
         }
-        if (element.pieces.length) elements.push(element);
+        // Architects keep a see-through block around the design (a "mass"): it is a sketch, not a part.
+        const mass = /PROXY/i.test(type) && element.pieces.every((p) => p.color[3] < 0.9)
+            && element.hi[1] - element.lo[1] > 5 && Math.max(element.hi[0] - element.lo[0], element.hi[2] - element.lo[2]) > 12;
+        if (element.pieces.length && !mass) elements.push(element);
     });
     return { elements, shapes };
 }
@@ -303,7 +306,7 @@ function packBuilding(name: string, elements: Element[], storeys: Storey[], shap
     const cuts = storeys.map((s) => s.y);
     const levelAt = (y: number) => { let l = 0; for (let k = 0; k < cuts.length; k++) if (cuts[k] <= y) l = k; return l; };
     // A slab carries the floor above it, so its top decides; anything else stands on its floor.
-    const levelOf = (e: Element) => /SLAB|ROOF|FOOTING/i.test(e.type) ? levelAt(e.hi[1] + 0.15) : levelAt(e.lo[1] + Math.min(0.6, (e.hi[1] - e.lo[1]) / 2) + 0.05);
+    const levelOf = (e: Element) => /SLAB|ROOF|FOOTING/i.test(e.type) ? levelAt(e.hi[1] + 0.5) : levelAt(e.lo[1] + Math.min(0.6, (e.hi[1] - e.lo[1]) / 2) + 0.05);
 
     // How much wall each storey has tells real floors from roofs and foundations.
     const wallLength = storeys.map((_, k) => own.reduce((sum, e) => {
@@ -376,7 +379,7 @@ function packBuilding(name: string, elements: Element[], storeys: Storey[], shap
                     const target = n[1] > 0.9 * Math.hypot(...n) ? top : rest;
                     for (let k = 0; k < 9; k++) target.push(world[i + k]);
                 }
-                add(base, "floor", false, top, PALETTE.floor!, id);
+                add(base, "floor", false, top, colorOf("floor", piece.color), id);
                 add(base, e.part, glass, rest, color, id);
             } else if (tall) {
                 // Walls often run through several floors: cut them so each floor can be opened alone.
