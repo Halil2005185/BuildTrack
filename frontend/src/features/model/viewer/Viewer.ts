@@ -5,6 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { ModelPart } from '../../../types/model';
 import type { Look, LookOf } from '../progress';
+import type { RoomView } from './findRooms';
 import type { ModelData, ModelLevel } from './modelData';
 
 export interface ViewerBuilding {
@@ -65,9 +66,11 @@ export class Viewer {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(36, 1, 0.5, 1500);
   private readonly controls: OrbitControls;
+  private readonly sky = new THREE.HemisphereLight(0xe3eef7, 0xb8ab98, 2.1);
   private readonly sun = new THREE.DirectionalLight(0xffecd2, 3);
   private readonly ground: THREE.Mesh;
   private readonly labels = document.createElement('div');
+  private readonly curtain = document.createElement('div');   // hides the jumps of the tour
   private readonly buildings = new Map<string, Placed>();
   private readonly resizer: ResizeObserver;
   private readonly calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -80,7 +83,12 @@ export class Viewer {
   private openId: string | null = null;
   private openLevel: number | null = null;
   private surroundings = true;
-  private flight: { from: THREE.Vector3; fromTarget: THREE.Vector3; to: THREE.Vector3; toTarget: THREE.Vector3; t: number } | null = null;
+  private flight: { from: THREE.Vector3; fromTarget: THREE.Vector3; to: THREE.Vector3; toTarget: THREE.Vector3; t: number; seconds: number } | null = null;
+  private touring = false;
+  private room: RoomView | null = null;   // where the camera stands during the tour
+  private inside = false;                  // arrived there: the floors above are back
+  private look = { yaw: 0, pitch: 0 };
+  private curtainTimer = 0;
   private frame = 0;
   private last = 0;
   private dirty = true;
@@ -98,11 +106,12 @@ export class Viewer {
     const canvas = this.renderer.domElement;
     canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;cursor:grab';
     this.labels.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none';
-    host.append(canvas, this.labels);
+    this.curtain.style.cssText = 'position:absolute;inset:0;background:#101b2b;opacity:0;transition:opacity .3s;pointer-events:none';
+    host.append(canvas, this.labels, this.curtain);
 
     this.scene.background = new THREE.Color(0xdfe7ed);
     this.scene.fog = new THREE.Fog(0xdfe7ed, 220, 700);
-    this.scene.add(new THREE.HemisphereLight(0xe3eef7, 0xb8ab98, 2.1), this.sun, this.sun.target);
+    this.scene.add(this.sky, this.sun, this.sun.target);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(4096, 4096);
     this.sun.shadow.bias = -0.0004;
@@ -140,6 +149,12 @@ export class Viewer {
     this.controls.addEventListener('start', () => { this.flight = null; });
 
     let down: [number, number] | null = null;
+    canvas.addEventListener('pointermove', (event) => {
+      if (!this.inside || !event.buttons) return;
+      this.look.yaw += event.movementX * 0.004;
+      this.look.pitch = THREE.MathUtils.clamp(this.look.pitch + event.movementY * 0.004, -0.9, 0.9);
+      this.dirty = true;
+    });
     canvas.addEventListener('pointerdown', (event) => { down = [event.clientX, event.clientY]; });
     canvas.addEventListener('pointerup', (event) => {
       if (down && Math.hypot(event.clientX - down[0], event.clientY - down[1]) < 5) this.pick(event);
@@ -154,6 +169,7 @@ export class Viewer {
 
   dispose() {
     cancelAnimationFrame(this.frame);
+    clearTimeout(this.curtainTimer);
     this.resizer.disconnect();
     this.controls.dispose();
     for (const id of [...this.buildings.keys()]) this.remove(id);
@@ -164,6 +180,7 @@ export class Viewer {
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.labels.remove();
+    this.curtain.remove();
   }
 
   /** Shows these buildings, side by side. Only what changed is built again. */
@@ -210,6 +227,84 @@ export class Viewer {
   showSurroundings(show: boolean) {
     this.surroundings = show;
     this.refresh();
+  }
+
+  // ---------- tour ----------
+
+  /** The camera moves by itself: around what is open, or inside a room. null = the tour is over. */
+  setTour(tour: { room?: RoomView } | null) {
+    if (!tour && !this.touring) return;
+    this.touring = !!tour;
+    const room = tour?.room ?? null;
+    const before = this.room;
+    if (room && room === before) {
+      clearTimeout(this.curtainTimer);
+      this.curtain.style.opacity = '0';
+      return;
+    }
+    this.controls.autoRotate = this.touring && !room && !this.calm;
+    this.controls.autoRotateSpeed = this.openLevel === null ? 1.5 : 0.8;
+    this.controls.enabled = !room;
+    if (room && !before && !this.calm) {
+      // From above, down into the room.
+      this.room = room;
+      this.enterRoom(false);
+    } else if (room || before) {
+      this.behindCurtain(() => {
+        this.room = room;
+        if (room) return this.enterRoom(true);
+        this.leaveRoom();
+      });
+    } else {
+      this.flyHome();
+    }
+  }
+
+  private behindCurtain(change: () => void) {
+    clearTimeout(this.curtainTimer);
+    this.flight = null;
+    this.curtain.style.opacity = '1';
+    this.curtainTimer = window.setTimeout(() => {
+      change();
+      this.curtain.style.opacity = '0';
+    }, this.calm ? 0 : 320);
+  }
+
+  private enterRoom(jump: boolean) {
+    const group = this.openId ? this.buildings.get(this.openId)?.group : undefined;
+    if (!this.room || !group) return;
+    const eye = new THREE.Vector3(...this.room.position).add(group.position);
+    this.look = { yaw: this.room.yaw - 0.45, pitch: -0.08 };
+    if (jump) {
+      this.camera.position.copy(eye);
+      this.arrive();
+    } else {
+      const ahead = new THREE.Vector3(0, 0, -4).applyEuler(new THREE.Euler(this.look.pitch, this.look.yaw, 0, 'YXZ')).add(eye);
+      this.flight = { from: this.camera.position.clone(), fromTarget: this.controls.target.clone(), to: eye, toTarget: ahead, t: 0, seconds: 2.6 };
+    }
+  }
+
+  private arrive() {
+    this.inside = true;
+    this.setLens(68, 0.08);
+    this.sky.groundColor.set(0xfff6ea);   // rooms are lit by their floor and walls too
+    this.sky.intensity = 3;
+    this.refresh();
+  }
+
+  private leaveRoom() {
+    this.inside = false;
+    this.setLens(36, 0.5);
+    this.sky.groundColor.set(0xb8ab98);
+    this.sky.intensity = 2.1;
+    this.refresh();
+    this.flyHome(true);
+  }
+
+  private setLens(fov: number, near: number) {
+    this.camera.fov = fov;
+    this.camera.near = near;
+    this.camera.updateProjectionMatrix();
   }
 
   // ---------- buildings ----------
@@ -354,14 +449,15 @@ export class Viewer {
   /** Gives every mesh the look it should have now. */
   private refresh() {
     const opened = this.openId ? this.buildings.get(this.openId) : undefined;
-    const aboveGround = !opened || this.openLevel === null || opened.data.levels[this.openLevel].y >= -0.1;
+    const openLevel = this.inside ? null : this.openLevel;   // seen from inside, the building is whole
+    const aboveGround = !opened || openLevel === null || opened.data.levels[openLevel].y >= -0.1;
     for (const [id, placed] of this.buildings) {
       const open = this.openId === id;
       // The rest of the same site is the surroundings of the open building.
       const beside = !open && !!opened?.siteId && opened.siteId === placed.siteId && this.surroundings && aboveGround;
       placed.group.visible = this.openId === null || open || beside;
       const design = placed.design?.scene ? placed.design : undefined;
-      if (design) this.cutDesign(placed, design, open ? this.openLevel : null);
+      if (design) this.cutDesign(placed, design, open ? openLevel : null);
       for (const { mesh, index } of placed.meshes) {
         const data = placed.data.meshes[index];
         if (data.level < 0) {
@@ -371,7 +467,7 @@ export class Viewer {
           continue;
         }
         const look = placed.look(placed.data.levels[data.level], data.part);
-        const cutAway = (beside && this.openLevel !== null) || open && this.openLevel !== null && (data.level > this.openLevel || (data.level === this.openLevel && data.part === 'ceilings'));
+        const cutAway = (beside && openLevel !== null) || open && openLevel !== null && (data.level > openLevel || (data.level === openLevel && data.part === 'ceilings'));
         mesh.visible = !design && look !== 'hidden' && !cutAway && !(data.glass && look === 'planned');
         mesh.material = look === 'planned' ? this.looks.planned : data.glass ? this.glass : look === 'finished' && !SOLID.has(data.part) ? this.objects : this.looks[look === 'hidden' ? 'finished' : look];
         mesh.castShadow = look !== 'planned' && !data.glass;
@@ -379,7 +475,7 @@ export class Viewer {
     }
     // A basement can only be seen without the ground on top of it.
     const levels = this.openId ? this.buildings.get(this.openId)?.data.levels : undefined;
-    this.ground.visible = !(levels && this.openLevel !== null && levels[this.openLevel].y < -0.1);
+    this.ground.visible = !(levels && openLevel !== null && levels[openLevel].y < -0.1);
     this.lightUp();
   }
 
@@ -399,7 +495,7 @@ export class Viewer {
     const middle = box.getCenter(new THREE.Vector3());
     const radius = Math.max(20, box.getSize(new THREE.Vector3()).length() / 2 + (this.surroundings || !this.openId ? 18 : 4));
     this.sun.target.position.copy(middle);
-    const high = this.openLevel !== null;
+    const high = this.openLevel !== null && !this.inside;
     this.sun.position.copy(middle).add(new THREE.Vector3(-0.55, high ? 1.7 : 1, 0.75).normalize().multiplyScalar(radius * 2));
     Object.assign(this.sun.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius, near: 1, far: radius * 4 });
     this.sun.shadow.camera.updateProjectionMatrix();
@@ -419,6 +515,7 @@ export class Viewer {
   // ---------- camera ----------
 
   private flyHome(jump = false) {
+    if (this.room) return;   // standing in a room
     const box = this.visibleBox();
     const levels = this.openId ? this.buildings.get(this.openId)?.data.levels : undefined;
     const inside = levels && this.openLevel !== null;
@@ -453,7 +550,7 @@ export class Viewer {
       this.controls.target.copy(target);
       this.flight = null;
     } else {
-      this.flight = { from: this.camera.position.clone(), fromTarget: this.controls.target.clone(), to: position, toTarget: target, t: 0 };
+      this.flight = { from: this.camera.position.clone(), fromTarget: this.controls.target.clone(), to: position, toTarget: target, t: 0, seconds: this.touring ? 1.8 : 0.9 };
     }
     this.dirty = true;
   }
@@ -466,11 +563,13 @@ export class Viewer {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.dirty = true;
+    if (this.touring) this.flyHome();   // the tour fills the window: fit the picture again
   }
 
   // ---------- clicking ----------
 
   private pick(event: PointerEvent) {
+    if (this.touring) return;
     const rect = this.renderer.domElement.getBoundingClientRect();
     const mouse = new THREE.Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, 1 - ((event.clientY - rect.top) / rect.height) * 2);
     const ray = new THREE.Raycaster();
@@ -533,14 +632,28 @@ export class Viewer {
     this.last = now;
     if (this.flight) {
       const f = this.flight;
-      f.t = Math.min(1, f.t + seconds / 0.9);
+      f.t = Math.min(1, f.t + seconds / f.seconds);
       const k = f.t < 0.5 ? 4 * f.t ** 3 : 1 - (-2 * f.t + 2) ** 3 / 2;
       this.camera.position.lerpVectors(f.from, f.to, k);
       this.controls.target.lerpVectors(f.fromTarget, f.toTarget, k);
-      if (f.t >= 1) this.flight = null;
+      if (f.t >= 1) {
+        this.flight = null;
+        if (this.room && !this.inside) this.arrive();
+      }
       this.dirty = true;
     }
-    if (this.controls.update()) this.dirty = true;
+    if (this.room) {
+      // Looking around slowly. On the way in, look at where the flight goes.
+      if (this.inside) {
+        if (!this.calm) this.look.yaw += seconds * 0.085;
+        this.camera.rotation.set(this.look.pitch, this.look.yaw, 0, 'YXZ');
+        this.dirty = true;
+      } else {
+        this.camera.lookAt(this.controls.target);
+      }
+    } else if (this.controls.update(seconds)) {
+      this.dirty = true;
+    }
     if (!this.dirty) return;
     this.dirty = false;
     this.renderer.render(this.scene, this.camera);
@@ -551,7 +664,7 @@ export class Viewer {
     const { clientWidth: width, clientHeight: height } = this.host;
     const taken: DOMRect[] = [];
     for (const placed of this.buildings.values()) {
-      const show = this.openId === null;
+      const show = this.openId === null && !this.touring;
       placed.label.style.visibility = show ? 'visible' : 'hidden';
       if (!show) continue;
       const box = this.boxOf(placed);

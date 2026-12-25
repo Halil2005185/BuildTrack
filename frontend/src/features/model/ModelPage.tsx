@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowRight, Pause, Play, Trash2, Upload, X } from 'lucide-react';
+import { ArrowRight, Clapperboard, Pause, Play, Trash2, Upload, X } from 'lucide-react';
 import { getErrorMessage } from '../../api/client';
 import { useLayout } from '../../app/layoutContext';
 import { Button } from '../../components/ui/Button';
@@ -20,6 +20,8 @@ import { buildingProgress, floorLabel, floorRange } from '../../utils/floors';
 import { ifcFileProblem } from '../../utils/ifcFile';
 import { DesignFile } from './DesignFile';
 import { ModelView } from './ModelView';
+import { makeTour, type TourStop } from './tour';
+import { TourBar } from './TourBar';
 import { floorProgress, progressLook, showFinished, stageTypeOf } from './progress';
 import { simpleModel } from './viewer/simpleModel';
 import type { PickedElement, ViewerBuilding } from './viewer/Viewer';
@@ -78,10 +80,12 @@ function SiteModel({ project, buildings, stages, models }: { project: Project; b
   const [surroundings, setSurroundings] = useState(false);
   const [picked, setPicked] = useState<PickedElement | null>(null);
   const [day, setDay] = useState<number | null>(null);   // null = today
+  const [tour, setTour] = useState<{ stops: TourStop[]; at: number } | null>(null);
+  const view = tour ? 'finished' : mode;   // the tour shows the complete design
 
   const designs = useDesigns(project.id);
   const designList = useMemo(() => designs.data ?? [], [designs.data]);
-  const designFiles = useDesignFiles(project.id, designList, mode === 'finished');
+  const designFiles = useDesignFiles(project.id, designList, view === 'finished');
   const [designProblem, setDesignProblem] = useState('');
 
   // The timeline goes from the first finished floor (or the start of the project) to today.
@@ -101,10 +105,10 @@ function SiteModel({ project, buildings, stages, models }: { project: Project; b
       data: file ?? plainModel(building.floors, building.basements),
       siteId: file && models[at].summary.siteId,
       place: file && models[at].summary.place,
-      design: mode === 'finished' ? designFiles.files[designList.findIndex((d) => d.building_id === building.id)] : undefined,
-      look: mode === 'finished' ? showFinished : progressLook(building, stages, day === null ? undefined : fromDay(day)),
+      design: view === 'finished' ? designFiles.files[designList.findIndex((d) => d.building_id === building.id)] : undefined,
+      look: view === 'finished' ? showFinished : progressLook(building, stages, day === null ? undefined : fromDay(day)),
     };
-  }), [buildings, stages, models, files.files, mode, day, designList, designFiles.files]);
+  }), [buildings, stages, models, files.files, view, day, designList, designFiles.files]);
 
   const open = buildings.find((b) => b.id === openId) ?? null;
   const openModel = models.find((m) => m.building_id === openId);
@@ -121,6 +125,14 @@ function SiteModel({ project, buildings, stages, models }: { project: Project; b
     setOpenLevel(level);
     setPicked(null);
   }
+
+  function startTour() {
+    setPicked(null);
+    setTour({ stops: makeTour(project, buildings, new Map(shown.map((b) => [b.id, b.data])), openId), at: 0 });
+  }
+  const goToStop = useCallback((at: number) => setTour((now) => now && { ...now, at }), []);
+  const closeTour = useCallback(() => setTour(null), []);
+  const stop = tour?.stops[tour.at];
 
   return (
     <div className="flex flex-col gap-5 max-sm:gap-3.5">
@@ -148,6 +160,7 @@ function SiteModel({ project, buildings, stages, models }: { project: Project; b
                 Surroundings
               </label>
             )}
+            <Button size="sm" className="min-h-8" icon={<Clapperboard size={14} aria-hidden />} disabled={files.isLoading} onClick={startTour}>Tour</Button>
             <div className="flex gap-1" role="group" aria-label="What to show">
               <Choice active={mode === 'progress'} onClick={() => setMode('progress')}>Progress</Choice>
               <Choice active={mode === 'finished'} onClick={() => setMode('finished')}>Finished building</Choice>
@@ -157,17 +170,19 @@ function SiteModel({ project, buildings, stages, models }: { project: Project; b
 
         <div className="grid grid-cols-[minmax(0,1fr)_280px] gap-4 max-lg:grid-cols-1">
           <div className="min-w-0">
-            <div className="relative h-[620px] overflow-hidden rounded-md border border-line bg-surface-subtle max-lg:h-[460px]">
+            <div className={tour ? 'fixed inset-0 z-[90] bg-primary' : 'relative h-[620px] overflow-hidden rounded-md border border-line bg-surface-subtle max-lg:h-[460px]'}>
               <ModelView
                 buildings={shown}
-                openId={openId}
-                openLevel={openLevel}
-                surroundings={surroundings}
+                openId={stop ? stop.buildingId : openId}
+                openLevel={stop ? stop.level : openLevel}
+                surroundings={surroundings || !!stop}
+                tour={stop ?? null}
                 onOpenBuilding={openBuilding}
                 onPick={setPicked}
                 onDesignProblem={setDesignProblem}
               />
-              {(files.isLoading || designFiles.isLoading) && <p className="pointer-events-none absolute top-3 left-3 m-0 rounded-md bg-surface px-3 py-2 text-xs text-muted" role="status">Loading the 3D models…</p>}
+              {(files.isLoading || designFiles.isLoading) && !tour && <p className="pointer-events-none absolute top-3 left-3 m-0 rounded-md bg-surface px-3 py-2 text-xs text-muted" role="status">Loading the 3D models…</p>}
+              {tour && <TourBar stops={tour.stops} at={tour.at} loading={designFiles.isLoading} onGo={goToStop} onClose={closeTour} />}
               {picked && open && <PickedCard picked={picked} building={open} stages={stages} onClose={() => setPicked(null)} />}
             </div>
             {files.error && <p className="mt-2 mb-0 text-xs text-danger" role="alert">A 3D model could not be loaded: {getErrorMessage(files.error)}</p>}

@@ -40,6 +40,13 @@ export const helpTopics: HelpTopic[] = [
     views: ['model'],
   },
   {
+    id: 'model-tour',
+    question: 'How do I show a building to a client?',
+    keywords: 'tour present presentation video film camera walk inside rooms fullscreen customer demo',
+    text: 'Open “3D model” and click “Tour”. The camera goes around the buildings, opens the floors and looks into the rooms by itself. Open one building first to see only that one. The rooms need an IFC file.',
+    views: ['model'],
+  },
+  {
     id: 'model-ifc',
     question: 'How do I upload an IFC file?',
     keywords: 'add import design revit archicad tekla 3d model building replace',
