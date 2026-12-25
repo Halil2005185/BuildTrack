@@ -5,7 +5,8 @@ import { MANAGERS } from "../constants/roles";
 import costItemRoutes from "./costItem.routes";           
 import stageRoutes from "./stage.routes";                  
 import reportRoutes from "./report.routes";
-import buildingRoutes from "./building.routes";                
+import buildingRoutes from "./building.routes";
+import modelRoutes from "./model.routes";                
 
 const router = Router();
 
@@ -13,7 +14,8 @@ router.use(requireAuth);
 router.use("/:projectId/items", costItemRoutes);           
 router.use("/:projectId/stages", stageRoutes);     
 router.use("/:projectId/reports", reportRoutes);
-router.use("/:projectId/buildings", buildingRoutes);   
+router.use("/:projectId/buildings", buildingRoutes);
+router.use("/:projectId/models", modelRoutes);   
 router.get("/:id/health", projectController.health);            
 router.get("/", projectController.list);
 router.get("/:id", projectController.getOne);

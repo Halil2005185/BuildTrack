@@ -1,0 +1,58 @@
+import { useEffect, useRef, useState } from 'react';
+import { Viewer, type PickedElement, type ViewerBuilding } from './viewer/Viewer';
+
+interface ModelViewProps {
+  buildings: ViewerBuilding[];
+  /** null = the whole site */
+  openId: string | null;
+  /** Level of the open building (index in its model); null = the whole building */
+  openLevel: number | null;
+  surroundings: boolean;
+  onOpenBuilding: (id: string) => void;
+  onPick: (element: PickedElement | null) => void;
+}
+
+// The 3D canvas. The drawing itself is in viewer/Viewer.ts.
+export function ModelView({ buildings, openId, openLevel, surroundings, onOpenBuilding, onPick }: ModelViewProps) {
+  const host = useRef<HTMLDivElement>(null);
+  const events = useRef({ onOpenBuilding, onPick });
+  const [viewer, setViewer] = useState<Viewer | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    events.current = { onOpenBuilding, onPick };
+  });
+
+  useEffect(() => {
+    let created: Viewer | null = null;
+    // Started in the next frame, when the box has its size.
+    const start = requestAnimationFrame(() => {
+      try {
+        created = new Viewer(host.current!, {
+          onOpenBuilding: (id) => events.current.onOpenBuilding(id),
+          onPick: (element) => events.current.onPick(element),
+        });
+        setViewer(created);
+      } catch (error) {
+        console.error(error);
+        setFailed(true);
+      }
+    });
+    return () => {
+      cancelAnimationFrame(start);
+      created?.dispose();
+      setViewer(null);
+    };
+  }, []);
+
+  useEffect(() => viewer?.setBuildings(buildings), [viewer, buildings]);
+  useEffect(() => viewer?.openBuilding(openId), [viewer, openId]);
+  useEffect(() => viewer?.openFloor(openLevel), [viewer, openId, openLevel]);
+  useEffect(() => viewer?.showSurroundings(surroundings), [viewer, surroundings]);
+
+  return (
+    <div ref={host} className="relative h-full w-full" role="img" aria-label="3D model of the buildings">
+      {failed && <p className="m-0 grid h-full place-items-center px-6 text-center text-sm text-muted">This browser can't show 3D. Try another browser, or turn on hardware acceleration.</p>}
+    </div>
+  );
+}
