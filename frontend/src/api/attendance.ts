@@ -1,5 +1,5 @@
 import { api } from "./client";
-import type { AttendanceDay, AttendanceRecord, ScannedCode } from "../types/attendance";
+import type { AttendanceDay, AttendanceRecord, ByHandInput, ScannedCode } from "../types/attendance";
 
 // GET /projects/:projectId/attendance: who came on a day (left out = today)
 export async function getAttendanceDay(projectId: string, day?: string) {
@@ -10,6 +10,16 @@ export async function getAttendanceDay(projectId: string, day?: string) {
 // POST /projects/:projectId/attendance/code: today's QR code (replaces the old one)
 export async function createAttendanceCode(projectId: string) {
     await api.post(`/projects/${projectId}/attendance/code`);
+}
+
+// PUT /projects/:projectId/attendance/hours
+export async function setWorkHours(projectId: string, workStart: string, workEnd: string) {
+    await api.put(`/projects/${projectId}/attendance/hours`, { workStart, workEnd });
+}
+
+// PUT /projects/:projectId/attendance/records: times written by hand
+export async function saveAttendanceByHand(projectId: string, data: ByHandInput) {
+    await api.put(`/projects/${projectId}/attendance/records`, data);
 }
 
 // DELETE /projects/:projectId/attendance/:recordId

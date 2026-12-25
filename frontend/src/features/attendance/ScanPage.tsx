@@ -7,7 +7,7 @@ import { Button } from '../../components/ui/Button';
 import { useRecordAttendance, useScannedCode } from '../../hooks/useAttendance';
 import { useIsEmployee } from '../../hooks/useCanEdit';
 import { useAuthStore } from '../../store/authStore';
-import { clock, workedTime } from './times';
+import { clock, delays, duration, workedTime } from './times';
 
 // The page a worker's phone opens after scanning the QR code: first scan = check in, second scan = check out.
 export function ScanPage() {
@@ -54,6 +54,7 @@ function Scanned({ code }: { code: string }) {
     return (
       <Card eyebrow={projectName} title="Checked out">
         <Done>{clock(today.check_in)} to {clock(today.check_out)} · {workedTime(today)}</Done>
+        {delays(today) && <p className="m-0 text-sm font-semibold text-danger">{delays(today)}</p>}
         {history}
       </Card>
     );
@@ -62,6 +63,7 @@ function Scanned({ code }: { code: string }) {
     return (
       <Card eyebrow={projectName} title="Checked in">
         <Done>Your work started at {clock(today.check_in)}.</Done>
+        {today.late_minutes > 0 && <p className="m-0 text-sm font-semibold text-danger">You are {duration(today.late_minutes)} late.</p>}
         <p className="m-0 text-sm text-muted">Scan the code again when you leave.</p>
         {history}
       </Card>

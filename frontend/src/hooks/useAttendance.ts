@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "./queryKeys";
 import * as attendanceApi from "../api/attendance";
+import type { ByHandInput } from "../types/attendance";
 
 /** day left out = today. Asks again every 3 seconds, so a scan appears while the worker is still there. */
 export function useAttendanceDay(projectId: string, day?: string) {
@@ -16,6 +17,22 @@ export function useCreateAttendanceCode(projectId: string) {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: () => attendanceApi.createAttendanceCode(projectId),
+        onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.attendance(projectId) }),
+    });
+}
+
+export function useSetWorkHours(projectId: string) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: (v: { workStart: string; workEnd: string }) => attendanceApi.setWorkHours(projectId, v.workStart, v.workEnd),
+        onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.attendance(projectId) }),
+    });
+}
+
+export function useSaveByHand(projectId: string) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: (data: ByHandInput) => attendanceApi.saveAttendanceByHand(projectId, data),
         onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.attendance(projectId) }),
     });
 }

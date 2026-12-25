@@ -303,6 +303,27 @@ export const helpTopics: HelpTopic[] = [
     roles: MANAGERS,
   },
   {
+    id: 'attendance-hand',
+    question: 'I forgot the QR code. How do I record the attendance?',
+    keywords: 'by hand manual write times missing correct change wrong check out in employees day',
+    steps: [
+      'Open “Attendance” and choose the day.',
+      'Search for the employees, or select everyone, and click “Record by hand”.',
+      'Write the start and the end of work, then save.',
+    ],
+    note: 'The pencil next to a name corrects one person.',
+    views: ['attendance'],
+    roles: MANAGERS,
+  },
+  {
+    id: 'attendance-late',
+    question: 'How do I see who is late?',
+    keywords: 'late delay early work hours start end time absent missing not here',
+    text: 'In “Attendance”, save the work hours of the project once. Whoever checks in after the start is marked with how late they are, and “Late” above the list shows only them. “Not here” shows who did not come.',
+    views: ['attendance'],
+    roles: MANAGERS,
+  },
+  {
     id: 'attendance-scan',
     question: 'How do I check in and out?',
     keywords: 'attendance qr code scan arrive leave start end work day hours phone camera',

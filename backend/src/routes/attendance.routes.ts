@@ -10,6 +10,8 @@ const isWorker = requireRole("EMPLOYEE");
 export const projectAttendanceRoutes = Router({ mergeParams: true });
 projectAttendanceRoutes.get("/", canManage, attendanceController.getDay);
 projectAttendanceRoutes.post("/code", canManage, attendanceController.createCode);
+projectAttendanceRoutes.put("/hours", canManage, attendanceController.setWorkHours);
+projectAttendanceRoutes.put("/records", canManage, attendanceController.saveByHand);
 projectAttendanceRoutes.get("/me", isWorker, attendanceController.listMine);
 projectAttendanceRoutes.delete("/:recordId", canManage, attendanceController.removeRecord);
 

@@ -1,7 +1,8 @@
-import { pool } from "../config/db";
-import { AttendanceCode, AttendanceRecord } from "../types/attendance.types";
+import { pool, withTransaction } from "../config/db";
+import { AttendanceCode, AttendanceRow, WorkHours } from "../types/attendance.types";
 
-const RECORD = "id, worker_name, day::text AS day, check_in, check_out";
+const RECORD = `id, user_id, worker_name, day::text AS day, check_in, check_out,
+    to_char(work_start, 'HH24:MI') AS work_start, to_char(work_end, 'HH24:MI') AS work_end, by_hand`;
 
 // ----- QR codes -----
 
@@ -35,26 +36,74 @@ export async function findCode(code: string): Promise<AttendanceCode | null> {
     return rows[0] ?? null;
 }
 
+// ----- Work hours -----
+
+export async function findWorkHours(projectId: string): Promise<WorkHours> {
+    const { rows } = await pool.query<WorkHours>(
+        `SELECT to_char(work_start, 'HH24:MI') AS "workStart", to_char(work_end, 'HH24:MI') AS "workEnd"
+        FROM projects WHERE id = $1`,
+        [projectId]
+    );
+    return rows[0];
+}
+
+// Also used for the people who already came on this day.
+export async function saveWorkHours(projectId: string, day: string, hours: WorkHours) {
+    await withTransaction(async (client) => {
+        const params = [projectId, hours.workStart, hours.workEnd];
+        await client.query(`UPDATE projects SET work_start = $2, work_end = $3 WHERE id = $1`, params);
+        await client.query(`UPDATE attendance SET work_start = $2, work_end = $3 WHERE project_id = $1 AND day = $4`, [...params, day]);
+    });
+}
+
 // ----- Records -----
 
-export async function findDayRecords(projectId: string, day: string): Promise<AttendanceRecord[]> {
-    const { rows } = await pool.query<AttendanceRecord>(
+/** The employees of the project's company who can log in. */
+export async function findWorkers(projectId: string): Promise<{ id: string; name: string }[]> {
+    const { rows } = await pool.query<{ id: string; name: string }>(
+        `SELECT u.id, u.name
+        FROM users u
+        JOIN projects p ON p.company_id = u.company_id
+        WHERE p.id = $1 AND u.role = 'EMPLOYEE' AND u.is_active
+        ORDER BY u.name`,
+        [projectId]
+    );
+    return rows;
+}
+
+// Written by the engineer. Replaces the times that are already there.
+export async function saveByHand(projectId: string, day: string, workerIds: string[], checkIn: Date, checkOut: Date | null): Promise<number> {
+    const { rowCount } = await pool.query(
+        `INSERT INTO attendance (project_id, user_id, worker_name, day, check_in, check_out, work_start, work_end, by_hand)
+        SELECT p.id, u.id, u.name, $2, $4, $5, p.work_start, p.work_end, TRUE
+        FROM users u
+        JOIN projects p ON p.company_id = u.company_id
+        WHERE p.id = $1 AND u.id = ANY($3::uuid[]) AND u.role = 'EMPLOYEE'
+        ON CONFLICT (project_id, user_id, day) DO UPDATE
+        SET check_in = EXCLUDED.check_in, check_out = EXCLUDED.check_out, by_hand = TRUE`,
+        [projectId, day, workerIds, checkIn, checkOut]
+    );
+    return rowCount ?? 0;
+}
+
+export async function findDayRecords(projectId: string, day: string): Promise<AttendanceRow[]> {
+    const { rows } = await pool.query<AttendanceRow>(
         `SELECT ${RECORD} FROM attendance WHERE project_id = $1 AND day = $2 ORDER BY check_in`,
         [projectId, day]
     );
     return rows;
 }
 
-export async function findWorkerRecords(projectId: string, userId: string): Promise<AttendanceRecord[]> {
-    const { rows } = await pool.query<AttendanceRecord>(
+export async function findWorkerRecords(projectId: string, userId: string): Promise<AttendanceRow[]> {
+    const { rows } = await pool.query<AttendanceRow>(
         `SELECT ${RECORD} FROM attendance WHERE project_id = $1 AND user_id = $2 ORDER BY day DESC LIMIT 60`,
         [projectId, userId]
     );
     return rows;
 }
 
-export async function findRecord(projectId: string, userId: string, day: string): Promise<AttendanceRecord | null> {
-    const { rows } = await pool.query<AttendanceRecord>(
+export async function findRecord(projectId: string, userId: string, day: string): Promise<AttendanceRow | null> {
+    const { rows } = await pool.query<AttendanceRow>(
         `SELECT ${RECORD} FROM attendance WHERE project_id = $1 AND user_id = $2 AND day = $3`,
         [projectId, userId, day]
     );
@@ -64,8 +113,9 @@ export async function findRecord(projectId: string, userId: string, day: string)
 // Pressing twice keeps the first time.
 export async function checkIn(projectId: string, userId: string, day: string) {
     await pool.query(
-        `INSERT INTO attendance (project_id, user_id, worker_name, day)
-        SELECT $1, id, name, $3 FROM users WHERE id = $2
+        `INSERT INTO attendance (project_id, user_id, worker_name, day, work_start, work_end)
+        SELECT p.id, u.id, u.name, $3, p.work_start, p.work_end
+        FROM users u, projects p WHERE u.id = $2 AND p.id = $1
         ON CONFLICT (project_id, user_id, day) DO NOTHING`,
         [projectId, userId, day]
     );

@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import asyncHandler from "express-async-handler";
 import * as attendanceService from "../services/attendance.service";
-import { attendanceQuery, codeParam, recordParams, scanSchema } from "../validators/attendance.validator";
+import { attendanceQuery, byHandSchema, codeParam, recordParams, scanSchema, workHoursSchema } from "../validators/attendance.validator";
 import { projectIdParam } from "../validators/stage.validator";
 
 // GET /projects/:projectId/attendance?day=2026-12-25
@@ -15,6 +15,20 @@ export const getDay = asyncHandler(async (req: Request, res: Response) => {
 export const createCode = asyncHandler(async (req: Request, res: Response) => {
     const { projectId } = projectIdParam.parse(req.params);
     res.status(201).json({ code: await attendanceService.createCode(req.user!, projectId) });
+});
+
+// PUT /projects/:projectId/attendance/hours { workStart, workEnd }
+export const setWorkHours = asyncHandler(async (req: Request, res: Response) => {
+    const { projectId } = projectIdParam.parse(req.params);
+    await attendanceService.setWorkHours(req.user!, projectId, workHoursSchema.parse(req.body));
+    res.status(204).end();
+});
+
+// PUT /projects/:projectId/attendance/records { day, workerIds, checkIn, checkOut }: written by hand
+export const saveByHand = asyncHandler(async (req: Request, res: Response) => {
+    const { projectId } = projectIdParam.parse(req.params);
+    await attendanceService.saveByHand(req.user!, projectId, byHandSchema.parse(req.body));
+    res.status(204).end();
 });
 
 // DELETE /projects/:projectId/attendance/:recordId
