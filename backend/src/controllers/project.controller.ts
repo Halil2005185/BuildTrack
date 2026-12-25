@@ -16,14 +16,14 @@ export const health = asyncHandler(async (req: Request, res: Response) => {
 // GET /api/projects
 export const list = asyncHandler(async (req: Request, res: Response) => {
     const projects = await projectService.listProjects(req.user!);
-    res.json({ projects });
+    res.json({ projects: projects.map((project) => projectService.visibleProject(req.user!, project)) });
 });
 
 // GET /api/projects/:id
 export const getOne = asyncHandler(async (req: Request, res: Response) => {
     const { id } = idParam.parse(req.params);
     const project = await projectService.getProject(req.user!, id);
-    res.json({ project });
+    res.json({ project: projectService.visibleProject(req.user!, project) });
 });
 
 // POST /api/projects

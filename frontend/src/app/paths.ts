@@ -1,4 +1,5 @@
 import type { AppView } from '../components/layout/Sidebar';
+import type { UserRole } from '../store/authStore';
 
 export type ProjectView = Exclude<AppView, 'overview' | 'team' | 'companies'>;
 
@@ -9,8 +10,15 @@ export const viewSegments: Record<ProjectView, string> = {
   estimation: 'estimate',
   management: 'management',
   reports: 'reports',
+  attendance: 'attendance',
   alerts: 'alerts',
 };
+
+/** Employees are site workers: inside a project they only have the reports and their attendance. The client doesn't see the attendance. */
+export function canOpenView(view: AppView, role?: UserRole): boolean {
+  if (role === 'EMPLOYEE') return view === 'overview' || view === 'reports' || view === 'attendance';
+  return role !== 'OWNER' || view !== 'attendance';
+}
 
 export function viewPath(view: AppView, projectId?: string | null): string {
   if (view === 'overview') return '/';

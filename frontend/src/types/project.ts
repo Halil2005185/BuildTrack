@@ -12,6 +12,7 @@ export interface Project {
   created_by: string;
   created_at: string;
   updated_at: string;
+  // The money (and contingency) is not sent to employees.
   estimated_cost: number;
   budget: number;
   spent: number;

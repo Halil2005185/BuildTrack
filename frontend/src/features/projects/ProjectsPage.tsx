@@ -3,14 +3,20 @@ import { useLayout } from '../../app/layoutContext';
 import { Button } from '../../components/ui/Button';
 import { PageIntro } from '../../components/ui/PageIntro';
 import { ErrorState, LoadingState } from '../../components/ui/QueryState';
+import { useIsEmployee } from '../../hooks/useCanEdit';
 import { useDashboard } from '../../hooks/useDashboard';
 import { useAuthStore } from '../../store/authStore';
 import { NoProjectState } from './NoProjectState';
 import { ProjectCard } from './ProjectCard';
+import { ReportsProjects } from './ReportsProjects';
 
 // The first page after login: create a project, and all of the company's projects.
 // Each project has its own stages, costs, estimation and reports; open one to work on it.
 export function ProjectsPage() {
+  return useIsEmployee() ? <ReportsProjects /> : <AllProjects />;
+}
+
+function AllProjects() {
   const { openCreateProject, goTo } = useLayout();
   const companyName = useAuthStore((state) => state.user?.company_name);
   const dashboard = useDashboard();

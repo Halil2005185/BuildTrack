@@ -8,7 +8,7 @@ import { useCanEdit, useIsCompanyAdmin, useIsPlatformAdmin } from '../hooks/useC
 import { logout } from '../api/auth';
 import { useAuthStore } from '../store/authStore';
 import type { Project } from '../types/project';
-import { viewFromPath, viewPath } from './paths';
+import { canOpenView, viewFromPath, viewPath } from './paths';
 import type { LayoutContext } from './layoutContext';
 
 type DialogState = { mode: 'new' } | { mode: 'edit'; project: Project } | null;
@@ -60,6 +60,7 @@ export function AppLayout() {
         user={user}
         onLogout={logout}
         showTeam={isCompanyAdmin}
+        canOpen={(page) => canOpenView(page, user?.role)}
         platformAdmin={isPlatformAdmin}
       >
         <Outlet context={context} />

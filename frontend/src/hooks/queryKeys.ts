@@ -13,6 +13,8 @@ export const queryKeys = {
     designs: (projectId: string) => ["projects", projectId, "designs"] as const,
     designFile: (projectId: string, buildingId: string, uploadedAt: string) =>
         ["projects", projectId, "designs", buildingId, uploadedAt] as const,
+    attendance: (projectId: string) => ["projects", projectId, "attendance"] as const,
+    attendanceCode: (code: string) => ["attendance", code] as const,
     dashboard: ["dashboard"] as const,
     accounts: (companyId?: string) => ["accounts", companyId ?? "my-company"] as const,
     companies: ["companies"] as const,

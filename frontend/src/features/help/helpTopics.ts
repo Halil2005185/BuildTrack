@@ -16,12 +16,14 @@ export interface HelpTopic {
   note?: string;
   /** Pages where the question is suggested. The first one is the page the answer is about. */
   views: AppView[];
-  /** Who can do this. Left out = everyone in the company. */
+  /** Who can do this. Left out = everyone in the company, except employees: they only have reports and attendance. */
   roles?: UserRole[];
+  /** Also for employees. */
+  employees?: true;
 }
 
 const MANAGERS: UserRole[] = ['COMPANY_ADMIN', 'ENGINEER'];
-const WORKERS: UserRole[] = ['COMPANY_ADMIN', 'ENGINEER', 'EMPLOYEE'];
+const REPORT_WRITERS: UserRole[] = ['COMPANY_ADMIN', 'ENGINEER', 'OWNER'];
 const COMPANY_ADMIN: UserRole[] = ['COMPANY_ADMIN'];
 const PLATFORM_ADMIN: UserRole[] = ['ADMIN'];
 
@@ -141,7 +143,7 @@ export const helpTopics: HelpTopic[] = [
       'Open the project’s “Project management” page and click “Edit project”.',
       'Write the client’s email in “Owner email”, then save.',
     ],
-    note: 'The client can then log in and read this project, but not change it.',
+    note: 'The client can then log in, see this project and write reports on it, but not change it.',
     views: ['overview', 'team'],
     roles: MANAGERS,
   },
@@ -188,7 +190,7 @@ export const helpTopics: HelpTopic[] = [
     ],
     note: 'The project’s progress and the 3D model change right away.',
     views: ['management', 'model', 'buildings'],
-    roles: WORKERS,
+    roles: MANAGERS,
   },
   {
     id: 'floor-locked',
@@ -196,7 +198,7 @@ export const helpTopics: HelpTopic[] = [
     keywords: 'locked lock disabled cannot cant grey checkbox order untick',
     text: 'Floors follow the building order. The main stages are carpentry, then steel, then concrete, and the next floor starts after the concrete of the floor below. Other stages, like walls or electrical, wait for all main stages on that floor. Hover a locked floor to see what it needs.',
     views: ['management'],
-    roles: WORKERS,
+    roles: MANAGERS,
   },
   {
     id: 'stage-add',
@@ -212,7 +214,7 @@ export const helpTopics: HelpTopic[] = [
     keywords: 'site works stage garden wall outside whole',
     text: 'Open “Project management” and click “Site works”. These stages belong to the whole site, so each one has a single finished checkbox instead of floors.',
     views: ['management'],
-    roles: WORKERS,
+    roles: MANAGERS,
   },
   {
     id: 'cost-record',
@@ -225,7 +227,7 @@ export const helpTopics: HelpTopic[] = [
     ],
     note: 'This is the money really spent. The planned cost goes in “Cost & quantity estimation”.',
     views: ['management', 'estimation'],
-    roles: WORKERS,
+    roles: MANAGERS,
   },
 
   // ---- Estimation ----
@@ -251,17 +253,25 @@ export const helpTopics: HelpTopic[] = [
 
   // ---- Reports ----
   {
+    id: 'report-read',
+    question: 'Where do I read the reports?',
+    keywords: 'see open view find show report daily site read',
+    text: 'In “All projects”, open the project and go to “Reports”. The newest reports are listed there with their date, author and stage.',
+    views: ['reports', 'overview'],
+    employees: true,
+  },
+  {
     id: 'report-write',
     question: 'How do I write a site report?',
     keywords: 'publish daily create add new reports owner',
     steps: [
       'Open “Reports”.',
       'Fill in the date, title, stage and text.',
-      'Click “Publish report”. The project’s owner can read it on the same page.',
+      'Click “Publish report”. Everyone who can open the project can read it on the same page.',
     ],
     note: 'You can delete your own reports.',
     views: ['reports'],
-    roles: WORKERS,
+    roles: REPORT_WRITERS,
   },
   {
     id: 'cpi-spi',
@@ -276,6 +286,55 @@ export const helpTopics: HelpTopic[] = [
     keywords: 'late delay date end prediction finish forecast cost',
     text: 'It takes the speed so far and assumes the rest of the work goes at the same speed. The forecast cost works the same way, with the money spent so far. Both get better when floors and costs are kept up to date.',
     views: ['reports', 'management'],
+  },
+
+  // ---- Attendance ----
+  {
+    id: 'attendance-qr',
+    question: 'How do I record the attendance of the workers?',
+    keywords: 'qr code create today daily print scan check in out hours presence employees',
+    steps: [
+      'Open “Attendance” in the project and click “Create QR code”. It is valid for one day.',
+      'Print it, or show it on a screen at the entrance.',
+      'Each worker scans it when they arrive and when they leave. The name appears on this page within a few seconds.',
+    ],
+    note: 'If the name is not the person in front of you, delete that row.',
+    views: ['attendance'],
+    roles: MANAGERS,
+  },
+  {
+    id: 'attendance-hand',
+    question: 'I forgot the QR code. How do I record the attendance?',
+    keywords: 'by hand manual write times missing correct change wrong check out in employees day',
+    steps: [
+      'Open “Attendance” and choose the day.',
+      'Search for the employees, or select everyone, and click “Record by hand”.',
+      'Write the start and the end of work, then save.',
+    ],
+    note: 'The pencil next to a name corrects one person.',
+    views: ['attendance'],
+    roles: MANAGERS,
+  },
+  {
+    id: 'attendance-late',
+    question: 'How do I see who is late?',
+    keywords: 'late delay early work hours start end time absent missing not here',
+    text: 'In “Attendance”, save the work hours of the project once. Whoever checks in after the start is marked with how late they are, and “Late” above the list shows only them. “Not here” shows who did not come.',
+    views: ['attendance'],
+    roles: MANAGERS,
+  },
+  {
+    id: 'attendance-scan',
+    question: 'How do I check in and out?',
+    keywords: 'attendance qr code scan arrive leave start end work day hours phone camera',
+    steps: [
+      'Open “Attendance” on your phone and press “Scan QR code”.',
+      'Take a photo of the code at the entrance, then press “Check in”.',
+      'Scan the code again when you leave and press “Check out”.',
+    ],
+    note: 'Your days and hours are in “Attendance”.',
+    views: ['attendance', 'overview'],
+    roles: ['EMPLOYEE'],
   },
 
   // ---- Alerts ----
@@ -306,12 +365,13 @@ export const helpTopics: HelpTopic[] = [
     keywords: 'permission permissions rights access admin engineer employee owner allowed cannot see button missing',
     steps: [
       'Company admin: everything, and the accounts in “Team”.',
-      'Engineer: projects, buildings, stages, estimation and 3D files.',
-      'Employee: ticks floors, records costs and writes reports.',
-      'Owner (the client): reads their own projects.',
+      'Engineer: projects, buildings, stages, costs, estimation, 3D files, reports and attendance.',
+      'Employee (site worker): records their attendance and reads the project reports.',
+      'Owner (the client): sees their own projects and can write reports on them.',
     ],
     note: 'If a button is missing, your role can’t use it.',
     views: ['team', 'overview'],
+    employees: true,
   },
   {
     id: 'password',
@@ -319,6 +379,7 @@ export const helpTopics: HelpTopic[] = [
     keywords: 'reset change login log in lost password account',
     text: 'Only your company admin can set a new password: in “Team”, they use the reset button next to the account. The old password stops working right away.',
     views: ['team'],
+    employees: true,
   },
 
   // ---- Platform admin ----

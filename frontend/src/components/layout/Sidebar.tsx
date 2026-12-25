@@ -20,7 +20,7 @@ const roleNames: Record<string, string> = {
   OWNER: 'OWNER',
 };
 
-export type AppView = 'overview' | 'team' | 'companies' | 'buildings' | 'model' | 'estimation' | 'management' | 'reports' | 'alerts';
+export type AppView = 'overview' | 'team' | 'companies' | 'buildings' | 'model' | 'estimation' | 'management' | 'reports' | 'attendance' | 'alerts';
 
 interface SidebarProps {
   view: AppView;
@@ -32,6 +32,8 @@ interface SidebarProps {
   onLogout: () => void;
   /** Show the Team page link (company admins only). */
   showTeam?: boolean;
+  /** Project pages this user can open. */
+  canOpen: (view: AppView) => boolean;
   /** Platform admin: only the Companies page, no projects. */
   platformAdmin?: boolean;
 }
@@ -47,6 +49,7 @@ const projectItems: NavItem[] = [
   { id: 'estimation', label: 'Cost & quantity estimation', icon: 'estimate' },
   { id: 'management', label: 'Project management', icon: 'management' },
   { id: 'reports', label: 'Reports', icon: 'reports' },
+  { id: 'attendance', label: 'Attendance', icon: 'qr' },
   { id: 'alerts', label: 'Alerts', icon: 'alerts' },
 ];
 
@@ -121,7 +124,9 @@ function UserBox({ user, onLogout, mobile = false }: { user: SidebarUser | null;
   );
 }
 
-export function Sidebar({ view, onNavigate, projects, activeProjectId, onSelectProject, user, onLogout, showTeam = false, platformAdmin = false }: SidebarProps) {
+export function Sidebar({ view, onNavigate, projects, activeProjectId, onSelectProject, user, onLogout, showTeam = false, canOpen, platformAdmin = false }: SidebarProps) {
+  const pages = projectItems.filter((item) => canOpen(item.id));
+
   // The platform admin only manages companies.
   if (platformAdmin) {
     return (
@@ -157,7 +162,7 @@ export function Sidebar({ view, onNavigate, projects, activeProjectId, onSelectP
         <ProjectSelector projects={projects} activeProjectId={activeProjectId} onSelectProject={onSelectProject} />
 
         <div className="mt-2">
-          {projectItems.map((item) => (
+          {pages.map((item) => (
             <NavigationItem key={item.id} item={item} active={view === item.id} onNavigate={onNavigate} />
           ))}
         </div>
@@ -171,7 +176,7 @@ export function Sidebar({ view, onNavigate, projects, activeProjectId, onSelectP
         <ProjectSelector projects={projects} activeProjectId={activeProjectId} onSelectProject={onSelectProject} mobile />
         <div className="-mx-1 mt-2 overflow-x-auto px-1 pb-1">
           <div className="flex w-max min-w-full flex-nowrap items-center gap-1 whitespace-nowrap">
-            {projectItems.map((item) => (
+            {pages.map((item) => (
               <NavigationItem key={item.id} item={item} active={view === item.id} mobile onNavigate={onNavigate} />
             ))}
           </div>

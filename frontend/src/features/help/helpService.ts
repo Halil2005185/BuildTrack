@@ -18,7 +18,9 @@ export interface HelpContext {
   role: UserRole;
 }
 
-const canDo = (topic: HelpTopic, role: UserRole) => !topic.roles || topic.roles.includes(role);
+const NOT_EMPLOYEES: UserRole[] = ['COMPANY_ADMIN', 'ENGINEER', 'OWNER'];
+const rolesOf = (topic: HelpTopic) => topic.roles ?? (topic.employees ? undefined : NOT_EMPLOYEES);
+const canDo = (topic: HelpTopic, role: UserRole) => rolesOf(topic)?.includes(role) ?? true;
 
 // The platform admin has no projects, so only gets the questions about companies.
 const topicsFor = (role: UserRole) =>
@@ -106,13 +108,13 @@ export async function askHelp(question: string, context: HelpContext): Promise<H
 }
 
 const roleNames: Partial<Record<UserRole, string>> = {
-  COMPANY_ADMIN: 'company admins', ENGINEER: 'engineers', EMPLOYEE: 'employees',
+  COMPANY_ADMIN: 'company admins', ENGINEER: 'engineers', EMPLOYEE: 'employees', OWNER: 'project owners',
 };
 
 /** "Only company admins and engineers can do this.", or null when this user can do it. */
 export function whoCanDoIt(topic: HelpTopic, role: UserRole): string | null {
   if (canDo(topic, role)) return null;
-  const names = topic.roles!.map((r) => roleNames[r] ?? r);
+  const names = rolesOf(topic)!.map((r) => roleNames[r] ?? r);
   const last = names.pop();
   return `Only ${names.length ? `${names.join(', ')} and ` : ''}${last} can do this.`;
 }

@@ -1,0 +1,63 @@
+import { useParams } from 'react-router-dom';
+import { useLayout } from '../../app/layoutContext';
+import { PageIntro } from '../../components/ui/PageIntro';
+import { Panel } from '../../components/ui/Panel';
+import { ErrorState, LoadingState } from '../../components/ui/QueryState';
+import { useMyAttendance } from '../../hooks/useAttendance';
+import { useIsEmployee } from '../../hooks/useCanEdit';
+import { useProject } from '../../hooks/useProjects';
+import { formatDate, todayInput } from '../../utils/format';
+import { NoProjectState } from '../projects/NoProjectState';
+import { ScanButton } from './ScanButton';
+import { SiteDay } from './SiteDay';
+import { clock, delays, tableClass, workedTime } from './times';
+
+// Engineers and company admins make the QR code of the day and see who came; employees see their own days.
+export function AttendancePage() {
+  const { projectId } = useParams();
+  const { openCreateProject } = useLayout();
+  const isEmployee = useIsEmployee();
+  const project = useProject(projectId);
+
+  let content;
+  if (!projectId) content = <NoProjectState onCreate={openCreateProject} />;
+  else if (isEmployee) content = <MyDays projectId={projectId} />;
+  else content = <SiteDay key={projectId} projectId={projectId} projectName={project.data?.name ?? ''} />;
+
+  return (
+    <div className="flex flex-col gap-5 max-sm:gap-3.5">
+      <PageIntro eyebrow="ATTENDANCE" title={project.data?.name ?? 'Attendance'} subtitle={project.data?.location || undefined} />
+      {content}
+    </div>
+  );
+}
+
+function MyDays({ projectId }: { projectId: string }) {
+  const mine = useMyAttendance(projectId);
+  if (mine.isPending) return <LoadingState label="Loading your attendance…" />;
+  if (mine.isError) return <ErrorState error={mine.error} onRetry={() => void mine.refetch()} />;
+  return (
+    <Panel title="My attendance" description="Scan the QR code at the site entrance when you arrive and when you leave.">
+      <div className="mb-4"><ScanButton /></div>
+      {mine.data.length === 0 ? (
+        <p className="my-6 text-sm text-muted">You have not checked in on this project yet.</p>
+      ) : (
+        <div className="w-full overflow-x-auto">
+          <table className={tableClass}>
+            <thead><tr><th>DAY</th><th>CHECK-IN</th><th>CHECK-OUT</th><th>WORKED</th></tr></thead>
+            <tbody>
+              {mine.data.map((record) => (
+                <tr key={record.id}>
+                  <td className="font-semibold">{formatDate(record.day)}{delays(record) && <span className="block text-xs font-normal text-danger">{delays(record)}</span>}</td>
+                  <td className="font-mono tabular-nums">{clock(record.check_in)}</td>
+                  <td className="font-mono tabular-nums">{record.check_out ? clock(record.check_out) : '—'}</td>
+                  <td className="whitespace-nowrap tabular-nums">{workedTime(record) ?? (record.day === todayInput() ? 'At work' : <span className="text-warning">No check-out</span>)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Panel>
+  );
+}

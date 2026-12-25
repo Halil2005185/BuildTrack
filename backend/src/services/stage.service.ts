@@ -3,7 +3,7 @@ import { TokenPayload } from "../utils/jwt";
 import { withTransaction } from "../config/db";
 import { StageRow } from "../types/stage.types";
 import { RuleStage, levelName, lockReason, planSetAll, whyCannotCheck, whyCannotUncheck } from "./floorRules";
-import { getProject, canEdit, canRecordWork } from "./project.service";
+import { getProject, canEdit } from "./project.service";
 import * as stageRepo from "../repositories/stage.repository";
 import * as buildingRepo from "../repositories/building.repository";
 import { CreateStageInput, UpdateStageInput, CreateCostInput } from "../validators/stage.validator";
@@ -90,15 +90,6 @@ async function loadStage(projectId: string, stageId: string) {
     const stage = rows.find((r) => r.id === stageId);
     if (!stage) throw new AppError("Stage not found", 404);
     return enrichStage(stage, rows);
-}
-
-// For ticking floors and adding costs: the engineer or one of their employees.
-async function getWorkableProject(user: TokenPayload, projectId: string) {
-    const project = await getProject(user, projectId);
-    if (!canRecordWork(user, project)) {
-        throw new AppError("You do not have permission to record work on this project", 403);
-    }
-    return project;
 }
 
 async function getStageOrFail(projectId: string, stageId: string) {
@@ -206,7 +197,7 @@ export async function deleteStage(user: TokenPayload, projectId: string, stageId
 export async function setFloor(
     user: TokenPayload, projectId: string, stageId: string, floorNumber: number, isDone: boolean
 ) {
-    await getWorkableProject(user, projectId);
+    await getEditableProject(user, projectId);
 
     await withTransaction(async (client) => {
         await stageRepo.lockProjectStages(client, projectId);
@@ -235,7 +226,7 @@ export async function setFloor(
 
 // Mark all finished / Clear: changes every floor the rules allow, and reports how many were skipped.
 export async function setAllFloors(user: TokenPayload, projectId: string, stageId: string, isDone: boolean) {
-    await getWorkableProject(user, projectId);
+    await getEditableProject(user, projectId);
 
     const result = await withTransaction(async (client) => {
         await stageRepo.lockProjectStages(client, projectId);
@@ -259,7 +250,7 @@ export async function listCosts(user: TokenPayload, projectId: string, stageId: 
 }
 
 export async function addCost(user: TokenPayload, projectId: string, stageId: string, data: CreateCostInput) {
-    await getWorkableProject(user, projectId);
+    await getEditableProject(user, projectId);
     await getStageOrFail(projectId, stageId);
     const cost = await stageRepo.insertCost(stageId, data, user.userId);
     const stage = (await stageRepo.findStage(projectId, stageId))!;
@@ -267,7 +258,7 @@ export async function addCost(user: TokenPayload, projectId: string, stageId: st
 }
 
 export async function removeCost(user: TokenPayload, projectId: string, stageId: string, costId: string) {
-    await getWorkableProject(user, projectId);
+    await getEditableProject(user, projectId);
     await getStageOrFail(projectId, stageId);
     const deleted = await stageRepo.deleteCost(stageId, costId);
     if (!deleted) throw new AppError("Cost not found", 404);

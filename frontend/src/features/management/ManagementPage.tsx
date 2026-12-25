@@ -4,7 +4,7 @@ import { ArrowLeft, Pencil, Trash2 } from 'lucide-react';
 import { formatCurrency, formatDate } from '../../utils/format';
 import { getErrorMessage } from '../../api/client';
 import { useLayout } from '../../app/layoutContext';
-import { useCanEdit, useCanRecordWork } from '../../hooks/useCanEdit';
+import { useCanEdit } from '../../hooks/useCanEdit';
 import { useDeleteProject, useProject, useProjectHealth } from '../../hooks/useProjects';
 import { useStages } from '../../hooks/useStages';
 import { Button } from '../../components/ui/Button';
@@ -137,7 +137,6 @@ interface BuildingManagementProps {
 function BuildingManagement({ project, buildingId, buildings, stages }: BuildingManagementProps) {
   const navigate = useNavigate();
   const canEdit = useCanEdit();
-  const canRecordWork = useCanRecordWork();
   const [editing, setEditing] = useState(false);
   // The stage clicked in the Schedule. `clickedAt` makes clicking the same stage again work too.
   const [selectedStage, setSelectedStage] = useState<{ stageId: string; clickedAt: number } | null>(null);
@@ -195,7 +194,7 @@ function BuildingManagement({ project, buildingId, buildings, stages }: Building
           ? 'These stages belong only to this building. Open a stage’s floors and tick each finished floor; use “Add cost” to record money spent and “Add stage” for extra work.'
           : 'Each site work has a single “finished” checkbox.'}
       >
-        <StageTable projectId={project.id} stages={myStages} building={building} canEdit={canEdit} canRecordWork={canRecordWork} projectStart={project.start_date} projectEnd={project.end_date} selectedStage={selectedStage} />
+        <StageTable projectId={project.id} stages={myStages} building={building} canEdit={canEdit} projectStart={project.start_date} projectEnd={project.end_date} selectedStage={selectedStage} />
       </Panel>
       <Panel title="Schedule" action={<div className="flex items-center gap-3.5 whitespace-nowrap text-xs text-muted max-sm:gap-2 max-sm:text-[10px]"><span className="inline-flex items-center gap-1.5"><i className="inline-block h-2 w-3 rounded-sm border border-blue bg-blue-light" />Planned span</span><span className="inline-flex items-center gap-1.5"><i className="inline-block h-2 w-3 rounded-sm border border-brand bg-brand" />Completed share</span><span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-0.5 border-0 border-l-2 border-solid border-l-[var(--color-danger-strong)] bg-transparent" />Today</span></div>}>
         <ScheduleChart project={project} stages={myStages} onSelectStage={(stageId) => setSelectedStage({ stageId, clickedAt: Date.now() })} />

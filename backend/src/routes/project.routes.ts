@@ -1,24 +1,27 @@
 import { Router } from "express";
 import * as projectController from "../controllers/project.controller";
 import { requireAuth, requireRole } from "../middlewares/auth";
-import { MANAGERS } from "../constants/roles";
+import { MANAGERS, PROJECT_VIEWERS } from "../constants/roles";
 import costItemRoutes from "./costItem.routes";           
 import stageRoutes from "./stage.routes";                  
 import reportRoutes from "./report.routes";
+import { projectAttendanceRoutes } from "./attendance.routes";
 import buildingRoutes from "./building.routes";
 import modelRoutes from "./model.routes";
 import designRoutes from "./design.routes";                
 
 const router = Router();
+const canOpen = requireRole(...PROJECT_VIEWERS);   // employees only get the reports and their attendance
 
 router.use(requireAuth);
-router.use("/:projectId/items", costItemRoutes);           
-router.use("/:projectId/stages", stageRoutes);     
+router.use("/:projectId/items", canOpen, costItemRoutes);           
+router.use("/:projectId/stages", canOpen, stageRoutes);     
 router.use("/:projectId/reports", reportRoutes);
-router.use("/:projectId/buildings", buildingRoutes);
-router.use("/:projectId/models", modelRoutes);
-router.use("/:projectId/designs", designRoutes);   
-router.get("/:id/health", projectController.health);            
+router.use("/:projectId/attendance", projectAttendanceRoutes);
+router.use("/:projectId/buildings", canOpen, buildingRoutes);
+router.use("/:projectId/models", canOpen, modelRoutes);
+router.use("/:projectId/designs", canOpen, designRoutes);   
+router.get("/:id/health", canOpen, projectController.health);            
 router.get("/", projectController.list);
 router.get("/:id", projectController.getOne);
 router.post("/", requireRole(...MANAGERS), projectController.create);

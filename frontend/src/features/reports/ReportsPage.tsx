@@ -7,26 +7,39 @@ import { Panel } from '../../components/ui/Panel';
 import { ErrorState, LoadingState } from '../../components/ui/QueryState';
 import { getErrorMessage } from '../../api/client';
 import { useLayout } from '../../app/layoutContext';
-import { useCanRecordWork } from '../../hooks/useCanEdit';
+import { useCanWriteReports, useIsEmployee } from '../../hooks/useCanEdit';
 import { useProject, useProjectHealth } from '../../hooks/useProjects';
 import { useStages } from '../../hooks/useStages';
-import { useCreateReport, useDeleteReport, useReports } from '../../hooks/useReports';
+import { useCreateReport } from '../../hooks/useReports';
 import { useAuthStore } from '../../store/authStore';
 import { formatCurrency, formatDate, todayInput } from '../../utils/format';
-import type { Report } from '../../types/report';
 import { NoProjectState } from '../projects/NoProjectState';
 import { PageIntro } from '../../components/ui/PageIntro';
 import { ProgressChart } from './ProgressChart';
+import { ReportList } from './ReportList';
 import { ReportTables } from './ReportTables';
 import { SpendingByStage } from './SpendingByStage';
 
 export function ReportsPage() {
   const { projectId } = useParams();
   const { openCreateProject } = useLayout();
+  const isEmployee = useIsEmployee();
   if (!projectId) {
     return <div className="flex flex-col gap-5 max-sm:gap-3.5"><PageIntro eyebrow="REPORTS" title="No project selected" /><NoProjectState onCreate={openCreateProject} /></div>;
   }
-  return <ReportsContent key={projectId} projectId={projectId} />;
+  return isEmployee ? <ReportsOnly key={projectId} projectId={projectId} /> : <ReportsContent key={projectId} projectId={projectId} />;
+}
+
+// For employees: the reports, without the project's costs and progress.
+function ReportsOnly({ projectId }: { projectId: string }) {
+  const project = useProject(projectId);
+  if (project.isError) return <ErrorState error={project.error} onRetry={() => void project.refetch()} />;
+  return (
+    <div className="flex flex-col gap-5 max-sm:gap-3.5">
+      <PageIntro eyebrow="REPORTS" title={project.data?.name ?? 'Reports'} subtitle={project.data?.location || undefined} />
+      <ReportList projectId={projectId} />
+    </div>
+  );
 }
 
 const badge = 'inline-flex items-center rounded-full px-2 py-1 text-[10px] leading-none font-bold';
@@ -34,19 +47,16 @@ const goodOrWarn = (ok: boolean) => (ok ? 'bg-success-light text-success' : 'bg-
 
 function ReportsContent({ projectId }: { projectId: string }) {
   const user = useAuthStore((state) => state.user);
-  const canWrite = useCanRecordWork();
+  const canWrite = useCanWriteReports();
   const project = useProject(projectId);
   const stages = useStages(projectId);
-  const reports = useReports(projectId);
   const health = useProjectHealth(projectId);
   const createReport = useCreateReport(projectId);
-  const deleteReport = useDeleteReport(projectId);
   const [date, setDate] = useState(todayInput());
   const [stageId, setStageId] = useState('');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [error, setError] = useState('');
-  const [listError, setListError] = useState('');
 
   if (project.isPending || stages.isPending) {
     return <div className="flex flex-col gap-5 max-sm:gap-3.5"><PageIntro eyebrow="REPORTS" title="Reports" /><LoadingState label="Loading reports…" /></div>;
@@ -79,20 +89,12 @@ function ReportsContent({ projectId }: { projectId: string }) {
     }
   }
 
-  function removeReport(report: Report) {
-    if (!window.confirm(`Delete the report “${report.title}”?`)) return;
-    setListError('');
-    deleteReport.mutate(report.id, { onError: (caught) => setListError(getErrorMessage(caught)) });
-  }
-
-  const canDelete = (report: Report) => canWrite && (user?.role === 'ADMIN' || report.author_id === user?.id);
-
   return (
     <div className="flex flex-col gap-5 max-sm:gap-3.5">
       <PageIntro eyebrow="REPORTS" title={activeProject.name} subtitle={`${activeProject.location || '—'} · Client: ${activeProject.client || '—'} · ${siteSize(activeProject)} · ${formatDate(activeProject.start_date)} → ${formatDate(activeProject.end_date)}`} />
 
       {canWrite && (
-        <Panel title="Engineer site reports" description="The engineer writes the report here; the owner reads it below." contentClassName="">
+        <Panel title="Write a report" description="Everyone who can open this project can read it." contentClassName="">
           <form onSubmit={publishReport} className="flex flex-col gap-3">
             <div className="grid grid-cols-3 gap-3.5 max-[980px]:grid-cols-1">
               <label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-muted [&_input]:h-10 [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-md [&_input]:border [&_input]:border-line [&_input]:bg-surface [&_input]:px-3 [&_input]:text-sm [&_input]:font-normal [&_input]:text-primary [&_input::placeholder]:text-muted"><span>Date</span><input type="date" required value={date} onChange={(event) => setDate(event.target.value)} /></label>
@@ -106,25 +108,7 @@ function ReportsContent({ projectId }: { projectId: string }) {
         </Panel>
       )}
 
-      <Panel title="Reports for the owner" action={<span className="text-xs text-muted">{reports.data?.length ?? 0} {reports.data?.length === 1 ? 'report' : 'reports'}</span>}>
-        {listError && <p className="mt-0 mb-3 text-xs text-danger" role="alert">{listError}</p>}
-        {reports.isPending ? (
-          <p className="mt-7 mb-6 text-sm text-muted" role="status">Loading reports…</p>
-        ) : reports.isError ? (
-          <p className="mt-7 mb-6 text-sm text-danger" role="alert">{getErrorMessage(reports.error)}</p>
-        ) : reports.data.length === 0 ? (
-          <p className="mt-7 mb-6 text-sm text-muted">No reports yet. The first report the engineer publishes will appear here.</p>
-        ) : (
-          <div className="flex flex-col">
-            {reports.data.map((report) => (
-              <article className="border-b border-line py-3.5 first:pt-0 last:border-0 last:pb-0" key={report.id}>
-                <div className="flex flex-wrap items-center gap-3 text-xs text-muted"><span>{formatDate(report.report_date)}</span><span>{report.author_name ?? 'Unknown author'}</span><span>{report.stageNameEn}</span>{canDelete(report) && <button className="ml-auto cursor-pointer border-0 bg-transparent px-0.5 py-1 text-xs text-muted hover:text-danger hover:underline disabled:cursor-not-allowed disabled:opacity-50" disabled={deleteReport.isPending} onClick={() => removeReport(report)}>Delete</button>}</div>
-                <h3 className="mt-2 mb-1 text-sm">{report.title}</h3><p className="m-0 whitespace-pre-wrap leading-normal text-muted">{report.content}</p>
-              </article>
-            ))}
-          </div>
-        )}
-      </Panel>
+      <ReportList projectId={projectId} />
 
       <div className="grid grid-cols-4 gap-4 max-[980px]:grid-cols-2 max-sm:gap-2.5">
         <MetricCard label="OVERALL PROGRESS" value={`${progress}%`} helper={`Planned by today: ${Math.round(summary.plannedProgress)}%`} progress={progress} />

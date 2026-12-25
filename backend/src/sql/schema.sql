@@ -2,7 +2,7 @@
 --   ADMIN          = platform admin: manages companies (no company)
 --   COMPANY_ADMIN  = manages their company's accounts and all its projects
 --   ENGINEER       = manages all projects of their company
---   EMPLOYEE       = records work (floors, costs, reports) on their company's projects
+--   EMPLOYEE       = site worker: reads the reports of their company's projects
 --   OWNER          = client: views the projects they own
 CREATE TYPE user_role AS ENUM ('ADMIN', 'ENGINEER', 'OWNER', 'EMPLOYEE', 'COMPANY_ADMIN');
 
