@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppLayout } from "./app/AppLayout";
 import { ProtectedRoute } from "./app/ProtectedRoute";
@@ -18,8 +18,12 @@ import { useAuthStore } from "./store/authStore";
 import { useProjects } from "./hooks/useProjects";
 import { ErrorState, LoadingState } from "./components/ui/QueryState";
 
+// The 3D page brings the three.js library with it, so it is loaded only when it is opened.
+const ModelPage = lazy(() => import("./features/model/ModelPage"));
+
 const projectPages: Record<ProjectView, () => ReactNode> = {
   buildings: () => <BuildingsPage />,
+  model: () => <Suspense fallback={<LoadingState label="Loading the 3D page…" />}><ModelPage /></Suspense>,
   estimation: () => <EstimationPage />,
   management: () => <ManagementPage />,
   reports: () => <ReportsPage />,

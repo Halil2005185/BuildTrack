@@ -1,9 +1,10 @@
+import pg from "pg";
 import { withTransaction } from "../config/db";
 import { AppError } from "../utils/AppError";
 import { TokenPayload } from "../utils/jwt";
 import { getProject, canEdit } from "./project.service";
 import { STAGES } from "../constants/stages";
-import { NewStage } from "../types/project.types";
+import { NewStage, Project } from "../types/project.types";
 import * as buildingRepo from "../repositories/building.repository";
 import * as stageRepo from "../repositories/stage.repository";
 import { CreateBuildingInput, UpdateBuildingInput } from "../validators/building.validator";
@@ -57,16 +58,19 @@ async function assertNameFree(projectId: string, name: string, exceptBuildingId?
     }
 }
 
+// A new building with its standard stages and a row for each floor.
+export async function insertBuilding(client: pg.PoolClient, project: Project, data: CreateBuildingInput): Promise<string> {
+    const id = await buildingRepo.insertBuilding(client, project.id, data);
+    await buildingRepo.insertDefaultStages(client, project.id, id, buildStages(project.start_date, project.end_date));
+    await buildingRepo.syncBuildingFloors(client, id);
+    return id;
+}
+
 export async function createBuilding(user: TokenPayload, projectId: string, data: CreateBuildingInput) {
     const project = await getEditableProject(user, projectId);
     await assertNameFree(projectId, data.name);
 
-    const buildingId = await withTransaction(async (client) => {
-        const id = await buildingRepo.insertBuilding(client, projectId, data);
-        await buildingRepo.insertDefaultStages(client, projectId, id, buildStages(project.start_date, project.end_date));
-        await buildingRepo.syncBuildingFloors(client, id);
-        return id;
-    });
+    const buildingId = await withTransaction((client) => insertBuilding(client, project, data));
     return getBuildingOrFail(projectId, buildingId);
 }
 

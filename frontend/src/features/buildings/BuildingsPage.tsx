@@ -1,18 +1,21 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowRight, Building2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowRight, Building2, FileBox, Pencil, Plus, Trash2 } from 'lucide-react';
 import { getErrorMessage } from '../../api/client';
 import { useLayout } from '../../app/layoutContext';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { IfcFileField } from '../../components/ui/IfcFileField';
 import { Modal } from '../../components/ui/Modal';
 import { PageIntro } from '../../components/ui/PageIntro';
 import { Panel } from '../../components/ui/Panel';
 import { ErrorState, LoadingState } from '../../components/ui/QueryState';
 import { useCanEdit } from '../../hooks/useCanEdit';
+import { useImportBuildings } from '../../hooks/useModels';
 import { useProject } from '../../hooks/useProjects';
 import { useCreateBuilding, useDeleteBuilding, useStages, useUpdateBuilding } from '../../hooks/useStages';
 import { buildingProgress, floorRange, siteSize } from '../../utils/floors';
+import { ifcFileProblem } from '../../utils/ifcFile';
 import type { Building } from '../../types/stage';
 
 // The buildings of a site: how many buildings, and the floors and basements of each one.
@@ -26,6 +29,7 @@ export function BuildingsPage() {
   const stages = useStages(projectId);
   const deleteBuilding = useDeleteBuilding(projectId ?? '');
   const [addOpen, setAddOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [editing, setEditing] = useState<Building | null>(null);
   const [deleting, setDeleting] = useState<Building | null>(null);
 
@@ -44,7 +48,10 @@ export function BuildingsPage() {
   const site = project.data;
   const buildings = stages.data.buildings;
   const addButton = canEdit && (
-    <Button variant="primary" size="sm" icon={<Plus size={14} aria-hidden />} onClick={() => setAddOpen(true)}>Add buildings</Button>
+    <div className="flex flex-wrap justify-end gap-2">
+      <Button size="sm" icon={<FileBox size={14} aria-hidden />} onClick={() => setImportOpen(true)}>Add from IFC file</Button>
+      <Button variant="primary" size="sm" icon={<Plus size={14} aria-hidden />} onClick={() => setAddOpen(true)}>Add buildings</Button>
+    </div>
   );
 
   return (
@@ -67,7 +74,7 @@ export function BuildingsPage() {
           <div className="flex flex-col items-center gap-3 rounded-md border border-dashed border-line px-4 py-10 text-center">
             <Building2 size={28} className="text-muted" aria-hidden />
             <p className="m-0 text-sm font-semibold text-primary">This site has no buildings yet</p>
-            <p className="m-0 max-w-md text-xs text-muted">How many buildings are on the site, and how many floors does each one have? You can add several buildings with the same floors at once, then change each one.</p>
+            <p className="m-0 max-w-md text-xs text-muted">How many buildings are on the site, and how many floors does each one have? Add them yourself, or upload the site's IFC file to add them with their floors and 3D model.</p>
             {addButton}
           </div>
         ) : (
@@ -115,6 +122,7 @@ export function BuildingsPage() {
       </Panel>
 
       {addOpen && <AddBuildingsDialog projectId={site.id} buildings={buildings} onClose={() => setAddOpen(false)} />}
+      {importOpen && <ImportDialog projectId={site.id} onClose={() => setImportOpen(false)} />}
       {editing && <EditBuildingDialog projectId={site.id} building={editing} onClose={() => setEditing(null)} />}
       {deleting && (
         <ConfirmDialog
@@ -216,6 +224,38 @@ function AddBuildingsDialog({ projectId, buildings, onClose }: { projectId: stri
         </p>
       )}
       {error && <p className="text-xs text-danger" role="alert">{error}</p>}
+    </Modal>
+  );
+}
+
+// Adds the buildings found in an IFC file, each with its floors, basements and 3D model.
+function ImportDialog({ projectId, onClose }: { projectId: string; onClose: () => void }) {
+  const importBuildings = useImportBuildings();
+  const [file, setFile] = useState<File | null>(null);
+  const [percent, setPercent] = useState(0);
+  const [error, setError] = useState('');
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!file) return setError('Choose a file first.');
+    setError('');
+    setPercent(0);
+    try {
+      await importBuildings.mutateAsync({ projectId, file, onProgress: setPercent });
+      onClose();
+    } catch (caught) {
+      setError(getErrorMessage(caught));
+    }
+  }
+
+  const label = !importBuildings.isPending ? 'Add the buildings' : percent < 100 ? `Uploading ${percent}%` : 'Reading the buildings…';
+
+  return (
+    <Modal title="Add from IFC file" onClose={() => { if (!importBuildings.isPending) onClose(); }} onSubmit={submit} submitLabel={label} submitDisabled={importBuildings.isPending}>
+      <IfcFileField label="IFC file" hint="From Revit, ArchiCAD, Tekla, …" file={file} disabled={importBuildings.isPending}
+        onChange={(chosen) => { const problem = chosen ? ifcFileProblem(chosen) : ''; setError(problem); setFile(problem ? null : chosen); }} />
+      <p className="mt-3 mb-0 text-xs leading-normal text-muted">Every building in the file is added with its floors and basements. You can change them afterwards.</p>
+      {error && <p className="mt-3 mb-0 text-xs text-danger" role="alert">{error}</p>}
     </Modal>
   );
 }

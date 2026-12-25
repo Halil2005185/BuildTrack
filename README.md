@@ -90,6 +90,9 @@ Site reports for the client, with planned vs. actual progress, CPI/SPI and a for
 - **Earned value management:** PV, EV, AC, CPI, SPI and forecast cost and finish date.
 - **Alerts:** warnings when the budget is exceeded, a stage falls behind or the finish date is expected to slip.
 - **Reports:** site reports linked to stages, with progress and spending views.
+- **3D model:** every building in 3D, floor by floor, following the ticked floors. Upload a building's IFC file (Revit, ArchiCAD, ...) to see its real design; the server turns it into a small model and suggests its floors. Without a file, a simple shape with the right floors is shown.
+- **Realistic designs (optional):** a GLB file per building, with real materials, shown as the finished building.
+- **Start from an IFC file (optional):** choose it when creating a project, or later on the Buildings page, and every building in it is added with its name, floors, basements and stages.
 - **Bilingual stage names:** English and Arabic.
 
 ### Floor order rules
@@ -126,6 +129,7 @@ Applied inside each building:
 | **Axios** | HTTP client with the JWT token attached |
 | **Tailwind CSS 4** | Styling |
 | **Lucide React** | Icons |
+| **three.js** | The 3D page |
 | **ESLint** | Code quality |
 
 ### Backend
@@ -139,11 +143,12 @@ Applied inside each building:
 | **Zod 4** | Validating request bodies and URL parameters |
 | **jsonwebtoken** | Stateless authentication |
 | **bcrypt** | Password hashing |
+| **web-ifc, meshoptimizer** | Reading IFC files and making them small enough for the browser |
 | **dotenv, cors, express-async-handler** | Configuration, cross-origin requests, async error handling |
 
 ### Database and tools
 
-- **PostgreSQL** (developed on 18, needs 15 or newer): 9 tables, foreign keys, triggers for `updated_at`
+- **PostgreSQL** (developed on 18, needs 15 or newer): 11 tables, foreign keys, triggers for `updated_at`
 - **Git and GitHub** for version control
 - **VS Code** as the editor
 - **AI assistants** for discussion and help during development
@@ -183,7 +188,7 @@ BuildTrack/
 
 ### Database tables
 
-`companies` · `users` · `projects` · `buildings` · `stages` · `stage_floors` · `stage_costs` · `cost_items` · `reports`
+`companies` · `users` · `projects` · `buildings` · `stages` · `stage_floors` · `stage_costs` · `cost_items` · `reports` · `building_models` · `building_designs`
 
 ### How the numbers are calculated
 
@@ -223,6 +228,13 @@ psql -U postgres -d buildtrack -f backend/src/sql/cost_items.sql
 psql -U postgres -d buildtrack -f backend/src/sql/costs_stage.sql
 psql -U postgres -d buildtrack -f backend/src/sql/reports.sql
 psql -U postgres -d buildtrack -f backend/src/sql/updated_at_trigger.sql
+```
+
+For the 3D page, also run these two (on a new or an existing database):
+
+```bash
+psql -U postgres -d buildtrack -f backend/src/sql/building_models.sql
+psql -U postgres -d buildtrack -f backend/src/sql/building_designs.sql
 ```
 
 The `*_migration*.sql` files only update an older database.
