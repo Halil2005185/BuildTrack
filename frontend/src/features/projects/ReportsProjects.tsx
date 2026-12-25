@@ -1,3 +1,4 @@
+import { ScanButton } from '../attendance/ScanButton';
 import { useLayout } from '../../app/layoutContext';
 import { Button } from '../../components/ui/Button';
 import { PageIntro } from '../../components/ui/PageIntro';
@@ -15,7 +16,7 @@ export function ReportsProjects() {
 
   return (
     <div className="flex flex-col gap-5 max-sm:gap-3.5">
-      <PageIntro eyebrow={companyName ? companyName.toUpperCase() : 'PROJECTS'} title="All projects" subtitle="Open a project to read its reports or see your attendance." />
+      <PageIntro eyebrow={companyName ? companyName.toUpperCase() : 'PROJECTS'} title="All projects" subtitle="Open a project to read its reports or see your attendance." action={<ScanButton />} />
       {projects.isPending ? (
         <LoadingState label="Loading projects…" />
       ) : projects.isError ? (

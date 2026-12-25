@@ -307,8 +307,8 @@ export const helpTopics: HelpTopic[] = [
     question: 'How do I check in and out?',
     keywords: 'attendance qr code scan arrive leave start end work day hours phone camera',
     steps: [
-      'Scan the QR code at the entrance with your phone’s camera and open the link.',
-      'Log in if you are asked to, then press “Check in”.',
+      'Open “Attendance” on your phone and press “Scan QR code”.',
+      'Take a photo of the code at the entrance, then press “Check in”.',
       'Scan the code again when you leave and press “Check out”.',
     ],
     note: 'Your days and hours are in “Attendance”.',

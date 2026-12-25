@@ -15,6 +15,7 @@ import { useProject } from '../../hooks/useProjects';
 import type { AttendanceRecord } from '../../types/attendance';
 import { formatDate, todayInput } from '../../utils/format';
 import { NoProjectState } from '../projects/NoProjectState';
+import { ScanButton } from './ScanButton';
 import { clock, workedTime } from './times';
 
 // Engineers and company admins make the QR code of the day and see who came; employees see their own days.
@@ -152,7 +153,8 @@ function MyDays({ projectId }: { projectId: string }) {
   if (mine.isPending) return <LoadingState label="Loading your attendance…" />;
   if (mine.isError) return <ErrorState error={mine.error} onRetry={() => void mine.refetch()} />;
   return (
-    <Panel title="My attendance" description="Scan the QR code at the site entrance with your phone's camera when you arrive and when you leave.">
+    <Panel title="My attendance" description="Scan the QR code at the site entrance when you arrive and when you leave.">
+      <div className="mb-4"><ScanButton /></div>
       {mine.data.length === 0
         ? <p className="my-6 text-sm text-muted">You have not checked in on this project yet.</p>
         : <Days records={mine.data} first="DAY" name={(record) => formatDate(record.day)} today={todayInput()} />}
