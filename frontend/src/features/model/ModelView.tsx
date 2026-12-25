@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { RoomView } from './viewer/findRooms';
 import { Viewer, type PickedElement, type ViewerBuilding } from './viewer/Viewer';
 
 interface ModelViewProps {
@@ -8,6 +9,8 @@ interface ModelViewProps {
   /** Level of the open building (index in its model); null = the whole building */
   openLevel: number | null;
   surroundings: boolean;
+  /** During the tour the camera moves by itself: around the building, or in this room. */
+  tour?: { room?: RoomView } | null;
   onOpenBuilding: (id: string) => void;
   onPick: (element: PickedElement | null) => void;
   /** A GLB file that this browser can't show. */
@@ -15,7 +18,7 @@ interface ModelViewProps {
 }
 
 // The 3D canvas. The drawing itself is in viewer/Viewer.ts.
-export function ModelView({ buildings, openId, openLevel, surroundings, onOpenBuilding, onPick, onDesignProblem }: ModelViewProps) {
+export function ModelView({ buildings, openId, openLevel, surroundings, tour = null, onOpenBuilding, onPick, onDesignProblem }: ModelViewProps) {
   const host = useRef<HTMLDivElement>(null);
   const events = useRef({ onOpenBuilding, onPick, onDesignProblem });
   const [viewer, setViewer] = useState<Viewer | null>(null);
@@ -52,6 +55,7 @@ export function ModelView({ buildings, openId, openLevel, surroundings, onOpenBu
   useEffect(() => viewer?.openBuilding(openId), [viewer, openId]);
   useEffect(() => viewer?.openFloor(openLevel), [viewer, openId, openLevel]);
   useEffect(() => viewer?.showSurroundings(surroundings), [viewer, surroundings]);
+  useEffect(() => viewer?.setTour(tour), [viewer, tour]);   // last: it decides where the camera goes
 
   return (
     <div ref={host} className="relative h-full w-full" role="img" aria-label="3D model of the buildings">

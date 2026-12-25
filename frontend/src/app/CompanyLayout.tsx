@@ -61,7 +61,7 @@ export function CompanyLayout() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1800px] px-6 pt-6 pb-10 max-sm:px-3 max-sm:pt-4 max-sm:pb-7">
+      <main className="mx-auto w-full max-w-[1800px] px-6 pt-6 pb-24 max-sm:px-3 max-sm:pt-4">
         <Outlet context={context} />
       </main>
 

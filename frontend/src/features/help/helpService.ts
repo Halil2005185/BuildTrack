@@ -1,0 +1,118 @@
+import type { AppView } from '../../components/layout/Sidebar';
+import type { UserRole } from '../../store/authStore';
+import { helpTopics, type HelpTopic } from './helpTopics';
+
+// Finds the answer to a question in helpTopics. No AI and no server.
+// To use an AI later, only askHelp has to change: send the question to the backend
+// (the API key must stay there) together with helpTopics, and return its answer.
+
+export interface HelpReply {
+  text?: string;
+  topic?: HelpTopic;
+  /** Questions to offer next. */
+  suggestions: HelpTopic[];
+}
+
+export interface HelpContext {
+  view: AppView;
+  role: UserRole;
+}
+
+const canDo = (topic: HelpTopic, role: UserRole) => !topic.roles || topic.roles.includes(role);
+
+// The platform admin has no projects, so only gets the questions about companies.
+const topicsFor = (role: UserRole) =>
+  helpTopics.filter((topic) => (role === 'ADMIN') === topic.views.includes('companies'));
+
+/** The questions about this page first, then the general ones. */
+export function suggestTopics({ view, role }: HelpContext, count = 4): HelpTopic[] {
+  const mine = topicsFor(role).filter((topic) => canDo(topic, role));
+  const rank = (topic: HelpTopic) => {
+    const at = topic.views.indexOf(view);
+    return at === -1 ? topic.views.length + 10 : at;
+  };
+  return [...mine].sort((a, b) => rank(a) - rank(b)).slice(0, count);
+}
+
+const SKIP = new Set(
+  'a an and are as at be been by can could did do does for from get give go had has have he hello help her hey hi how i if in into is it its me my need not now of ok on or our please she should so some tell thank thanks that the their them then there they this to too us use using want was way we what when where which who why will with would you your mean'.split(' '),
+);
+
+// "Uploading the files!" → ["upload", "file"]
+function words(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/[’']/g, '')
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word && !SKIP.has(word))
+    .map((word) => (word.length > 4 ? word.replace(/(ing|ed|es|s)$/, '') : word.replace(/s$/, '')))
+    .map((word) => (word.length > 4 ? word.replace(/e$/, '') : word));
+}
+
+const index = helpTopics.map((topic) => ({
+  topic,
+  title: new Set(words(topic.question)),
+  other: new Set(words(topic.keywords)),
+}));
+
+const has = (list: Set<string>, word: string) =>
+  list.has(word) || (word.length > 3 && [...list].some((entry) => entry.startsWith(word)));
+
+function findTopics(question: string, { role }: HelpContext): HelpTopic[] {
+  const asked = [...new Set(words(question))];
+  if (asked.length === 0) return [];
+  const allowed = new Set(topicsFor(role));
+  const entries = index.filter((entry) => allowed.has(entry.topic));
+  // A word that is in few questions says more than one that is in many.
+  const weight = new Map(asked.map((word) => {
+    const found = entries.filter((entry) => has(entry.title, word) || has(entry.other, word)).length;
+    return [word, found ? 1 / Math.sqrt(found) : 0];
+  }));
+
+  return entries
+    .map((entry) => {
+      let score = 0;
+      let matched = 0;
+      for (const word of asked) {
+        const inTitle = has(entry.title, word);
+        if (!inTitle && !has(entry.other, word)) continue;
+        matched++;
+        score += weight.get(word)! * (inTitle ? 1.5 : 1);
+      }
+      return { topic: entry.topic, score, share: matched / asked.length };
+    })
+    .filter((result) => result.share >= 0.5)
+    .sort((a, b) => b.score - a.score)
+    .map((result) => result.topic);
+}
+
+export function answerTopic(topic: HelpTopic, context: HelpContext, related: HelpTopic[] = []): HelpReply {
+  const next = [...related, ...suggestTopics(context, 6)].filter((other) => other !== topic && canDo(other, context.role));
+  return { topic, suggestions: [...new Set(next)].slice(0, 2) };
+}
+
+export async function askHelp(question: string, context: HelpContext): Promise<HelpReply> {
+  if (/[\u0600-\u06ff]/.test(question)) {
+    return { text: 'I only understand English for now. Pick a question, or type a few English words.', suggestions: suggestTopics(context) };
+  }
+  if (words(question).length === 0) {
+    return { text: 'Ask me how to do something in SITEBOARD, or pick a question.', suggestions: suggestTopics(context) };
+  }
+  const [best, ...others] = findTopics(question, context);
+  if (!best) {
+    return { text: 'I don’t have an answer for that. Try other words, or pick a question.', suggestions: suggestTopics(context) };
+  }
+  return answerTopic(best, context, others.slice(0, 2));
+}
+
+const roleNames: Partial<Record<UserRole, string>> = {
+  COMPANY_ADMIN: 'company admins', ENGINEER: 'engineers', EMPLOYEE: 'employees',
+};
+
+/** "Only company admins and engineers can do this.", or null when this user can do it. */
+export function whoCanDoIt(topic: HelpTopic, role: UserRole): string | null {
+  if (canDo(topic, role)) return null;
+  const names = topic.roles!.map((r) => roleNames[r] ?? r);
+  const last = names.pop();
+  return `Only ${names.length ? `${names.join(', ')} and ` : ''}${last} can do this.`;
+}

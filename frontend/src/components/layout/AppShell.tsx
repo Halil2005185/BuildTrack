@@ -23,7 +23,7 @@ export function AppShell(props: AppShellProps) {
         <Sidebar {...shellProps} />
       </div>
       <div className="ml-60 min-h-screen max-[900px]:ml-0">
-        <main className="mx-auto w-full max-w-[1800px] px-6 pt-6 pb-10 max-[900px]:px-5 max-[900px]:pt-5 max-[900px]:pb-9 max-sm:px-3 max-sm:pt-4 max-sm:pb-7">{children}</main>
+        <main className="mx-auto w-full max-w-[1800px] px-6 pt-6 pb-24 max-[900px]:px-5 max-[900px]:pt-5 max-sm:px-3 max-sm:pt-4">{children}</main>
       </div>
     </div>
   );

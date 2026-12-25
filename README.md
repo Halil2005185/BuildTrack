@@ -91,6 +91,8 @@ Site reports for the client, with planned vs. actual progress, CPI/SPI and a for
 - **Alerts:** warnings when the budget is exceeded, a stage falls behind or the finish date is expected to slip.
 - **Reports:** site reports linked to stages, with progress and spending views.
 - **3D model:** every building in 3D, floor by floor, following the ticked floors. Upload a building's IFC file (Revit, ArchiCAD, ...) to see its real design; the server turns it into a small model and suggests its floors. Without a file, a simple shape with the right floors is shown.
+- **Help chat:** a help button on every page with ready answers, searched in the browser (no AI, no API key). The answers are in `frontend/src/features/help/helpTopics.ts`.
+- **Tour:** a full-screen presentation for clients: the camera goes around the buildings, opens the floors and looks into the rooms by itself.
 - **Realistic designs (optional):** a GLB file per building, with real materials, shown as the finished building.
 - **Start from an IFC file (optional):** choose it when creating a project, or later on the Buildings page, and every building in it is added with its name, floors, basements and stages.
 - **Bilingual stage names:** English and Arabic.
