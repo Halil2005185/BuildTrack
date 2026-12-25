@@ -1,0 +1,44 @@
+import { Request, Response } from "express";
+import asyncHandler from "express-async-handler";
+import * as attendanceService from "../services/attendance.service";
+import { attendanceQuery, codeParam, recordParams, scanSchema } from "../validators/attendance.validator";
+import { projectIdParam } from "../validators/stage.validator";
+
+// GET /projects/:projectId/attendance?day=2026-12-25
+export const getDay = asyncHandler(async (req: Request, res: Response) => {
+    const { projectId } = projectIdParam.parse(req.params);
+    const { day } = attendanceQuery.parse(req.query);
+    res.json(await attendanceService.getDay(req.user!, projectId, day));
+});
+
+// POST /projects/:projectId/attendance/code: make (or replace) today's QR code
+export const createCode = asyncHandler(async (req: Request, res: Response) => {
+    const { projectId } = projectIdParam.parse(req.params);
+    res.status(201).json({ code: await attendanceService.createCode(req.user!, projectId) });
+});
+
+// DELETE /projects/:projectId/attendance/:recordId
+export const removeRecord = asyncHandler(async (req: Request, res: Response) => {
+    const { projectId, recordId } = recordParams.parse(req.params);
+    await attendanceService.deleteRecord(req.user!, projectId, recordId);
+    res.status(204).end();
+});
+
+// GET /projects/:projectId/attendance/me: the worker's own days
+export const listMine = asyncHandler(async (req: Request, res: Response) => {
+    const { projectId } = projectIdParam.parse(req.params);
+    res.json({ records: await attendanceService.listMyRecords(req.user!, projectId) });
+});
+
+// GET /attendance/:code: the page that a scanned QR code opens
+export const openCode = asyncHandler(async (req: Request, res: Response) => {
+    const { code } = codeParam.parse(req.params);
+    res.json(await attendanceService.openCode(req.user!, code));
+});
+
+// POST /attendance/:code { action: "in" | "out" }
+export const scan = asyncHandler(async (req: Request, res: Response) => {
+    const { code } = codeParam.parse(req.params);
+    const { action } = scanSchema.parse(req.body);
+    res.json(await attendanceService.scan(req.user!, code, action));
+});

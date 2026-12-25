@@ -11,7 +11,7 @@ type Message = { from: 'user'; text: string } | { from: 'help'; reply: HelpReply
 
 const pageNames: Record<AppView, string> = {
   overview: 'All projects', team: 'Team', companies: 'Companies', buildings: 'Buildings', model: '3D model',
-  estimation: 'Cost & quantity estimation', management: 'Project management', reports: 'Reports', alerts: 'Alerts',
+  estimation: 'Cost & quantity estimation', management: 'Project management', reports: 'Reports', attendance: 'Attendance', alerts: 'Alerts',
 };
 
 /** The help button in the corner of every page. It stays mounted, so the chat is kept while moving between pages. */

@@ -6,7 +6,7 @@ import { UserRole } from "../types/user.types";
 export const MANAGERS: UserRole[] = ["COMPANY_ADMIN", "ENGINEER"];
 
 // Open the project itself: buildings, 3D model, stages, costs, estimation and alerts.
-// Employees are site workers: they only read the reports.
+// Employees are site workers: they only read the reports and record their attendance.
 export const PROJECT_VIEWERS: UserRole[] = ["COMPANY_ADMIN", "ENGINEER", "OWNER"];
 
 // Write reports. An owner only sees (and reports on) their own projects.

@@ -91,6 +91,7 @@ Site reports for the client, with planned vs. actual progress, CPI/SPI and a for
 - **Alerts:** warnings when the budget is exceeded, a stage falls behind or the finish date is expected to slip.
 - **Reports:** site reports linked to stages, with progress and spending views.
 - **3D model:** every building in 3D, floor by floor, following the ticked floors. Upload a building's IFC file (Revit, ArchiCAD, ...) to see its real design; the server turns it into a small model and suggests its floors. Without a file, a simple shape with the right floors is shown.
+- **Attendance with a QR code:** a new code for each day and project; workers scan it when they arrive and leave, and their name appears on the engineer's screen right away.
 - **Help chat:** a help button on every page with ready answers, searched in the browser (no AI, no API key). The answers are in `frontend/src/features/help/helpTopics.ts`.
 - **Tour:** a full-screen presentation for clients: the camera goes around the buildings, opens the floors and looks into the rooms by itself.
 - **Realistic designs (optional):** a GLB file per building, with real materials, shown as the finished building.
@@ -113,7 +114,7 @@ Applied inside each building:
 | `ADMIN` | Platform admin: manages companies and their admins, sees no project data |
 | `COMPANY_ADMIN` | Manages the company's accounts and all its projects |
 | `ENGINEER` | Manages projects, buildings, stages and the estimation, ticks floors, records costs, writes reports |
-| `EMPLOYEE` | Site worker: only reads the project reports |
+| `EMPLOYEE` | Site worker: checks in and out with the QR code, reads the project reports |
 | `OWNER` | The client: views only the projects they own and can write reports on them |
 
 ## Tech stack
@@ -150,7 +151,7 @@ Applied inside each building:
 
 ### Database and tools
 
-- **PostgreSQL** (developed on 18, needs 15 or newer): 11 tables, foreign keys, triggers for `updated_at`
+- **PostgreSQL** (developed on 18, needs 15 or newer): 13 tables, foreign keys, triggers for `updated_at`
 - **Git and GitHub** for version control
 - **VS Code** as the editor
 - **AI assistants** for discussion and help during development
@@ -190,7 +191,7 @@ BuildTrack/
 
 ### Database tables
 
-`companies` · `users` · `projects` · `buildings` · `stages` · `stage_floors` · `stage_costs` · `cost_items` · `reports` · `building_models` · `building_designs`
+`companies` · `users` · `projects` · `buildings` · `stages` · `stage_floors` · `stage_costs` · `cost_items` · `reports` · `building_models` · `building_designs` · `attendance_codes` · `attendance`
 
 ### How the numbers are calculated
 
@@ -232,11 +233,12 @@ psql -U postgres -d buildtrack -f backend/src/sql/reports.sql
 psql -U postgres -d buildtrack -f backend/src/sql/updated_at_trigger.sql
 ```
 
-For the 3D page, also run these two (on a new or an existing database):
+For the 3D page and the attendance, also run these three (on a new or an existing database):
 
 ```bash
 psql -U postgres -d buildtrack -f backend/src/sql/building_models.sql
 psql -U postgres -d buildtrack -f backend/src/sql/building_designs.sql
+psql -U postgres -d buildtrack -f backend/src/sql/attendance.sql
 ```
 
 The `*_migration*.sql` files only update an older database.
@@ -268,6 +270,8 @@ cd frontend
 npm install
 npm run dev
 ```
+
+To try the QR code with a phone on the same Wi-Fi, use `npm run dev:phone` and open the Network address it prints.
 
 Open <http://localhost:5173>, log in as the platform admin, create a company with its admin, then log in as that admin to create projects.
 

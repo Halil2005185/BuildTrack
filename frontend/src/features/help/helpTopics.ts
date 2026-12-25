@@ -16,7 +16,7 @@ export interface HelpTopic {
   note?: string;
   /** Pages where the question is suggested. The first one is the page the answer is about. */
   views: AppView[];
-  /** Who can do this. Left out = everyone in the company, except employees: they only read reports. */
+  /** Who can do this. Left out = everyone in the company, except employees: they only have reports and attendance. */
   roles?: UserRole[];
   /** Also for employees. */
   employees?: true;
@@ -288,6 +288,34 @@ export const helpTopics: HelpTopic[] = [
     views: ['reports', 'management'],
   },
 
+  // ---- Attendance ----
+  {
+    id: 'attendance-qr',
+    question: 'How do I record the attendance of the workers?',
+    keywords: 'qr code create today daily print scan check in out hours presence employees',
+    steps: [
+      'Open “Attendance” in the project and click “Create QR code”. It is valid for one day.',
+      'Print it, or show it on a screen at the entrance.',
+      'Each worker scans it when they arrive and when they leave. The name appears on this page within a few seconds.',
+    ],
+    note: 'If the name is not the person in front of you, delete that row.',
+    views: ['attendance'],
+    roles: MANAGERS,
+  },
+  {
+    id: 'attendance-scan',
+    question: 'How do I check in and out?',
+    keywords: 'attendance qr code scan arrive leave start end work day hours phone camera',
+    steps: [
+      'Scan the QR code at the entrance with your phone’s camera and open the link.',
+      'Log in if you are asked to, then press “Check in”.',
+      'Scan the code again when you leave and press “Check out”.',
+    ],
+    note: 'Your days and hours are in “Attendance”.',
+    views: ['attendance', 'overview'],
+    roles: ['EMPLOYEE'],
+  },
+
   // ---- Alerts ----
   {
     id: 'alerts',
@@ -316,8 +344,8 @@ export const helpTopics: HelpTopic[] = [
     keywords: 'permission permissions rights access admin engineer employee owner allowed cannot see button missing',
     steps: [
       'Company admin: everything, and the accounts in “Team”.',
-      'Engineer: projects, buildings, stages, costs, estimation, 3D files and reports.',
-      'Employee (site worker): only reads the project reports.',
+      'Engineer: projects, buildings, stages, costs, estimation, 3D files, reports and attendance.',
+      'Employee (site worker): records their attendance and reads the project reports.',
       'Owner (the client): sees their own projects and can write reports on them.',
     ],
     note: 'If a button is missing, your role can’t use it.',

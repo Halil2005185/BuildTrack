@@ -7,7 +7,7 @@ import { useProjects } from '../../hooks/useProjects';
 import { useAuthStore } from '../../store/authStore';
 import { siteSize } from '../../utils/floors';
 
-// All projects for an employee: no money and no progress, only the way to the reports.
+// All projects for an employee: no money and no progress, only the way to the reports and their attendance.
 export function ReportsProjects() {
   const { goTo } = useLayout();
   const companyName = useAuthStore((state) => state.user?.company_name);
@@ -15,7 +15,7 @@ export function ReportsProjects() {
 
   return (
     <div className="flex flex-col gap-5 max-sm:gap-3.5">
-      <PageIntro eyebrow={companyName ? companyName.toUpperCase() : 'PROJECTS'} title="All projects" subtitle="Open a project to read its reports." />
+      <PageIntro eyebrow={companyName ? companyName.toUpperCase() : 'PROJECTS'} title="All projects" subtitle="Open a project to read its reports or see your attendance." />
       {projects.isPending ? (
         <LoadingState label="Loading projects…" />
       ) : projects.isError ? (
@@ -28,7 +28,10 @@ export function ReportsProjects() {
             <article key={project.id} className="min-w-0 rounded-md border border-line bg-surface p-4">
               <h3 className="m-0 text-base font-bold">{project.name}</h3>
               <p className="mt-1 mb-4 text-xs text-muted">{project.location || '—'} · {siteSize(project)}</p>
-              <Button size="sm" onClick={() => goTo('reports', project.id)}>Reports</Button>
+              <div className="flex gap-2">
+                <Button size="sm" onClick={() => goTo('reports', project.id)}>Reports</Button>
+                <Button size="sm" onClick={() => goTo('attendance', project.id)}>My attendance</Button>
+              </div>
             </article>
           ))}
         </div>

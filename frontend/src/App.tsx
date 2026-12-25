@@ -10,6 +10,8 @@ import { EstimationPage } from "./features/estimation/EstimationPage";
 import { ManagementPage } from "./features/management/ManagementPage";
 import { BuildingsPage } from "./features/buildings/BuildingsPage";
 import { ReportsPage } from "./features/reports/ReportsPage";
+import { AttendancePage } from "./features/attendance/AttendancePage";
+import { ScanPage } from "./features/attendance/ScanPage";
 import { AlertsPage } from "./features/alerts/AlertsPage";
 import { TeamPage } from "./features/accounts/TeamPage";
 import { CompaniesPage } from "./features/admin/CompaniesPage";
@@ -28,6 +30,7 @@ const projectPages: Record<ProjectView, () => ReactNode> = {
   estimation: () => <EstimationPage />,
   management: () => <ManagementPage />,
   reports: () => <ReportsPage />,
+  attendance: () => <AttendancePage />,
   alerts: () => <AlertsPage />,
 };
 
@@ -91,6 +94,8 @@ export default function App() {
           <Route path="projects/:projectId/management/:buildingId" element={<ProjectPage view="management" />} />
           <Route path="projects/:projectId" element={<Navigate to="management" replace />} />
         </Route>
+        {/* Opened by scanning the QR code on the site */}
+        <Route path="/attendance/:code" element={<ProtectedRoute><ScanPage /></ProtectedRoute>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <HelpChat />
