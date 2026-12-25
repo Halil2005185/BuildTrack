@@ -10,7 +10,8 @@ import { ConvertedModel, ModelMesh, ModelPart, ModelSummary } from "../types/mod
 //
 // File layout (gzip): [header length: uint32][header: JSON][numbers used by the header's meshes]
 
-const MAX_TRIANGLES = 450_000;      // for the whole building
+const MAX_TRIANGLES = 450_000;      // for one building
+const SMALL_SHAPE = 600;            // shapes this simple are never reduced roughly
 const FLOOR_MIN_HEIGHT = 1.6;       // storeys closer than this (metres) are the same floor
 const SURROUNDINGS = 80;            // keep this many metres around the building
 const ROOF_NAME = /roof|dach|parapet|attic|toit|çatı|cati|سطح/i;
@@ -41,6 +42,7 @@ function partOf(type: string, parentType: string, name: string): ModelPart {
     if (t.startsWith("IFCCOVERING")) return "ceilings";
     if (ELECTRICAL.test(t)) return "electrical";
     if (WATER.test(t)) return "water";
+    if (t.startsWith("IFCGEOGRAPHIC") && SCENERY.test(name)) return "surroundings";
     if (t.startsWith("IFCSITE") || t.startsWith("IFCGEOGRAPHIC")) return "site";
     if (t.startsWith("IFCBUILDINGELEMENTPROXY") && SCENERY.test(name)) return "surroundings";
     return "interior";
@@ -227,18 +229,18 @@ function readShapes(api: WebIFC.IfcAPI, model: number, parents: Map<number, numb
 }
 
 /** Finds the largest number of triangles each shape may keep, then simplifies the shapes that have more. */
-function simplifyShapes(shapes: Shapes) {
+function simplifyShapes(shapes: Shapes, budget: number) {
     const list = [...shapes.values()];
     const total = (cap: number) => list.reduce((sum, s) => sum + s.uses * Math.min(s.index.length / 3, cap), 0);
     let cap = 20_000;
-    while (cap > 24 && total(cap) > MAX_TRIANGLES) cap = Math.floor(cap * 0.85);
+    while (cap > SMALL_SHAPE / 4 && total(cap) > budget) cap = Math.floor(cap * 0.85);
     for (const shape of list) {
         if (shape.exact || shape.index.length / 3 <= Math.min(cap, 60)) continue;
         const target = Math.min(shape.index.length, cap * 3);
         // Up to 8 mm is invisible on a building; heavy shapes may lose more.
         let [index] = MeshoptSimplifier.simplify(shape.index, shape.points, 3, 0, 0.008, ["ErrorAbsolute", "Prune"]);
         if (index.length > target) [index] = MeshoptSimplifier.simplify(index, shape.points, 3, target, 0.06, ["ErrorAbsolute", "Prune", "Permissive"]);
-        if (index.length > target * 1.6) [index] = MeshoptSimplifier.simplifySloppy(index, shape.points, 3, null, Math.floor(target / 3) * 3, 0.5);
+        if (index.length > target * 1.6 && index.length / 3 > SMALL_SHAPE) [index] = MeshoptSimplifier.simplifySloppy(index, shape.points, 3, null, Math.floor(target / 3) * 3, 0.5);
         if (index.length) shape.index = index;
     }
 }
@@ -257,23 +259,38 @@ export async function convertIfc(file: Uint8Array, split = false): Promise<Conve
     const { elements, shapes } = readShapes(api, model, parents);
     const real = (list: Element[]) => list.some((e) => e.part !== "site" && e.part !== "surroundings");
     if (!real(elements)) throw new Error("NO_GEOMETRY");
-    simplifyShapes(shapes);
 
-    const site = elements.filter((e) => e.part === "site");
     const groups = [...buildings].map(([id, name]) => ({
         name,
         elements: elements.filter((e) => e.part !== "site" && buildingOf(e.id) === id),
         storeys: readStoreys(api, model, (storey) => buildingOf(storey) === id),
     })).filter((group) => real(group.elements));
 
-    const result = split && groups.length > 1
-        ? groups.map((group) => packBuilding(group.name, [...group.elements, ...site], group.storeys, shapes))
+    const several = split && groups.length > 1;
+    simplifyShapes(shapes, MAX_TRIANGLES * (several ? Math.min(groups.length, 4) : 1));
+    const result = several
+        ? packSite(groups, elements.filter((e) => e.part === "site" || buildingOf(e.id) === undefined), shapes)
         : [packBuilding(groups.length === 1 ? groups[0].name : "", elements, readStoreys(api, model, () => true), shapes)];
     api.CloseModel(model);
     return result;
 }
 
-function packBuilding(name: string, elements: Element[], storeys: Storey[], shapes: Shapes): ConvertedModel {
+// Several buildings on one site. Each gets its own model and its place on the site.
+// What belongs to no building (garden, streets, fences, ...) is kept once, with the first building.
+function packSite(groups: { name: string; elements: Element[]; storeys: Storey[] }[], shared: Element[], shapes: Shapes): ConvertedModel[] {
+    const outdoor = shared.map((e) => ({ ...e, part: e.part === "site" ? e.part : "surroundings" as ModelPart }));
+    const models = groups.map((group, i) =>
+        packBuilding(group.name, i === 0 ? [...group.elements, ...outdoor] : group.elements, group.storeys, shapes, 500));
+    const first = models[0].center;
+    return models.map(({ center, ...model }) => ({
+        ...model,
+        summary: { ...model.summary, place: center.map((v, j) => Math.round((v - first[j]) * 1000) / 1000) as Vec3 },
+    }));
+}
+
+function packBuilding(
+    name: string, elements: Element[], storeys: Storey[], shapes: Shapes, reachOut = SURROUNDINGS
+): ConvertedModel & { center: Vec3 } {
     // Parts can become "surroundings" below; the list may be shared with other buildings.
     elements = elements.map((e) => ({ ...e }));
 
@@ -343,7 +360,7 @@ function packBuilding(name: string, elements: Element[], storeys: Storey[], shap
 
     for (const e of elements) {
         const context = e.part === "site" || e.part === "surroundings";
-        if (e.part === "surroundings" && outside(e, SURROUNDINGS)) continue;
+        if (e.part === "surroundings" && outside(e, reachOut)) continue;
         const id = names.length;
         names.push([e.type, e.name]);
         counts[e.part] = (counts[e.part] ?? 0) + 1;
@@ -359,7 +376,7 @@ function packBuilding(name: string, elements: Element[], storeys: Storey[], shap
             }
             if (e.part === "site") {   // huge terrains: keep what is near
                 const near: number[] = [];
-                const limit = Math.max(hi[0] - lo[0], hi[2] - lo[2]) / 2 + SURROUNDINGS;
+                const limit = Math.max(hi[0] - lo[0], hi[2] - lo[2]) / 2 + reachOut;
                 for (let i = 0; i < world.length; i += 9) {
                     let ok = true;
                     for (let k = 0; k < 9; k += 3) if (Math.abs(world[i + k]) > limit || Math.abs(world[i + k + 2]) > limit) ok = false;
@@ -458,5 +475,5 @@ function packBuilding(name: string, elements: Element[], storeys: Storey[], shap
     const length = Buffer.alloc(4);
     const padded = Buffer.concat([header, Buffer.alloc((4 - (header.length % 4)) % 4, 32)]);
     length.writeUInt32LE(padded.length);
-    return { name, data: gzipSync(Buffer.concat([length, padded, ...chunks]), { level: 9 }), summary };
+    return { name, center, data: gzipSync(Buffer.concat([length, padded, ...chunks]), { level: 9 }), summary };
 }

@@ -1,4 +1,5 @@
 import { fork } from "child_process";
+import { randomUUID } from "crypto";
 import { createWriteStream } from "fs";
 import { mkdtemp, open, readFile, rm } from "fs/promises";
 import { tmpdir } from "os";
@@ -141,6 +142,7 @@ export async function importBuildings(user: TokenPayload, projectId: string, fil
     if (models.length > MAX_BUILDINGS) throw new AppError(`This file has ${models.length} buildings (${MAX_BUILDINGS} at most)`, 422);
 
     const used = new Set((await buildingRepo.findBuildings(projectId)).map((b) => b.name.toLowerCase()));
+    const siteId = randomUUID();
     return withTransaction(async (client) => {
         const buildings = [];
         for (const { name, data, summary } of models) {
@@ -150,7 +152,8 @@ export async function importBuildings(user: TokenPayload, projectId: string, fil
                 basements: Math.min(10, Math.max(0, summary.basements)),
             };
             const id = await insertBuilding(client, project, building);
-            await modelRepo.saveModel(id, { fileName, data, summary, userId: user.userId }, client);
+            const placed = summary.place ? { ...summary, siteId } : summary;
+            await modelRepo.saveModel(id, { fileName, data, summary: placed, userId: user.userId }, client);
             buildings.push({ id, ...building });
         }
         return buildings;

@@ -11,6 +11,9 @@ export interface ViewerBuilding {
   note: string;
   data: ModelData;
   look: LookOf;
+  /** Buildings of the same site keep their real places. */
+  siteId?: string;
+  place?: [number, number, number];
 }
 
 export interface PickedElement {
@@ -32,6 +35,8 @@ interface Placed {
   meshes: { mesh: THREE.Mesh; index: number }[];
   size: THREE.Box3;          // the building itself, without its surroundings
   label: HTMLButtonElement;
+  siteId?: string;
+  place?: [number, number, number];
 }
 
 const GAP = 14;   // metres between buildings
@@ -149,7 +154,7 @@ export class Viewer {
     for (const id of [...this.buildings.keys()]) if (!list.some((b) => b.id === id)) { this.remove(id); moved = true; }
     for (const building of list) {
       let placed = this.buildings.get(building.id);
-      if (placed && placed.data !== building.data) { this.remove(building.id); placed = undefined; }
+      if (placed && (placed.data !== building.data || placed.siteId !== building.siteId)) { this.remove(building.id); placed = undefined; }
       if (!placed) { placed = this.add(building); moved = true; }
       placed.look = building.look;
       const [name, note] = placed.label.children;
@@ -219,7 +224,7 @@ export class Viewer {
     label.addEventListener('click', () => this.events.onOpenBuilding(building.id));
     this.labels.append(label);
 
-    const placed: Placed = { data: building.data, look: building.look, group, meshes, size, label };
+    const placed: Placed = { data: building.data, look: building.look, group, meshes, size, label, siteId: building.siteId, place: building.place };
     this.buildings.set(building.id, placed);
     return placed;
   }
@@ -233,20 +238,36 @@ export class Viewer {
     this.buildings.delete(id);
   }
 
-  // Rows of buildings. BuildTrack doesn't know where they really stand on the site.
+  // Rows of blocks. A block is one building, or all buildings that came from one site file:
+  // those keep their real places. BuildTrack doesn't know where the others really stand.
   private arrange(ids: string[]) {
-    const columns = Math.ceil(Math.sqrt(ids.length));
+    const blocks = new Map<string, Placed[]>();
+    for (const id of ids) {
+      const placed = this.buildings.get(id)!;
+      const key = placed.siteId && placed.place ? placed.siteId : id;
+      blocks.set(key, [...(blocks.get(key) ?? []), placed]);
+    }
+    const list = [...blocks.values()].map((members) => {
+      const box = new THREE.Box3();
+      for (const m of members) {
+        const [x, y, z] = members.length > 1 && m.place ? m.place : [0, 0, 0];
+        m.group.position.set(x, y, z);
+        box.union(m.size.clone().translate(m.group.position));
+        if (members.length > 1) for (const { mesh, index } of m.meshes) if (m.data.meshes[index].level < 0) box.union(mesh.geometry.boundingBox!.clone().translate(m.group.position));
+      }
+      return { members, middle: box.getCenter(new THREE.Vector3()), size: box.getSize(new THREE.Vector3()) };
+    });
+    const columns = Math.ceil(Math.sqrt(list.length));
     let z = 0;
-    for (let start = 0; start < ids.length; start += columns) {
-      const row = ids.slice(start, start + columns).map((id) => this.buildings.get(id)!);
-      const sizes = row.map((b) => b.size.getSize(new THREE.Vector3()));
-      const depth = Math.max(...sizes.map((s) => s.z));
-      let x = -(sizes.reduce((sum, s) => sum + s.x, 0) + GAP * (row.length - 1)) / 2;
-      row.forEach((b, i) => {
-        const middle = b.size.getCenter(new THREE.Vector3());
-        b.group.position.set(x + sizes[i].x / 2 - middle.x, 0, z + depth / 2 - middle.z);
-        x += sizes[i].x + GAP;
-      });
+    for (let start = 0; start < list.length; start += columns) {
+      const row = list.slice(start, start + columns);
+      const depth = Math.max(...row.map((block) => block.size.z));
+      let x = -(row.reduce((sum, block) => sum + block.size.x, 0) + GAP * (row.length - 1)) / 2;
+      for (const { members, middle, size } of row) {
+        const move = new THREE.Vector3(x + size.x / 2 - middle.x, 0, z + depth / 2 - middle.z);
+        for (const m of members) m.group.position.add(move);
+        x += size.x + GAP;
+      }
       z += depth + GAP;
     }
     for (const b of this.buildings.values()) b.group.position.z -= (z - GAP) / 2;
@@ -254,19 +275,23 @@ export class Viewer {
 
   /** Gives every mesh the look it should have now. */
   private refresh() {
+    const opened = this.openId ? this.buildings.get(this.openId) : undefined;
+    const aboveGround = !opened || this.openLevel === null || opened.data.levels[this.openLevel].y >= -0.1;
     for (const [id, placed] of this.buildings) {
       const open = this.openId === id;
-      placed.group.visible = this.openId === null || open;
+      // The rest of the same site is the surroundings of the open building.
+      const beside = !open && !!opened?.siteId && opened.siteId === placed.siteId && this.surroundings && aboveGround;
+      placed.group.visible = this.openId === null || open || beside;
       for (const { mesh, index } of placed.meshes) {
         const data = placed.data.meshes[index];
         if (data.level < 0) {
-          mesh.visible = open && this.surroundings && (this.openLevel === null || placed.data.levels[this.openLevel].y >= -0.1);
+          mesh.visible = this.openId === null ? !!placed.siteId : beside || (open && this.surroundings && aboveGround);
           mesh.material = data.glass ? this.glass : this.objects;
           mesh.castShadow = data.part === 'surroundings';
           continue;
         }
         const look = placed.look(placed.data.levels[data.level], data.part);
-        const cutAway = open && this.openLevel !== null && (data.level > this.openLevel || (data.level === this.openLevel && data.part === 'ceilings'));
+        const cutAway = (beside && this.openLevel !== null) || open && this.openLevel !== null && (data.level > this.openLevel || (data.level === this.openLevel && data.part === 'ceilings'));
         mesh.visible = look !== 'hidden' && !cutAway && !(data.glass && look === 'planned');
         mesh.material = look === 'planned' ? this.looks.planned : data.glass ? this.glass : look === 'finished' && !SOLID.has(data.part) ? this.objects : this.looks[look === 'hidden' ? 'finished' : look];
         mesh.castShadow = look !== 'planned' && !data.glass;
@@ -282,7 +307,7 @@ export class Viewer {
   private lightUp() {
     const box = this.visibleBox();
     const middle = box.getCenter(new THREE.Vector3());
-    const radius = Math.max(20, box.getSize(new THREE.Vector3()).length() / 2 + (this.openId && this.surroundings ? 18 : 4));
+    const radius = Math.max(20, box.getSize(new THREE.Vector3()).length() / 2 + (this.surroundings || !this.openId ? 18 : 4));
     this.sun.target.position.copy(middle);
     const high = this.openLevel !== null;
     this.sun.position.copy(middle).add(new THREE.Vector3(-0.55, high ? 1.7 : 1, 0.75).normalize().multiplyScalar(radius * 2));
@@ -295,7 +320,7 @@ export class Viewer {
   private visibleBox(): THREE.Box3 {
     const box = new THREE.Box3();
     for (const placed of this.buildings.values()) {
-      if (placed.group.visible) box.union(placed.size.clone().translate(placed.group.position));
+      if (placed.group.visible && (this.openId === null || this.buildings.get(this.openId) === placed)) box.union(placed.size.clone().translate(placed.group.position));
     }
     if (box.isEmpty()) box.set(new THREE.Vector3(-20, 0, -20), new THREE.Vector3(20, 10, 20));
     return box;
@@ -374,7 +399,7 @@ export class Viewer {
     this.clearPick();
     if (!hit?.face) return this.events.onPick(null);
     const { id, placed, index } = owner.get(hit.object)!;
-    if (this.openId === null) return this.events.onOpenBuilding(id);
+    if (this.openId !== id) return placed.data.meshes[index].level >= 0 ? this.events.onOpenBuilding(id) : this.events.onPick(null);
 
     const data = placed.data.meshes[index];
     if (data.level < 0) return this.events.onPick(null);

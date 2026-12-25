@@ -85,12 +85,15 @@ function SiteModel({ project, buildings, stages, models }: { project: Project; b
   }, [stages, project.start_date, today]);
 
   const shown = useMemo<ViewerBuilding[]>(() => buildings.map((building) => {
-    const file = files.files[models.findIndex((m) => m.building_id === building.id)];
+    const at = models.findIndex((m) => m.building_id === building.id);
+    const file = files.files[at];
     return {
       id: building.id,
       name: building.name,
       note: `${buildingProgress(building.id, stages)}%`,
       data: file ?? plainModel(building.floors, building.basements),
+      siteId: file && models[at].summary.siteId,
+      place: file && models[at].summary.place,
       look: mode === 'finished' ? showFinished : progressLook(building, stages, day === null ? undefined : fromDay(day)),
     };
   }), [buildings, stages, models, files.files, mode, day]);
@@ -98,6 +101,8 @@ function SiteModel({ project, buildings, stages, models }: { project: Project; b
   const open = buildings.find((b) => b.id === openId) ?? null;
   const openModel = models.find((m) => m.building_id === openId);
   const openData = shown.find((b) => b.id === openId)?.data;
+
+  const realPlaces = models.length === buildings.length && !!models[0]?.summary.siteId && models.every((m) => m.summary.siteId === models[0].summary.siteId);
 
   const openBuilding = useCallback((id: string | null) => {
     setOpenId(id);
@@ -114,7 +119,7 @@ function SiteModel({ project, buildings, stages, models }: { project: Project; b
       <PageIntro
         eyebrow="3D MODEL"
         title={project.name}
-        subtitle={open ? `${open.name} · ${floorRange(open)}` : 'Click a building to open it. Their places on the site are not the real ones.'}
+        subtitle={open ? `${open.name} · ${floorRange(open)}` : realPlaces ? 'Click a building to open it.' : 'Click a building to open it. Their places on the site are not the real ones.'}
         action={open && (
           <Button icon={<ArrowRight size={16} aria-hidden />} onClick={() => navigate(`/projects/${project.id}/management/${open.id}`)}>Stages & floors</Button>
         )}
@@ -129,7 +134,7 @@ function SiteModel({ project, buildings, stages, models }: { project: Project; b
             </div>
           )}
           <div className="ml-auto flex flex-wrap items-center gap-2 max-sm:ml-0">
-            {openData?.meshes.some((m) => m.level < 0) && (
+            {open && (openModel?.summary.siteId || openData?.meshes.some((m) => m.level < 0)) && (
               <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-muted">
                 <input type="checkbox" className="accent-brand" checked={surroundings} onChange={(e) => setSurroundings(e.target.checked)} />
                 Surroundings

@@ -11,6 +11,10 @@ export interface ModelSummary {
   elements: number;
   triangles: number;
   counts: Partial<Record<ModelPart, number>>;
+  /** Where the building stands in its file (metres), when the file has several buildings. */
+  place?: [number, number, number];
+  /** The same for all buildings added from one file. */
+  siteId?: string;
 }
 
 export interface BuildingModel {
