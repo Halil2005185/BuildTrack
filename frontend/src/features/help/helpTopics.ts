@@ -16,12 +16,13 @@ export interface HelpTopic {
   note?: string;
   /** Pages where the question is suggested. The first one is the page the answer is about. */
   views: AppView[];
-  /** Who can do this. Left out = everyone in the company. */
+  /** Who can do this. Left out = everyone in the company, except employees: they only read reports. */
   roles?: UserRole[];
+  /** Also for employees. */
+  employees?: true;
 }
 
 const MANAGERS: UserRole[] = ['COMPANY_ADMIN', 'ENGINEER'];
-const WORKERS: UserRole[] = ['COMPANY_ADMIN', 'ENGINEER', 'EMPLOYEE'];
 const REPORT_WRITERS: UserRole[] = ['COMPANY_ADMIN', 'ENGINEER', 'OWNER'];
 const COMPANY_ADMIN: UserRole[] = ['COMPANY_ADMIN'];
 const PLATFORM_ADMIN: UserRole[] = ['ADMIN'];
@@ -189,7 +190,7 @@ export const helpTopics: HelpTopic[] = [
     ],
     note: 'The project’s progress and the 3D model change right away.',
     views: ['management', 'model', 'buildings'],
-    roles: WORKERS,
+    roles: MANAGERS,
   },
   {
     id: 'floor-locked',
@@ -197,7 +198,7 @@ export const helpTopics: HelpTopic[] = [
     keywords: 'locked lock disabled cannot cant grey checkbox order untick',
     text: 'Floors follow the building order. The main stages are carpentry, then steel, then concrete, and the next floor starts after the concrete of the floor below. Other stages, like walls or electrical, wait for all main stages on that floor. Hover a locked floor to see what it needs.',
     views: ['management'],
-    roles: WORKERS,
+    roles: MANAGERS,
   },
   {
     id: 'stage-add',
@@ -213,7 +214,7 @@ export const helpTopics: HelpTopic[] = [
     keywords: 'site works stage garden wall outside whole',
     text: 'Open “Project management” and click “Site works”. These stages belong to the whole site, so each one has a single finished checkbox instead of floors.',
     views: ['management'],
-    roles: WORKERS,
+    roles: MANAGERS,
   },
   {
     id: 'cost-record',
@@ -226,7 +227,7 @@ export const helpTopics: HelpTopic[] = [
     ],
     note: 'This is the money really spent. The planned cost goes in “Cost & quantity estimation”.',
     views: ['management', 'estimation'],
-    roles: WORKERS,
+    roles: MANAGERS,
   },
 
   // ---- Estimation ----
@@ -251,6 +252,14 @@ export const helpTopics: HelpTopic[] = [
   },
 
   // ---- Reports ----
+  {
+    id: 'report-read',
+    question: 'Where do I read the reports?',
+    keywords: 'see open view find show report daily site read',
+    text: 'In “All projects”, open the project and go to “Reports”. The newest reports are listed there with their date, author and stage.',
+    views: ['reports', 'overview'],
+    employees: true,
+  },
   {
     id: 'report-write',
     question: 'How do I write a site report?',
@@ -307,12 +316,13 @@ export const helpTopics: HelpTopic[] = [
     keywords: 'permission permissions rights access admin engineer employee owner allowed cannot see button missing',
     steps: [
       'Company admin: everything, and the accounts in “Team”.',
-      'Engineer: projects, buildings, stages, estimation, 3D files and reports.',
-      'Employee: ticks floors, records costs and reads reports.',
+      'Engineer: projects, buildings, stages, costs, estimation, 3D files and reports.',
+      'Employee (site worker): only reads the project reports.',
       'Owner (the client): sees their own projects and can write reports on them.',
     ],
     note: 'If a button is missing, your role can’t use it.',
     views: ['team', 'overview'],
+    employees: true,
   },
   {
     id: 'password',
@@ -320,6 +330,7 @@ export const helpTopics: HelpTopic[] = [
     keywords: 'reset change login log in lost password account',
     text: 'Only your company admin can set a new password: in “Team”, they use the reset button next to the account. The old password stops working right away.',
     views: ['team'],
+    employees: true,
   },
 
   // ---- Platform admin ----

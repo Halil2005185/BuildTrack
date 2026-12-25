@@ -4,16 +4,15 @@ function useRole() {
   return useAuthStore((state) => state.user?.role);
 }
 
-// Manage projects: create, edit, delete projects, stages and the estimation.
+// Manage projects: create, edit, delete projects, stages and the estimation, tick floors, add costs.
 export function useCanEdit(): boolean {
   const role = useRole();
   return role === 'COMPANY_ADMIN' || role === 'ENGINEER';
 }
 
-// Record site work: tick floors and add costs.
-export function useCanRecordWork(): boolean {
-  const role = useRole();
-  return role === 'COMPANY_ADMIN' || role === 'ENGINEER' || role === 'EMPLOYEE';
+// Site workers: they only read the reports.
+export function useIsEmployee(): boolean {
+  return useRole() === 'EMPLOYEE';
 }
 
 // Write reports. Employees can only read them.

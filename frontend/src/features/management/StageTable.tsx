@@ -18,7 +18,6 @@ interface StageTableProps {
   /** Manage stages: add, edit, delete, reorder. */
   canEdit: boolean;
   /** Record work: tick floors, add costs (also employees). */
-  canRecordWork: boolean;
   /** Default dates offered when adding a stage. */
   projectStart: string;
   projectEnd: string;
@@ -26,7 +25,7 @@ interface StageTableProps {
   selectedStage?: { stageId: string; clickedAt: number } | null;
 }
 
-export function StageTable({ projectId, stages, building, canEdit, canRecordWork, projectStart, projectEnd, selectedStage }: StageTableProps) {
+export function StageTable({ projectId, stages, building, canEdit, projectStart, projectEnd, selectedStage }: StageTableProps) {
   const setFloor = useSetFloor(projectId);
   const setAllFloors = useSetAllFloors(projectId);
   const addCost = useAddCost(projectId);
@@ -161,7 +160,6 @@ export function StageTable({ projectId, stages, building, canEdit, canRecordWork
                   key={stage.id}
                   stage={stage}
                   canEdit={canEdit}
-                  canRecordWork={canRecordWork}
                   isExpanded={isExpanded}
                   bulkPending={setAllFloors.isPending && setAllFloors.variables?.stageId === stage.id}
                   onToggle={() => setExpandedId(isExpanded ? null : stage.id)}
@@ -278,10 +276,9 @@ function statusLabel(stage: Stage): string {
   }
 }
 
-function StageRow({ stage, canEdit, canRecordWork, isExpanded, bulkPending, onToggle, onFloorChange, onSetAll, onAddCost, onEdit, onDelete, deletePending, isFirst, isLast, onMove, isHighlighted, keepRow, isDragging, dropLine, onDragStart, onDragOver, onDrop, onDragEnd }: {
+function StageRow({ stage, canEdit, isExpanded, bulkPending, onToggle, onFloorChange, onSetAll, onAddCost, onEdit, onDelete, deletePending, isFirst, isLast, onMove, isHighlighted, keepRow, isDragging, dropLine, onDragStart, onDragOver, onDrop, onDragEnd }: {
   stage: Stage;
   canEdit: boolean;
-  canRecordWork: boolean;
   isExpanded: boolean;
   bulkPending: boolean;
   onToggle: () => void;
@@ -368,8 +365,8 @@ function StageRow({ stage, canEdit, canRecordWork, isExpanded, bulkPending, onTo
         <td className="min-w-36">
           {stage.is_site ? (
             // A site stage has one checkbox for the whole site.
-            <label className={`flex items-center gap-1.5 font-semibold ${canRecordWork ? 'cursor-pointer' : 'cursor-default'} [&_input]:accent-blue`}>
-              <input type="checkbox" disabled={!canRecordWork} checked={stage.progress === 100} onChange={(event) => onFloorChange(stage.floors[0], event.target.checked)} />
+            <label className={`flex items-center gap-1.5 font-semibold ${canEdit ? 'cursor-pointer' : 'cursor-default'} [&_input]:accent-blue`}>
+              <input type="checkbox" disabled={!canEdit} checked={stage.progress === 100} onChange={(event) => onFloorChange(stage.floors[0], event.target.checked)} />
               {stage.progress === 100 ? 'Finished' : 'Not finished'}
             </label>
           ) : (
@@ -382,7 +379,7 @@ function StageRow({ stage, canEdit, canRecordWork, isExpanded, bulkPending, onTo
         </td>
         <td className="text-right font-mono text-xs tabular-nums">{stage.planned}%</td>
         <td><span className={`inline-flex rounded-full border px-2 py-1 text-[10px] font-semibold ${statusStyles[stage.status]}`}>{statusLabel(stage)}</span></td>
-        <td className="flex gap-1.5 whitespace-nowrap max-sm:gap-1">{canRecordWork && <Button size="sm" className="max-sm:px-2" onClick={onAddCost}>Add cost</Button>}{canEdit && <><Button size="sm" className="max-sm:px-2" onClick={onEdit}>Edit</Button><Button size="sm" variant="danger" className="max-sm:px-2" aria-label={`Delete ${stage.nameEn}`} title="Delete stage" disabled={deletePending} onClick={onDelete}><Trash2 size={14} aria-hidden /></Button></>}</td>
+        <td className="flex gap-1.5 whitespace-nowrap max-sm:gap-1">{canEdit && <><Button size="sm" className="max-sm:px-2" onClick={onAddCost}>Add cost</Button><Button size="sm" className="max-sm:px-2" onClick={onEdit}>Edit</Button><Button size="sm" variant="danger" className="max-sm:px-2" aria-label={`Delete ${stage.nameEn}`} title="Delete stage" disabled={deletePending} onClick={onDelete}><Trash2 size={14} aria-hidden /></Button></>}</td>
       </tr>
       {isExpanded && !stage.is_site && (
         <tr ref={(row) => keepRow(`${stage.id}:floors`, row)} className="bg-surface-subtle">
@@ -391,24 +388,24 @@ function StageRow({ stage, canEdit, canRecordWork, isExpanded, bulkPending, onTo
               <strong>{stage.nameEn} · floors ({doneHere} of {floors.length})</strong>
               {floors.length === 0 && <span>No floors recorded for this building.</span>}
               {floors.map((floor) => {
-                const locked = canRecordWork && !!floor.lockedReason;
+                const locked = canEdit && !!floor.lockedReason;
                 const lockId = `lock-${stage.id}-${floor.buildingId}-${floor.floor}`;
                 return (
                   <label
-                    className={`flex items-center gap-1.5 ${locked ? 'cursor-not-allowed opacity-55' : canRecordWork ? 'cursor-pointer' : 'cursor-default'}`}
+                    className={`flex items-center gap-1.5 ${locked ? 'cursor-not-allowed opacity-55' : canEdit ? 'cursor-pointer' : 'cursor-default'}`}
                     key={`${floor.buildingId}:${floor.floor}`}
                     title={locked ? floor.lockedReason ?? undefined : undefined}
                   >
-                    <input type="checkbox" disabled={!canRecordWork || bulkPending || locked} checked={floor.isDone} onChange={(event) => onFloorChange(floor, event.target.checked)} aria-describedby={locked ? lockId : undefined} />
+                    <input type="checkbox" disabled={!canEdit || bulkPending || locked} checked={floor.isDone} onChange={(event) => onFloorChange(floor, event.target.checked)} aria-describedby={locked ? lockId : undefined} />
                     <span>{floorLabel(floor.floor)}</span>
                     {locked && <><Lock size={11} aria-hidden /><span id={lockId} className="sr-only">{floor.lockedReason}</span></>}
                   </label>
                 );
               })}
-              {canRecordWork && floors.some((f) => f.lockedReason) && (
+              {canEdit && floors.some((f) => f.lockedReason) && (
                 <span className="flex w-full items-center gap-1.5 text-[11px]"><Lock size={11} aria-hidden />{stage.is_main ? 'Main stages are finished in order: each floor after the one below it, and each main stage after the one before it.' : 'Locked floors are waiting for the main stages on that floor. Hover a floor to see what it needs.'}</span>
               )}
-              {canRecordWork && floors.length > 0 && (
+              {canEdit && floors.length > 0 && (
                 <span className="ml-auto flex gap-1.5">
                   <Button size="sm" disabled={bulkPending || doneHere === floors.length} onClick={() => onSetAll(true)}>Mark all finished</Button>
                   <Button size="sm" disabled={bulkPending || doneHere === 0} onClick={() => onSetAll(false)}>Clear</Button>

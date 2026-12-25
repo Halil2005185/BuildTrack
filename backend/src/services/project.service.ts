@@ -1,7 +1,7 @@
 import { pool, withTransaction } from "../config/db";
 import { AppError } from "../utils/AppError";
 import { TokenPayload } from "../utils/jwt";
-import { MANAGERS, REPORT_WRITERS, WORKERS } from "../constants/roles";
+import { MANAGERS, REPORT_WRITERS } from "../constants/roles";
 import { Project } from "../types/project.types";
 import { findUserByEmail } from "../repositories/user.repository";
 import * as projectRepo from "../repositories/project.repository";
@@ -27,16 +27,10 @@ function canView(user: TokenPayload, project: Project): boolean {
     return true;
 }
 
-// Manage the project: edit or delete it, add / edit / delete / reorder stages, the estimation.
+// Manage the project: edit or delete it, tick floors, add costs, add / edit / delete / reorder stages, the estimation.
 export function canEdit(user: TokenPayload, project: Project): boolean {
     if (project.company_id !== user.companyId) return false;
     return MANAGERS.includes(user.role);
-}
-
-// Record site work: tick floors and add costs.
-export function canRecordWork(user: TokenPayload, project: Project): boolean {
-    if (project.company_id !== user.companyId) return false;
-    return WORKERS.includes(user.role);
 }
 
 // Write reports, and change or delete your own. Owners only on the projects they own.
@@ -44,6 +38,13 @@ export function canWriteReports(user: TokenPayload, project: Project): boolean {
     return canView(user, project) && REPORT_WRITERS.includes(user.role);
 }
 
+
+// What the page gets. Employees don't see the money.
+export function visibleProject(user: TokenPayload, project: Project): Partial<Project> {
+    if (user.role !== "EMPLOYEE") return project;
+    const { estimated_cost, budget, spent, contingency, ...rest } = project;
+    return rest;
+}
 
 export async function listProjects(user: TokenPayload) {
     return projectRepo.findProjectsForUser(user);

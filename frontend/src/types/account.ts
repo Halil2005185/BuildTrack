@@ -37,6 +37,6 @@ export const roleLabels: Record<CompanyRole, string> = {
 export const roleDescriptions: Record<CompanyRole, string> = {
   COMPANY_ADMIN: "Manages the company's accounts and all its projects.",
   ENGINEER: "Creates and manages all of the company's projects.",
-  EMPLOYEE: "Site worker: ticks finished floors, adds costs and reads reports.",
+  EMPLOYEE: "Site worker: can only read the project reports.",
   OWNER: "Client: views the projects they own and can write reports on them.",
 };

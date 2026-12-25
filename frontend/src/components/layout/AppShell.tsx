@@ -10,6 +10,7 @@ interface AppShellProps {
   user: SidebarUser | null;
   onLogout: () => void;
   showTeam?: boolean;
+  canOpen: (view: AppView) => boolean;
   platformAdmin?: boolean;
   children: ReactNode;
 }

@@ -28,7 +28,7 @@ On a construction site, information is usually spread across paper, chat groups 
 BuildTrack puts it all in one place:
 
 1. The **engineer** sets up the project, its buildings, the stages and the bill of quantities.
-2. The **site team** ticks finished floors and records costs. The engineer writes the reports.
+2. The **engineer** ticks finished floors, records costs and writes the reports, which the site team can read.
 3. The **system** calculates progress, earned value, forecasts and alerts.
 4. The **client** logs in to see the progress of their own project.
 
@@ -112,8 +112,8 @@ Applied inside each building:
 |---|---|
 | `ADMIN` | Platform admin: manages companies and their admins, sees no project data |
 | `COMPANY_ADMIN` | Manages the company's accounts and all its projects |
-| `ENGINEER` | Manages projects, buildings, stages and the estimation, writes reports |
-| `EMPLOYEE` | Ticks floors, records costs and reads reports |
+| `ENGINEER` | Manages projects, buildings, stages and the estimation, ticks floors, records costs, writes reports |
+| `EMPLOYEE` | Site worker: only reads the project reports |
 | `OWNER` | The client: views only the projects they own and can write reports on them |
 
 ## Tech stack

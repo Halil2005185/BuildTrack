@@ -1,8 +1,8 @@
 import { lazy, Suspense, type ReactNode } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom";
 import { AppLayout } from "./app/AppLayout";
 import { ProtectedRoute } from "./app/ProtectedRoute";
-import { viewPath, viewSegments, type ProjectView } from "./app/paths";
+import { canOpenView, viewPath, viewSegments, type ProjectView } from "./app/paths";
 import { LoginPage } from "./features/auth/LoginPage";
 import { ProjectsPage } from "./features/projects/ProjectsPage";
 import { CompanyLayout } from "./app/CompanyLayout";
@@ -37,10 +37,17 @@ function FirstProjectRedirect({ view }: { view: ProjectView }) {
   if (projects.isPending) return <LoadingState />;
   if (projects.isError) return <ErrorState error={projects.error} onRetry={() => void projects.refetch()} />;
   const first = projects.data[0];
-  return first ? <Navigate to={viewPath(view, first.id)} replace /> : <>{projectPages[view]()}</>;
+  return first ? <Navigate to={viewPath(view, first.id)} replace /> : <ProjectPage view={view} />;
 }
 
 const projectViews = Object.keys(viewSegments) as ProjectView[];
+
+/** A project page, or the reports when this user can't open it. */
+function ProjectPage({ view }: { view: ProjectView }) {
+  const role = useAuthStore((state) => state.user?.role);
+  const { projectId } = useParams();
+  return canOpenView(view, role) ? <>{projectPages[view]()}</> : <Navigate to={viewPath("reports", projectId)} replace />;
+}
 
 /** The platform admin starts on the Companies page; everyone else on All projects. */
 function HomePage() {
@@ -75,13 +82,13 @@ export default function App() {
           <Route path="admin" element={<CompaniesPage />} />
           <Route path="admin/companies/:companyId" element={<CompanyPage />} />
           {projectViews.map((view) => (
-            <Route key={view} path={`projects/:projectId/${viewSegments[view]}`} element={projectPages[view]()} />
+            <Route key={view} path={`projects/:projectId/${viewSegments[view]}`} element={<ProjectPage view={view} />} />
           ))}
           {projectViews.map((view) => (
             <Route key={`${view}-first`} path={viewSegments[view]} element={<FirstProjectRedirect view={view} />} />
           ))}
           {/* One building's stages ('site' = the site works) */}
-          <Route path="projects/:projectId/management/:buildingId" element={<ManagementPage />} />
+          <Route path="projects/:projectId/management/:buildingId" element={<ProjectPage view="management" />} />
           <Route path="projects/:projectId" element={<Navigate to="management" replace />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
