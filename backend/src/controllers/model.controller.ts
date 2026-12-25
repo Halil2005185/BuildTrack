@@ -19,6 +19,13 @@ export const download = asyncHandler(async (req: Request, res: Response) => {
     res.send(data);
 });
 
+// POST /projects/:projectId/models?fileName=site.ifc: adds the buildings found in the file to the site
+export const importBuildings = asyncHandler(async (req: Request, res: Response) => {
+    const { projectId } = projectIdParam.parse(req.params);
+    const { fileName } = uploadModelQuery.parse(req.query);
+    res.status(201).json({ buildings: await modelService.importBuildings(req.user!, projectId, fileName, req) });
+});
+
 // PUT /projects/:projectId/models/:buildingId?fileName=house.ifc: the body is the IFC file itself
 export const upload = asyncHandler(async (req: Request, res: Response) => {
     const { projectId, buildingId } = buildingParams.parse(req.params);

@@ -1,3 +1,4 @@
+import pg from "pg";
 import { pool } from "../config/db";
 import { BuildingModelRow, ModelSummary } from "../types/model.types";
 
@@ -25,9 +26,10 @@ export async function findModelData(projectId: string, buildingId: string): Prom
 
 // A building has one model: a new file replaces the old one.
 export async function saveModel(
-    buildingId: string, model: { fileName: string; data: Buffer; summary: ModelSummary; userId: string }
+    buildingId: string, model: { fileName: string; data: Buffer; summary: ModelSummary; userId: string },
+    db: pg.Pool | pg.PoolClient = pool
 ): Promise<BuildingModelRow> {
-    const { rows } = await pool.query<BuildingModelRow>(
+    const { rows } = await db.query<BuildingModelRow>(
         `INSERT INTO building_models (building_id, file_name, data, summary, uploaded_by)
         VALUES ($1, $2, $3, $4, $5)
         ON CONFLICT (building_id) DO UPDATE

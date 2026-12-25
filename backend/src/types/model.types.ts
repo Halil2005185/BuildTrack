@@ -27,6 +27,7 @@ export interface ModelMesh {
 }
 
 export interface ConvertedModel {
+    name: string;         // the building's name in the file, or ""
     data: Buffer;
     summary: ModelSummary;
 }

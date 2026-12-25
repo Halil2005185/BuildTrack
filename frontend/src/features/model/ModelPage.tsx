@@ -16,6 +16,7 @@ import type { BuildingModel } from '../../types/model';
 import type { Project } from '../../types/project';
 import type { Building, Stage } from '../../types/stage';
 import { buildingProgress, floorLabel, floorRange } from '../../utils/floors';
+import { ifcFileProblem } from '../../utils/ifcFile';
 import { ModelView } from './ModelView';
 import { floorProgress, progressLook, showFinished, stageTypeOf } from './progress';
 import { simpleModel } from './viewer/simpleModel';
@@ -69,7 +70,9 @@ function SiteModel({ project, buildings, stages, models }: { project: Project; b
 
   const [openId, setOpenId] = useState<string | null>(buildings.length === 1 ? buildings[0].id : null);
   const [openLevel, setOpenLevel] = useState<number | null>(null);
-  const [mode, setMode] = useState<'progress' | 'finished'>('progress');
+  const [mode, setMode] = useState<'progress' | 'finished'>(() =>
+    // A new site has nothing built yet: show what it will look like.
+    stages.some((stage) => stage.floors.some((f) => f.isDone)) ? 'progress' : 'finished');
   const [surroundings, setSurroundings] = useState(false);
   const [picked, setPicked] = useState<PickedElement | null>(null);
   const [day, setDay] = useState<number | null>(null);   // null = today
@@ -303,8 +306,6 @@ function PickedCard({ picked, building, stages, onClose }: { picked: PickedEleme
   );
 }
 
-const MAX_FILE_MB = 200;
-
 // The IFC file of one building: upload, replace, delete.
 function ModelFile({ project, building, model, canEdit }: { project: Project; building: Building; model?: BuildingModel; canEdit: boolean }) {
   const upload = useUploadModel(project.id);
@@ -317,8 +318,8 @@ function ModelFile({ project, building, model, canEdit }: { project: Project; bu
 
   async function send(file: File) {
     setError('');
-    if (!file.name.toLowerCase().endsWith('.ifc')) return setError('Choose an .ifc file. In Revit: File → Export → IFC.');
-    if (file.size > MAX_FILE_MB * 1024 * 1024) return setError(`The file is too big (${MAX_FILE_MB} MB at most).`);
+    const problem = ifcFileProblem(file);
+    if (problem) return setError(problem);
     setPercent(0);
     try {
       await upload.mutateAsync({ buildingId: building.id, file, onProgress: setPercent });

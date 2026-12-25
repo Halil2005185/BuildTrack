@@ -6,7 +6,7 @@ import { ConvertedModel, ModelMesh, ModelPart, ModelSummary } from "../types/mod
 // Turns an IFC file into a small 3D model for the browser:
 //   1. read the floors (IfcBuildingStorey) and every element's shape
 //   2. put each element on its floor and give it a part (structure, walls, frames, ...)
-//   3. reduce the number of triangles and pack everything into one compressed file
+//   3. reduce the number of triangles and pack everything into one compressed file per building
 //
 // File layout (gzip): [header length: uint32][header: JSON][numbers used by the header's meshes]
 
@@ -23,6 +23,7 @@ interface Element {
     pieces: { geometry: number; matrix: number[]; color: number[] }[];
     lo: Vec3; hi: Vec3;
 }
+type Shapes = Map<number, { points: Float32Array; index: Uint32Array; uses: number; exact: boolean }>;
 
 const STRUCTURE = /^IFC(SLAB|COLUMN|BEAM|FOOTING|PILE|STAIR|RAMP|ROOF|REINFORCING|TENDON|MEMBER)/;
 const WATER = /^IFC(FLOW|SANITARY|PIPE|PUMP|TANK|VALVE|WASTE|BOILER|DUCT|FAN|AIR|HEAT|COIL|CHILLER|FIRE)/;
@@ -79,11 +80,12 @@ function siPrefix(prefix?: string): number {
     return prefix === "MILLI" ? 0.001 : prefix === "CENTI" ? 0.01 : prefix === "DECI" ? 0.1 : 1;
 }
 
-function readStoreys(api: WebIFC.IfcAPI, model: number): Storey[] {
+function readStoreys(api: WebIFC.IfcAPI, model: number, wanted: (storey: number) => boolean): Storey[] {
     const unit = lengthUnit(api, model);
     const ids = api.GetLineIDsWithType(model, WebIFC.IFCBUILDINGSTOREY);
     const storeys: Storey[] = [];
     for (let i = 0; i < ids.size(); i++) {
+        if (!wanted(ids.get(i))) continue;
         const line = api.GetLine(model, ids.get(i));
         const elevation = Number(line.Elevation?.value ?? 0) * unit;
         let y = elevation;
@@ -128,17 +130,48 @@ function cut(points: number[], height: number, above: boolean): number[] {
     return out;
 }
 
-function readShapes(api: WebIFC.IfcAPI, model: number) {
+/** What each element, storey, ... is part of. */
+function readParents(api: WebIFC.IfcAPI, model: number): Map<number, number> {
     const parents = new Map<number, number>();
+    const places = api.GetLineIDsWithType(model, WebIFC.IFCRELCONTAINEDINSPATIALSTRUCTURE);
+    for (let i = 0; i < places.size(); i++) {
+        const line = api.GetLine(model, places.get(i));
+        for (const child of line.RelatedElements) parents.set(child.value, line.RelatingStructure.value);
+    }
     const groups = api.GetLineIDsWithType(model, WebIFC.IFCRELAGGREGATES);
     for (let i = 0; i < groups.size(); i++) {
         const line = api.GetLine(model, groups.get(i));
         for (const child of line.RelatedObjects) parents.set(child.value, line.RelatingObject.value);
     }
+    return parents;
+}
+
+/** The buildings (IfcBuilding) in the file, and a way to find the building of any element. */
+function readBuildings(api: WebIFC.IfcAPI, model: number, parents: Map<number, number>) {
+    const buildings = new Map<number, string>();
+    const ids = api.GetLineIDsWithType(model, WebIFC.IFCBUILDING);
+    for (let i = 0; i < ids.size(); i++) {
+        const line = api.GetLine(model, ids.get(i));
+        const names = [line.LongName?.value, line.Name?.value].map((n) => String(n ?? "").trim());
+        // Many programs write a filler instead of a name.
+        buildings.set(ids.get(i), names.find((n) => /[\p{L}\p{N}]/u.test(n) && !/^((building|project)( name| number)?|default( building)?|unnamed|undefined|none|null|gebäude|bina|-|\d+)$/i.test(n.replace(/[^\p{L}\p{N}]+/gu, " ").trim())) ?? "");
+    }
+    const buildingOf = (id: number): number | undefined => {
+        let at: number | undefined = id;
+        for (let depth = 0; at !== undefined && depth < 30; depth++) {
+            if (buildings.has(at)) return at;
+            at = parents.get(at);
+        }
+        return undefined;
+    };
+    return { buildings, buildingOf };
+}
+
+function readShapes(api: WebIFC.IfcAPI, model: number, parents: Map<number, number>) {
     const typeName = (id: number) => api.GetNameFromTypeCode(api.GetLineType(model, id)) ?? "";
 
     const elements: Element[] = [];
-    const shapes = new Map<number, { points: Float32Array; index: Uint32Array; uses: number; exact: boolean }>();
+    const shapes: Shapes = new Map();
     api.StreamAllMeshes(model, (mesh) => {
         const type = typeName(mesh.expressID);
         if (/^IFC(SPACE|OPENING|ANNOTATION|GRID|VIRTUAL)/i.test(type)) return;
@@ -191,7 +224,7 @@ function readShapes(api: WebIFC.IfcAPI, model: number) {
 }
 
 /** Finds the largest number of triangles each shape may keep, then simplifies the shapes that have more. */
-function simplifyShapes(shapes: Map<number, { points: Float32Array; index: Uint32Array; uses: number; exact: boolean }>) {
+function simplifyShapes(shapes: Shapes) {
     const list = [...shapes.values()];
     const total = (cap: number) => list.reduce((sum, s) => sum + s.uses * Math.min(s.index.length / 3, cap), 0);
     let cap = 20_000;
@@ -207,7 +240,8 @@ function simplifyShapes(shapes: Map<number, { points: Float32Array; index: Uint3
     }
 }
 
-export async function convertIfc(file: Uint8Array): Promise<ConvertedModel> {
+/** `split`: one model for each building in the file. Otherwise the whole file is one building. */
+export async function convertIfc(file: Uint8Array, split = false): Promise<ConvertedModel[]> {
     const api = new WebIFC.IfcAPI();
     await api.Init();
     await MeshoptSimplifier.ready;
@@ -215,18 +249,48 @@ export async function convertIfc(file: Uint8Array): Promise<ConvertedModel> {
 
     const model = api.OpenModel(file, { COORDINATE_TO_ORIGIN: false });
     if (model < 0) throw new Error("NOT_IFC");
-    const storeys = readStoreys(api, model);
-    const { elements, shapes } = readShapes(api, model);
-    api.CloseModel(model);
-    if (!elements.some((e) => e.part !== "site")) throw new Error("NO_GEOMETRY");
+    const parents = readParents(api, model);
+    const { buildings, buildingOf } = readBuildings(api, model, parents);
+    const { elements, shapes } = readShapes(api, model, parents);
+    const real = (list: Element[]) => list.some((e) => e.part !== "site" && e.part !== "surroundings");
+    if (!real(elements)) throw new Error("NO_GEOMETRY");
     simplifyShapes(shapes);
 
-    // The building itself = where its doors and windows are. Anything far from them is a neighbour.
+    const site = elements.filter((e) => e.part === "site");
+    const groups = [...buildings].map(([id, name]) => ({
+        name,
+        elements: elements.filter((e) => e.part !== "site" && buildingOf(e.id) === id),
+        storeys: readStoreys(api, model, (storey) => buildingOf(storey) === id),
+    })).filter((group) => real(group.elements));
+
+    const result = split && groups.length > 1
+        ? groups.map((group) => packBuilding(group.name, [...group.elements, ...site], group.storeys, shapes))
+        : [packBuilding(groups.length === 1 ? groups[0].name : "", elements, readStoreys(api, model, () => true), shapes)];
+    api.CloseModel(model);
+    return result;
+}
+
+function packBuilding(name: string, elements: Element[], storeys: Storey[], shapes: Shapes): ConvertedModel {
+    // Parts can become "surroundings" below; the list may be shared with other buildings.
+    elements = elements.map((e) => ({ ...e }));
+
+    // The building itself: start where its doors and windows are, then add every wall, slab, ...
+    // that touches it. What stays apart is a neighbour.
     const openings = elements.filter((e) => e.part === "frames");
     const core = openings.length >= 4 ? openings : elements.filter((e) => e.part !== "site");
     const lo: Vec3 = [Infinity, Infinity, Infinity];
     const hi: Vec3 = [-Infinity, -Infinity, -Infinity];
-    for (const e of core) for (let j = 0; j < 3; j++) { lo[j] = Math.min(lo[j], e.lo[j]); hi[j] = Math.max(hi[j], e.hi[j]); }
+    const include = (e: Element) => { for (let j = 0; j < 3; j++) { lo[j] = Math.min(lo[j], e.lo[j]); hi[j] = Math.max(hi[j], e.hi[j]); } };
+    core.forEach(include);
+    let rest = elements.filter((e) => e.part === "walls" || e.part === "structure" || e.part === "facades");
+    for (let before = -1; before !== rest.length;) {
+        before = rest.length;
+        rest = rest.filter((e) => {
+            const apart = [0, 2].some((j) => e.lo[j] > hi[j] + 1 || e.hi[j] < lo[j] - 1);
+            if (!apart) include(e);
+            return apart;
+        });
+    }
     const outside = (e: Element, margin: number) => [0, 2].some((j) => {
         const middle = (e.lo[j] + e.hi[j]) / 2;
         return middle < lo[j] - margin || middle > hi[j] + margin;
@@ -391,5 +455,5 @@ export async function convertIfc(file: Uint8Array): Promise<ConvertedModel> {
     const length = Buffer.alloc(4);
     const padded = Buffer.concat([header, Buffer.alloc((4 - (header.length % 4)) % 4, 32)]);
     length.writeUInt32LE(padded.length);
-    return { data: gzipSync(Buffer.concat([length, padded, ...chunks]), { level: 9 }), summary };
+    return { name, data: gzipSync(Buffer.concat([length, padded, ...chunks]), { level: 9 }), summary };
 }

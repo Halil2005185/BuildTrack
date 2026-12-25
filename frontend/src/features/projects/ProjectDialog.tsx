@@ -1,9 +1,12 @@
 import { useState, type FormEvent } from 'react';
-import type { Project } from '../../types/project';
+import type { CreateProjectInput, Project } from '../../types/project';
+import { IfcFileField } from '../../components/ui/IfcFileField';
 import { Modal } from '../../components/ui/Modal';
 import { getErrorMessage } from '../../api/client';
 import { useCreateProject, useUpdateProject } from '../../hooks/useProjects';
+import { useImportBuildings } from '../../hooks/useModels';
 import { todayInput } from '../../utils/format';
+import { ifcFileProblem } from '../../utils/ifcFile';
 
 interface ProjectDialogProps {
   project?: Project;
@@ -24,7 +27,40 @@ export function ProjectDialog({ project, onClose, onSaved }: ProjectDialogProps)
   const [error, setError] = useState('');
   const createProject = useCreateProject();
   const updateProject = useUpdateProject(project?.id ?? '');
-  const isPending = createProject.isPending || updateProject.isPending;
+  // New project only: an IFC file adds the buildings and floors by itself.
+  const importBuildings = useImportBuildings();
+  const [file, setFile] = useState<File | null>(null);
+  const [percent, setPercent] = useState(0);
+  const [created, setCreated] = useState<Project | null>(null);   // the project is saved, but its file failed
+  const isPending = createProject.isPending || updateProject.isPending || importBuildings.isPending;
+
+  function finish(saved: Project) {
+    onSaved?.(saved);
+    onClose();
+  }
+
+  function close() {
+    if (importBuildings.isPending) return;
+    if (created) finish(created);
+    else onClose();
+  }
+
+  function chooseFile(chosen: File | null) {
+    const problem = chosen ? ifcFileProblem(chosen) : '';
+    setError(problem);
+    setFile(problem ? null : chosen);
+  }
+
+  // Creates the project (once), then adds the buildings of the file, if there is one.
+  async function createWithFile(values: CreateProjectInput) {
+    const saved = created ?? await createProject.mutateAsync(values);
+    if (file) {
+      setCreated(saved);
+      setPercent(0);
+      await importBuildings.mutateAsync({ projectId: saved.id, file, onProgress: setPercent });
+    }
+    finish(saved);
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -44,25 +80,47 @@ export function ProjectDialog({ project, onClose, onSaved }: ProjectDialogProps)
       ...(ownerEmail.trim() ? { ownerEmail: ownerEmail.trim() } : {}),
     };
     try {
-      const saved = project
-        ? await updateProject.mutateAsync(values)
-        : await createProject.mutateAsync(values);
-      onSaved?.(saved);
-      onClose();
+      if (project) finish(await updateProject.mutateAsync(values));
+      else await createWithFile(values);
     } catch (caught) {
       setError(getErrorMessage(caught));
     }
   }
 
+  const submitLabel = importBuildings.isPending
+    ? percent < 100 ? `Uploading ${percent}%` : 'Reading the buildings…'
+    : isPending ? 'Saving…'
+      : project ? 'Save changes'
+        : created ? file ? 'Try the file again' : 'Continue without a file'
+          : 'Create project';
+
+  // The project exists already: only the file is left.
+  if (created) {
+    return (
+      <Modal title={`New project · ${created.name}`} onClose={close} onSubmit={submit} submitLabel={submitLabel} submitDisabled={isPending}>
+        <div className="flex flex-col gap-3.5">
+          <IfcFileField label="IFC file" hint="Or continue and add the buildings yourself" file={file} disabled={isPending} onChange={chooseFile} />
+          {importBuildings.isPending && <p className="m-0 text-xs text-muted" role="status">The project is saved. A big file can take a minute.</p>}
+          {error && <p className="m-0 text-xs text-danger" role="alert">The project is saved, but its buildings were not added. {error}</p>}
+        </div>
+      </Modal>
+    );
+  }
+
   return (
     <Modal
       title={project ? 'Edit project' : 'New project'}
-      onClose={onClose}
+      onClose={close}
       onSubmit={submit}
-      submitLabel={isPending ? 'Saving…' : project ? 'Save changes' : 'Create project'}
+      submitLabel={submitLabel}
       submitDisabled={isPending}
     >
       <div className="grid grid-cols-2 gap-3.5 max-sm:grid-cols-1">
+        {!project && (
+          <div className="col-span-full max-sm:col-auto">
+            <IfcFileField label="IFC file of the site (optional)" hint="Adds the buildings, floors and 3D model for you" file={file} disabled={isPending} onChange={chooseFile} />
+          </div>
+        )}
         <label className={`col-span-full max-sm:col-auto ${fieldClass}`}>
           <span>Project name</span>
           <input autoFocus required minLength={2} value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. North Tower" />

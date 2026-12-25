@@ -1,5 +1,6 @@
 import { api } from "./client";
 import type { BuildingModel } from "../types/model";
+import type { Building } from "../types/stage";
 
 const base = (projectId: string) => `/projects/${projectId}/models`;
 
@@ -13,6 +14,16 @@ export async function getModels(projectId: string) {
 export async function getModelFile(projectId: string, buildingId: string) {
     const res = await api.get<ArrayBuffer>(`${base(projectId)}/${buildingId}`, { responseType: "arraybuffer" });
     return res.data;
+}
+
+// POST /models: adds the buildings found in an IFC file, with their floors and 3D models
+export async function importBuildings(projectId: string, file: File, onProgress: (percent: number) => void) {
+    const res = await api.post<{ buildings: Building[] }>(base(projectId), file, {
+        params: { fileName: file.name },
+        headers: { "Content-Type": "application/octet-stream" },
+        onUploadProgress: (event) => onProgress(event.total ? Math.round((event.loaded / event.total) * 100) : 0),
+    });
+    return res.data.buildings;
 }
 
 // PUT /models/:buildingId: upload an IFC file (replaces the old model)

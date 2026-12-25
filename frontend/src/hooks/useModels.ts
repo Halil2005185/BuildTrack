@@ -29,6 +29,21 @@ export function useModelFiles(projectId: string | undefined, models: BuildingMod
     });
 }
 
+/** Adds the buildings of an IFC file to a site. The project id is given later, because the project may be new. */
+export function useImportBuildings() {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: (v: { projectId: string; file: File; onProgress: (percent: number) => void }) =>
+            modelsApi.importBuildings(v.projectId, v.file, v.onProgress),
+        onSuccess: (_, { projectId }) => {
+            // prefix match: also the stages, models and health of the project
+            qc.invalidateQueries({ queryKey: queryKeys.project(projectId) });
+            qc.invalidateQueries({ queryKey: queryKeys.projects, exact: true });
+            qc.invalidateQueries({ queryKey: queryKeys.dashboard });
+        },
+    });
+}
+
 export function useUploadModel(projectId: string) {
     const qc = useQueryClient();
     return useMutation({
