@@ -1,13 +1,12 @@
 import { fork } from "child_process";
 import { randomUUID } from "crypto";
-import { createWriteStream } from "fs";
 import { mkdtemp, open, readFile, rm } from "fs/promises";
 import { tmpdir } from "os";
 import path from "path";
-import { Readable, Transform } from "stream";
-import { pipeline } from "stream/promises";
+import { Readable } from "stream";
 import { fileURLToPath } from "url";
 import { AppError } from "../utils/AppError";
+import { receiveFile } from "../utils/receiveFile";
 import { TokenPayload } from "../utils/jwt";
 import { ConvertedModel } from "../types/model.types";
 import { withTransaction } from "../config/db";
@@ -29,24 +28,11 @@ async function getEditableProject(user: TokenPayload, projectId: string) {
     return project;
 }
 
-async function getEditableBuilding(user: TokenPayload, projectId: string, buildingId: string) {
+export async function getEditableBuilding(user: TokenPayload, projectId: string, buildingId: string) {
     await getEditableProject(user, projectId);
     const building = await buildingRepo.findBuilding(projectId, buildingId);
     if (!building) throw new AppError("Building not found", 404);
     return building;
-}
-
-// Saves the request body to a file, and stops when it gets too big.
-async function receive(body: Readable, file: string) {
-    let size = 0;
-    const limit = new Transform({
-        transform(chunk: Buffer, _encoding, done) {
-            size += chunk.length;
-            if (size > MAX_FILE_MB * 1024 * 1024) done(new AppError(`The file is too big (${MAX_FILE_MB} MB at most)`, 413));
-            else done(null, chunk);
-        },
-    });
-    await pipeline(body, limit, createWriteStream(file));
 }
 
 async function isIfc(file: string): Promise<boolean> {
@@ -93,7 +79,7 @@ async function readIfc(body: Readable, mode: Mode): Promise<ConvertedModel[]> {
     const folder = await mkdtemp(path.join(tmpdir(), "buildtrack-ifc-"));
     try {
         const input = path.join(folder, "model.ifc");
-        await receive(body, input);
+        await receiveFile(body, input, MAX_FILE_MB);
         if (!(await isIfc(input))) throw new AppError("This is not an IFC file", 422);
         const found = await convert(input, folder, mode);
         return await Promise.all(found.map(async (model, i) => ({ ...model, data: await readFile(path.join(folder, `${i}.bin`)) })));

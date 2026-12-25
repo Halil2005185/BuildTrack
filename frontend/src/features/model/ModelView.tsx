@@ -10,17 +10,19 @@ interface ModelViewProps {
   surroundings: boolean;
   onOpenBuilding: (id: string) => void;
   onPick: (element: PickedElement | null) => void;
+  /** A GLB file that this browser can't show. */
+  onDesignProblem: (message: string) => void;
 }
 
 // The 3D canvas. The drawing itself is in viewer/Viewer.ts.
-export function ModelView({ buildings, openId, openLevel, surroundings, onOpenBuilding, onPick }: ModelViewProps) {
+export function ModelView({ buildings, openId, openLevel, surroundings, onOpenBuilding, onPick, onDesignProblem }: ModelViewProps) {
   const host = useRef<HTMLDivElement>(null);
-  const events = useRef({ onOpenBuilding, onPick });
+  const events = useRef({ onOpenBuilding, onPick, onDesignProblem });
   const [viewer, setViewer] = useState<Viewer | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    events.current = { onOpenBuilding, onPick };
+    events.current = { onOpenBuilding, onPick, onDesignProblem };
   });
 
   useEffect(() => {
@@ -31,6 +33,7 @@ export function ModelView({ buildings, openId, openLevel, surroundings, onOpenBu
         created = new Viewer(host.current!, {
           onOpenBuilding: (id) => events.current.onOpenBuilding(id),
           onPick: (element) => events.current.onPick(element),
+          onDesignProblem: (message) => events.current.onDesignProblem(message),
         });
         setViewer(created);
       } catch (error) {

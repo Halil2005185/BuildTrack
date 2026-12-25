@@ -23,3 +23,11 @@ export interface BuildingModel {
   summary: ModelSummary;
   created_at: string;
 }
+
+/** A realistic design (GLB file) of a building. */
+export interface BuildingDesign {
+  building_id: string;
+  file_name: string;
+  size: number;   // bytes
+  created_at: string;
+}

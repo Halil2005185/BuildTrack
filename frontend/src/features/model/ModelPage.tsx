@@ -10,6 +10,7 @@ import { Panel } from '../../components/ui/Panel';
 import { ErrorState, LoadingState } from '../../components/ui/QueryState';
 import { useCanEdit } from '../../hooks/useCanEdit';
 import { useDeleteModel, useModelFiles, useModels, useUploadModel } from '../../hooks/useModels';
+import { useDesignFiles, useDesigns } from '../../hooks/useDesigns';
 import { useProject } from '../../hooks/useProjects';
 import { useStages, useUpdateBuilding } from '../../hooks/useStages';
 import type { BuildingModel } from '../../types/model';
@@ -17,6 +18,7 @@ import type { Project } from '../../types/project';
 import type { Building, Stage } from '../../types/stage';
 import { buildingProgress, floorLabel, floorRange } from '../../utils/floors';
 import { ifcFileProblem } from '../../utils/ifcFile';
+import { DesignFile } from './DesignFile';
 import { ModelView } from './ModelView';
 import { floorProgress, progressLook, showFinished, stageTypeOf } from './progress';
 import { simpleModel } from './viewer/simpleModel';
@@ -77,6 +79,11 @@ function SiteModel({ project, buildings, stages, models }: { project: Project; b
   const [picked, setPicked] = useState<PickedElement | null>(null);
   const [day, setDay] = useState<number | null>(null);   // null = today
 
+  const designs = useDesigns(project.id);
+  const designList = useMemo(() => designs.data ?? [], [designs.data]);
+  const designFiles = useDesignFiles(project.id, designList, mode === 'finished');
+  const [designProblem, setDesignProblem] = useState('');
+
   // The timeline goes from the first finished floor (or the start of the project) to today.
   const today = toDay(new Date().toISOString());
   const firstDay = useMemo(() => {
@@ -94,9 +101,10 @@ function SiteModel({ project, buildings, stages, models }: { project: Project; b
       data: file ?? plainModel(building.floors, building.basements),
       siteId: file && models[at].summary.siteId,
       place: file && models[at].summary.place,
+      design: mode === 'finished' ? designFiles.files[designList.findIndex((d) => d.building_id === building.id)] : undefined,
       look: mode === 'finished' ? showFinished : progressLook(building, stages, day === null ? undefined : fromDay(day)),
     };
-  }), [buildings, stages, models, files.files, mode, day]);
+  }), [buildings, stages, models, files.files, mode, day, designList, designFiles.files]);
 
   const open = buildings.find((b) => b.id === openId) ?? null;
   const openModel = models.find((m) => m.building_id === openId);
@@ -157,11 +165,13 @@ function SiteModel({ project, buildings, stages, models }: { project: Project; b
                 surroundings={surroundings}
                 onOpenBuilding={openBuilding}
                 onPick={setPicked}
+                onDesignProblem={setDesignProblem}
               />
-              {files.isLoading && <p className="pointer-events-none absolute top-3 left-3 m-0 rounded-md bg-surface px-3 py-2 text-xs text-muted" role="status">Loading the 3D models…</p>}
+              {(files.isLoading || designFiles.isLoading) && <p className="pointer-events-none absolute top-3 left-3 m-0 rounded-md bg-surface px-3 py-2 text-xs text-muted" role="status">Loading the 3D models…</p>}
               {picked && open && <PickedCard picked={picked} building={open} stages={stages} onClose={() => setPicked(null)} />}
             </div>
             {files.error && <p className="mt-2 mb-0 text-xs text-danger" role="alert">A 3D model could not be loaded: {getErrorMessage(files.error)}</p>}
+            {(designFiles.error || designProblem) && <p className="mt-2 mb-0 text-xs text-danger" role="alert">{designProblem || `A realistic design could not be loaded: ${getErrorMessage(designFiles.error)}`}</p>}
             {mode === 'progress' && (
               <>
                 <Timeline first={firstDay} today={today} day={day} onChange={setDay} />
@@ -188,6 +198,10 @@ function SiteModel({ project, buildings, stages, models }: { project: Project; b
                   </ul>
                 </section>
                 <ModelFile key={open.id} project={project} building={open} model={openModel} canEdit={canEdit} />
+                {canEdit && (
+                  <DesignFile key={`${open.id}-design`} projectId={project.id} building={open} design={designList.find((d) => d.building_id === open.id)}
+                    loadError={designs.error} onUploaded={() => { setDesignProblem(''); setMode('finished'); }} />
+                )}
               </>
             ) : (
               <section>

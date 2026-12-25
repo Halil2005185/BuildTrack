@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { ModelPart } from '../../../types/model';
 import type { Look, LookOf } from '../progress';
 import type { ModelData, ModelLevel } from './modelData';
@@ -14,6 +17,8 @@ export interface ViewerBuilding {
   /** Buildings of the same site keep their real places. */
   siteId?: string;
   place?: [number, number, number];
+  /** A GLB file, shown instead of the model. */
+  design?: ArrayBuffer;
 }
 
 export interface PickedElement {
@@ -26,6 +31,7 @@ export interface PickedElement {
 interface ViewerEvents {
   onOpenBuilding: (id: string) => void;
   onPick: (element: PickedElement | null) => void;
+  onDesignProblem: (message: string) => void;
 }
 
 interface Placed {
@@ -37,6 +43,15 @@ interface Placed {
   label: HTMLButtonElement;
   siteId?: string;
   place?: [number, number, number];
+  design?: Design;
+}
+
+/** A GLB file: `scene` is empty until it is read. */
+interface Design {
+  file: ArrayBuffer;
+  scene?: THREE.Group;
+  box: THREE.Box3;
+  cut: THREE.Plane;   // hides what is above the open floor
 }
 
 const GAP = 14;   // metres between buildings
@@ -61,6 +76,7 @@ export class Viewer {
   private readonly glass: THREE.Material;
   private readonly highlight: THREE.Mesh;
 
+  private environment: THREE.Texture | null = null;
   private openId: string | null = null;
   private openLevel: number | null = null;
   private surroundings = true;
@@ -78,6 +94,7 @@ export class Viewer {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.localClippingEnabled = true;
     const canvas = this.renderer.domElement;
     canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;cursor:grab';
     this.labels.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none';
@@ -143,6 +160,7 @@ export class Viewer {
     this.ground.geometry.dispose();
     this.highlight.geometry.dispose();
     for (const material of [...Object.values(this.looks), this.objects, this.glass, this.ground.material as THREE.Material, this.highlight.material as THREE.Material]) material.dispose();
+    this.environment?.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.labels.remove();
@@ -157,6 +175,7 @@ export class Viewer {
       if (placed && (placed.data !== building.data || placed.siteId !== building.siteId)) { this.remove(building.id); placed = undefined; }
       if (!placed) { placed = this.add(building); moved = true; }
       placed.look = building.look;
+      if (placed.design?.file !== building.design) this.setDesign(placed, building);
       const [name, note] = placed.label.children;
       name.textContent = building.name;
       note.textContent = building.note;
@@ -233,9 +252,68 @@ export class Viewer {
     const placed = this.buildings.get(id);
     if (!placed) return;
     for (const { mesh } of placed.meshes) mesh.geometry.dispose();
+    this.removeDesign(placed);
     this.scene.remove(placed.group);
     placed.label.remove();
     this.buildings.delete(id);
+  }
+
+  // ---------- realistic designs (GLB files) ----------
+
+  private setDesign(placed: Placed, { name, design: file }: ViewerBuilding) {
+    this.removeDesign(placed);
+    if (!file) return;
+    const design: Design = { file, box: new THREE.Box3(), cut: new THREE.Plane(new THREE.Vector3(0, -1, 0), Infinity) };
+    placed.design = design;
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(file.slice(0), '').then(({ scene }) => {
+      if (placed.design !== design) return freeDesign(scene);   // replaced or closed meanwhile
+      this.fitDesign(design, scene, placed.size);
+      placed.group.add(scene);
+      design.scene = scene;
+      this.refresh();
+      this.flyHome();
+    }).catch((error: unknown) => {
+      console.error(error);
+      if (placed.design === design) this.events.onDesignProblem(`The design of ${name} could not be shown. Try exporting it again as glTF Binary (.glb).`);
+    });
+  }
+
+  private removeDesign(placed: Placed) {
+    if (placed.design?.scene) {
+      placed.group.remove(placed.design.scene);
+      freeDesign(placed.design.scene);
+    }
+    placed.design = undefined;
+  }
+
+  // Puts the design where the building stands. Files made in centimetres or millimetres are made smaller.
+  private fitDesign(design: Design, scene: THREE.Group, building: THREE.Box3) {
+    const extent = new THREE.Box3().setFromObject(scene).getSize(new THREE.Vector3());
+    const largest = Math.max(extent.x, extent.y, extent.z);
+    if (largest > 1500) scene.scale.multiplyScalar(largest > 15000 ? 0.001 : 0.01);
+    scene.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(scene);
+    const from = box.getCenter(new THREE.Vector3());
+    const to = building.getCenter(new THREE.Vector3());
+    // A file with its own ground level at 0 (it has something below 0) keeps it.
+    const move = new THREE.Vector3(to.x - from.x, box.min.y < 0 && box.max.y > 0 ? 0 : -box.min.y, to.z - from.z);
+    scene.position.add(move);
+    design.box = box.translate(move);
+
+    this.environment ??= roomLight(this.renderer);
+    scene.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      object.castShadow = object.receiveShadow = true;
+      for (const material of materialsOf(object)) {
+        material.clippingPlanes = [design.cut];
+        if (material instanceof THREE.MeshStandardMaterial) { material.envMap = this.environment; material.envMapIntensity = 0.45; }
+      }
+    });
+  }
+
+  /** The box of what is shown now: the design if there is one, or the model. */
+  private boxOf(placed: Placed): THREE.Box3 {
+    return placed.design?.scene ? placed.design.box : placed.size;
   }
 
   // Rows of blocks. A block is one building, or all buildings that came from one site file:
@@ -282,6 +360,8 @@ export class Viewer {
       // The rest of the same site is the surroundings of the open building.
       const beside = !open && !!opened?.siteId && opened.siteId === placed.siteId && this.surroundings && aboveGround;
       placed.group.visible = this.openId === null || open || beside;
+      const design = placed.design?.scene ? placed.design : undefined;
+      if (design) this.cutDesign(placed, design, open ? this.openLevel : null);
       for (const { mesh, index } of placed.meshes) {
         const data = placed.data.meshes[index];
         if (data.level < 0) {
@@ -292,7 +372,7 @@ export class Viewer {
         }
         const look = placed.look(placed.data.levels[data.level], data.part);
         const cutAway = (beside && this.openLevel !== null) || open && this.openLevel !== null && (data.level > this.openLevel || (data.level === this.openLevel && data.part === 'ceilings'));
-        mesh.visible = look !== 'hidden' && !cutAway && !(data.glass && look === 'planned');
+        mesh.visible = !design && look !== 'hidden' && !cutAway && !(data.glass && look === 'planned');
         mesh.material = look === 'planned' ? this.looks.planned : data.glass ? this.glass : look === 'finished' && !SOLID.has(data.part) ? this.objects : this.looks[look === 'hidden' ? 'finished' : look];
         mesh.castShadow = look !== 'planned' && !data.glass;
       }
@@ -301,6 +381,16 @@ export class Viewer {
     const levels = this.openId ? this.buildings.get(this.openId)?.data.levels : undefined;
     this.ground.visible = !(levels && this.openLevel !== null && levels[this.openLevel].y < -0.1);
     this.lightUp();
+  }
+
+  private cutDesign(placed: Placed, design: Design, level: number | null) {
+    const y = placed.group.position.y;
+    if (level === null) { design.cut.constant = 1e6; return; }
+    const { levels, summary } = placed.data;
+    const next = levels[level + 1]?.y ?? design.box.max.y;
+    // Without an IFC file the real floor heights are not known: share the height of the design equally.
+    const top = summary.elements > 0 ? next : design.box.max.y * Math.min(1, ((levels[level].floor ?? 0) + 1) / Math.max(1, summary.floors));
+    design.cut.constant = y + top - 0.35;
   }
 
   // Fits the sun's shadow around what is visible.
@@ -320,7 +410,7 @@ export class Viewer {
   private visibleBox(): THREE.Box3 {
     const box = new THREE.Box3();
     for (const placed of this.buildings.values()) {
-      if (placed.group.visible && (this.openId === null || this.buildings.get(this.openId) === placed)) box.union(placed.size.clone().translate(placed.group.position));
+      if (placed.group.visible && (this.openId === null || this.buildings.get(this.openId) === placed)) box.union(this.boxOf(placed).clone().translate(placed.group.position));
     }
     if (box.isEmpty()) box.set(new THREE.Vector3(-20, 0, -20), new THREE.Vector3(20, 10, 20));
     return box;
@@ -385,7 +475,7 @@ export class Viewer {
     const mouse = new THREE.Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, 1 - ((event.clientY - rect.top) / rect.height) * 2);
     const ray = new THREE.Raycaster();
     ray.setFromCamera(mouse, this.camera);
-    const targets: THREE.Mesh[] = [];
+    const targets: THREE.Object3D[] = [];
     const owner = new Map<THREE.Object3D, { id: string; placed: Placed; index: number }>();
     for (const [id, placed] of this.buildings) {
       if (!placed.group.visible) continue;
@@ -397,6 +487,12 @@ export class Viewer {
     }
     const hit = ray.intersectObjects(targets, false)[0];
     this.clearPick();
+    // A design has no separate elements; clicking it only opens the building.
+    for (const [id, placed] of this.buildings) {
+      if (id === this.openId || !placed.group.visible || !placed.design?.scene) continue;
+      const near = ray.intersectObject(placed.design.scene, true)[0];
+      if (near && (!hit || near.distance < hit.distance)) return this.events.onOpenBuilding(id);
+    }
     if (!hit?.face) return this.events.onPick(null);
     const { id, placed, index } = owner.get(hit.object)!;
     if (this.openId !== id) return placed.data.meshes[index].level >= 0 ? this.events.onOpenBuilding(id) : this.events.onPick(null);
@@ -458,7 +554,8 @@ export class Viewer {
       const show = this.openId === null;
       placed.label.style.visibility = show ? 'visible' : 'hidden';
       if (!show) continue;
-      const top = placed.size.getCenter(new THREE.Vector3()).setY(placed.size.max.y + 1.5).add(placed.group.position).project(this.camera);
+      const box = this.boxOf(placed);
+      const top = box.getCenter(new THREE.Vector3()).setY(box.max.y + 1.5).add(placed.group.position).project(this.camera);
       const x = Math.min(width - placed.label.offsetWidth - 4, Math.max(4, (top.x * 0.5 + 0.5) * width - placed.label.offsetWidth / 2));
       let y = Math.min(height - placed.label.offsetHeight - 4, Math.max(4, (0.5 - top.y * 0.5) * height - placed.label.offsetHeight));
       // Labels don't cover each other: move up until there is room.
@@ -473,6 +570,29 @@ export class Viewer {
       placed.label.style.transform = `translate(${x}px, ${y}px)`;
     }
   }
+}
+
+function materialsOf(mesh: THREE.Mesh): THREE.Material[] {
+  return Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+}
+
+function freeDesign(scene: THREE.Object3D) {
+  scene.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    object.geometry.dispose();
+    for (const material of materialsOf(object)) {
+      for (const value of Object.values(material)) if (value instanceof THREE.Texture && value.userData.mimeType) value.dispose();
+      material.dispose();
+    }
+  });
+}
+
+/** Soft light from all sides, so that metal and glass have something to reflect. */
+function roomLight(renderer: THREE.WebGLRenderer): THREE.Texture {
+  const generator = new THREE.PMREMGenerator(renderer);
+  const texture = generator.fromScene(new RoomEnvironment(), 0.04).texture;
+  generator.dispose();
+  return texture;
 }
 
 /** A matt surface; the inside of a cut wall is drawn dark. */
