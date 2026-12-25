@@ -1,7 +1,7 @@
 import { AppError } from "../utils/AppError";
 import { TokenPayload } from "../utils/jwt";
 import { Report } from "../types/report.types";
-import { getProject, canRecordWork } from "./project.service";
+import { getProject, canWriteReports } from "./project.service";
 import * as reportRepo from "../repositories/report.repository";
 import { CreateReportInput, UpdateReportInput } from "../validators/report.validator";
 
@@ -40,7 +40,7 @@ export async function listReports(user: TokenPayload, projectId: string) {
 
 export async function createReport(user: TokenPayload, projectId: string, data: CreateReportInput) {
     const project = await getProject(user, projectId);
-    if (!canRecordWork(user, project)) {
+    if (!canWriteReports(user, project)) {
         throw new AppError("You do not have permission to write reports for this project", 403);
     }
 

@@ -22,6 +22,7 @@ export interface HelpTopic {
 
 const MANAGERS: UserRole[] = ['COMPANY_ADMIN', 'ENGINEER'];
 const WORKERS: UserRole[] = ['COMPANY_ADMIN', 'ENGINEER', 'EMPLOYEE'];
+const REPORT_WRITERS: UserRole[] = ['COMPANY_ADMIN', 'ENGINEER', 'OWNER'];
 const COMPANY_ADMIN: UserRole[] = ['COMPANY_ADMIN'];
 const PLATFORM_ADMIN: UserRole[] = ['ADMIN'];
 
@@ -141,7 +142,7 @@ export const helpTopics: HelpTopic[] = [
       'Open the project’s “Project management” page and click “Edit project”.',
       'Write the client’s email in “Owner email”, then save.',
     ],
-    note: 'The client can then log in and read this project, but not change it.',
+    note: 'The client can then log in, see this project and write reports on it, but not change it.',
     views: ['overview', 'team'],
     roles: MANAGERS,
   },
@@ -257,11 +258,11 @@ export const helpTopics: HelpTopic[] = [
     steps: [
       'Open “Reports”.',
       'Fill in the date, title, stage and text.',
-      'Click “Publish report”. The project’s owner can read it on the same page.',
+      'Click “Publish report”. Everyone who can open the project can read it on the same page.',
     ],
     note: 'You can delete your own reports.',
     views: ['reports'],
-    roles: WORKERS,
+    roles: REPORT_WRITERS,
   },
   {
     id: 'cpi-spi',
@@ -306,9 +307,9 @@ export const helpTopics: HelpTopic[] = [
     keywords: 'permission permissions rights access admin engineer employee owner allowed cannot see button missing',
     steps: [
       'Company admin: everything, and the accounts in “Team”.',
-      'Engineer: projects, buildings, stages, estimation and 3D files.',
-      'Employee: ticks floors, records costs and writes reports.',
-      'Owner (the client): reads their own projects.',
+      'Engineer: projects, buildings, stages, estimation, 3D files and reports.',
+      'Employee: ticks floors, records costs and reads reports.',
+      'Owner (the client): sees their own projects and can write reports on them.',
     ],
     note: 'If a button is missing, your role can’t use it.',
     views: ['team', 'overview'],

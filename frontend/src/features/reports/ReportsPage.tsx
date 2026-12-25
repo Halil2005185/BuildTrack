@@ -7,7 +7,7 @@ import { Panel } from '../../components/ui/Panel';
 import { ErrorState, LoadingState } from '../../components/ui/QueryState';
 import { getErrorMessage } from '../../api/client';
 import { useLayout } from '../../app/layoutContext';
-import { useCanRecordWork } from '../../hooks/useCanEdit';
+import { useCanWriteReports } from '../../hooks/useCanEdit';
 import { useProject, useProjectHealth } from '../../hooks/useProjects';
 import { useStages } from '../../hooks/useStages';
 import { useCreateReport, useDeleteReport, useReports } from '../../hooks/useReports';
@@ -34,7 +34,7 @@ const goodOrWarn = (ok: boolean) => (ok ? 'bg-success-light text-success' : 'bg-
 
 function ReportsContent({ projectId }: { projectId: string }) {
   const user = useAuthStore((state) => state.user);
-  const canWrite = useCanRecordWork();
+  const canWrite = useCanWriteReports();
   const project = useProject(projectId);
   const stages = useStages(projectId);
   const reports = useReports(projectId);
@@ -92,7 +92,7 @@ function ReportsContent({ projectId }: { projectId: string }) {
       <PageIntro eyebrow="REPORTS" title={activeProject.name} subtitle={`${activeProject.location || '—'} · Client: ${activeProject.client || '—'} · ${siteSize(activeProject)} · ${formatDate(activeProject.start_date)} → ${formatDate(activeProject.end_date)}`} />
 
       {canWrite && (
-        <Panel title="Engineer site reports" description="The engineer writes the report here; the owner reads it below." contentClassName="">
+        <Panel title="Write a report" description="Everyone who can open this project can read it." contentClassName="">
           <form onSubmit={publishReport} className="flex flex-col gap-3">
             <div className="grid grid-cols-3 gap-3.5 max-[980px]:grid-cols-1">
               <label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-muted [&_input]:h-10 [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-md [&_input]:border [&_input]:border-line [&_input]:bg-surface [&_input]:px-3 [&_input]:text-sm [&_input]:font-normal [&_input]:text-primary [&_input::placeholder]:text-muted"><span>Date</span><input type="date" required value={date} onChange={(event) => setDate(event.target.value)} /></label>
@@ -106,14 +106,14 @@ function ReportsContent({ projectId }: { projectId: string }) {
         </Panel>
       )}
 
-      <Panel title="Reports for the owner" action={<span className="text-xs text-muted">{reports.data?.length ?? 0} {reports.data?.length === 1 ? 'report' : 'reports'}</span>}>
+      <Panel title="Project reports" action={<span className="text-xs text-muted">{reports.data?.length ?? 0} {reports.data?.length === 1 ? 'report' : 'reports'}</span>}>
         {listError && <p className="mt-0 mb-3 text-xs text-danger" role="alert">{listError}</p>}
         {reports.isPending ? (
           <p className="mt-7 mb-6 text-sm text-muted" role="status">Loading reports…</p>
         ) : reports.isError ? (
           <p className="mt-7 mb-6 text-sm text-danger" role="alert">{getErrorMessage(reports.error)}</p>
         ) : reports.data.length === 0 ? (
-          <p className="mt-7 mb-6 text-sm text-muted">No reports yet. The first report the engineer publishes will appear here.</p>
+          <p className="mt-7 mb-6 text-sm text-muted">No reports yet.</p>
         ) : (
           <div className="flex flex-col">
             {reports.data.map((report) => (

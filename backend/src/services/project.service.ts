@@ -1,7 +1,7 @@
 import { pool, withTransaction } from "../config/db";
 import { AppError } from "../utils/AppError";
 import { TokenPayload } from "../utils/jwt";
-import { MANAGERS, WORKERS } from "../constants/roles";
+import { MANAGERS, REPORT_WRITERS, WORKERS } from "../constants/roles";
 import { Project } from "../types/project.types";
 import { findUserByEmail } from "../repositories/user.repository";
 import * as projectRepo from "../repositories/project.repository";
@@ -33,10 +33,15 @@ export function canEdit(user: TokenPayload, project: Project): boolean {
     return MANAGERS.includes(user.role);
 }
 
-// Record site work: tick floors, add costs, write reports.
+// Record site work: tick floors and add costs.
 export function canRecordWork(user: TokenPayload, project: Project): boolean {
     if (project.company_id !== user.companyId) return false;
     return WORKERS.includes(user.role);
+}
+
+// Write reports, and change or delete your own. Owners only on the projects they own.
+export function canWriteReports(user: TokenPayload, project: Project): boolean {
+    return canView(user, project) && REPORT_WRITERS.includes(user.role);
 }
 
 

@@ -10,10 +10,16 @@ export function useCanEdit(): boolean {
   return role === 'COMPANY_ADMIN' || role === 'ENGINEER';
 }
 
-// Record site work: tick floors, add costs, write reports.
+// Record site work: tick floors and add costs.
 export function useCanRecordWork(): boolean {
   const role = useRole();
   return role === 'COMPANY_ADMIN' || role === 'ENGINEER' || role === 'EMPLOYEE';
+}
+
+// Write reports. Employees can only read them.
+export function useCanWriteReports(): boolean {
+  const role = useRole();
+  return role === 'COMPANY_ADMIN' || role === 'ENGINEER' || role === 'OWNER';
 }
 
 // Manage the company's accounts (the Team page).

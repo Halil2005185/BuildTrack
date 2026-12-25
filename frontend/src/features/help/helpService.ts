@@ -106,7 +106,7 @@ export async function askHelp(question: string, context: HelpContext): Promise<H
 }
 
 const roleNames: Partial<Record<UserRole, string>> = {
-  COMPANY_ADMIN: 'company admins', ENGINEER: 'engineers', EMPLOYEE: 'employees',
+  COMPANY_ADMIN: 'company admins', ENGINEER: 'engineers', EMPLOYEE: 'employees', OWNER: 'project owners',
 };
 
 /** "Only company admins and engineers can do this.", or null when this user can do it. */
