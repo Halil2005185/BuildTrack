@@ -1,0 +1,338 @@
+import type { AppView } from '../../components/layout/Sidebar';
+import type { UserRole } from '../../store/authStore';
+
+// The questions and answers of the help chat.
+// When a button or a page changes its name, change it here too.
+
+export interface HelpTopic {
+  id: string;
+  question: string;
+  /** Other words people may type for this question. */
+  keywords: string;
+  /** Short text, shown before the steps. */
+  text?: string;
+  steps?: string[];
+  /** Shown after the steps. */
+  note?: string;
+  /** Pages where the question is suggested. The first one is the page the answer is about. */
+  views: AppView[];
+  /** Who can do this. Left out = everyone in the company. */
+  roles?: UserRole[];
+}
+
+const MANAGERS: UserRole[] = ['COMPANY_ADMIN', 'ENGINEER'];
+const WORKERS: UserRole[] = ['COMPANY_ADMIN', 'ENGINEER', 'EMPLOYEE'];
+const COMPANY_ADMIN: UserRole[] = ['COMPANY_ADMIN'];
+const PLATFORM_ADMIN: UserRole[] = ['ADMIN'];
+
+export const helpTopics: HelpTopic[] = [
+  // ---- 3D model ----
+  {
+    id: 'model-use',
+    question: 'How do I use the 3D model?',
+    keywords: 'view rotate zoom move mouse camera navigate look inside 3d page model',
+    steps: [
+      'Open “3D model” in the project menu.',
+      'Drag to turn the model and scroll to zoom. On a phone, use one finger to turn and two to zoom.',
+      'Click a building to open it, then click a floor in the “Floors” list to look inside.',
+      'Click “Whole building” or “All buildings” to go back.',
+    ],
+    views: ['model'],
+  },
+  {
+    id: 'model-ifc',
+    question: 'How do I upload an IFC file?',
+    keywords: 'add import design revit archicad tekla 3d model building replace',
+    steps: [
+      'Open “3D model” and click the building.',
+      'Under “Model file”, click “Upload IFC file” and choose the .ifc file.',
+      'Wait until the model is built. A big file can take a minute.',
+    ],
+    note: 'If the file has a different number of floors, “Use the floors of the file” changes the building to match it. Removed floors lose their finished ticks.',
+    views: ['model', 'buildings'],
+    roles: MANAGERS,
+  },
+  {
+    id: 'model-glb',
+    question: 'How do I show a realistic design?',
+    keywords: 'glb gltf add blender sketchup materials textures colours colors furniture upload real look',
+    steps: [
+      'Export the building as one .glb file, with its textures inside (up to 60 MB). In Blender: File → Export → glTF 2.0.',
+      'Open “3D model” and click the building.',
+      'Under “Realistic design”, click “Upload GLB file”.',
+      'It is shown when “Finished building” is on.',
+    ],
+    views: ['model'],
+    roles: MANAGERS,
+  },
+  {
+    id: 'model-file-types',
+    question: 'What is the difference between IFC and GLB?',
+    keywords: 'file type types format formats which ifc glb dwg rvt support supported',
+    text: 'IFC is the engineering file: it knows the floors, walls and doors, so it is used for “Progress” and for filling in the floors. GLB is only for looks: real materials and furniture, shown in “Finished building”. Each building can have both. Files like .rvt or .dwg have to be exported to IFC first.',
+    views: ['model'],
+  },
+  {
+    id: 'model-progress',
+    question: 'What is the difference between “Progress” and “Finished building”?',
+    keywords: '3d show showing update updated mode grey transparent not built yet colours colors legend finished stage look',
+    text: '“Progress” shows the building as it is today, from the floors ticked in “Project management”: formwork, rebar, concrete, then finished. “Finished building” shows the complete design. If a building looks unfinished in “Progress”, its floors are not ticked yet.',
+    views: ['model', 'management'],
+  },
+  {
+    id: 'model-timeline',
+    question: 'How do I see the site on an earlier date?',
+    keywords: 'timeline history past play video slider day before time progress',
+    steps: [
+      'Open “3D model” and choose “Progress”.',
+      'Drag the date slider under the model, or click “Play” to watch the site being built.',
+    ],
+    views: ['model'],
+  },
+  {
+    id: 'model-element',
+    question: 'How do I see what a wall or door is?',
+    keywords: 'click element part info information details name column window picked',
+    text: 'Open the building in “3D model” and click the wall, door or column. A card shows its name, its floor and, when a stage belongs to it, whether that stage is finished there. This works on the simple shape and on IFC files, not on a GLB design.',
+    views: ['model'],
+  },
+  {
+    id: 'model-simple',
+    question: 'Why is my building only a simple shape?',
+    keywords: 'box plain square not real missing design empty',
+    text: 'It has no IFC file yet, so it is drawn as a simple shape with the right number of floors. Once an engineer or company admin uploads its IFC file in “3D model”, the real design is shown.',
+    views: ['model'],
+  },
+
+  // ---- Projects ----
+  {
+    id: 'project-create',
+    question: 'How do I create a project?',
+    keywords: 'new add start site first begin',
+    steps: [
+      'Open “All projects” and click “Create project”.',
+      'If you have the IFC file of the site, choose it first: its buildings and floors are added for you. Or continue without a file.',
+      'Fill in the name, location and dates, then click “Create project”.',
+    ],
+    views: ['overview'],
+    roles: MANAGERS,
+  },
+  {
+    id: 'project-edit',
+    question: 'How do I edit or delete a project?',
+    keywords: 'change rename remove dates name location client planned finish',
+    text: 'Open the project’s “Project management” page. “Edit project” and “Delete project” are at the top.',
+    views: ['management', 'overview'],
+    roles: MANAGERS,
+  },
+  {
+    id: 'project-owner',
+    question: 'How do I let the client see a project?',
+    keywords: 'owner share access customer invite email read',
+    steps: [
+      'The company admin adds an account for the client in “Team”, with the role Owner.',
+      'Open the project’s “Project management” page and click “Edit project”.',
+      'Write the client’s email in “Owner email”, then save.',
+    ],
+    note: 'The client can then log in and read this project, but not change it.',
+    views: ['overview', 'team'],
+    roles: MANAGERS,
+  },
+  {
+    id: 'project-status',
+    question: 'What do “Healthy”, “At risk” and “Needs attention” mean?',
+    keywords: 'status badge colour color card project health',
+    text: 'They sum up the project’s cost and schedule. For the reasons behind it, open the project’s “Alerts” page.',
+    views: ['overview', 'alerts'],
+  },
+
+  // ---- Buildings ----
+  {
+    id: 'building-add',
+    question: 'How do I add buildings?',
+    keywords: 'new building tower villa block floors basements several many',
+    steps: [
+      'Open “Buildings” and click “Add buildings”.',
+      'Write how many there are, what their names start with, and their floors and basements.',
+      'Or click “Add from IFC file” to add every building in the file with its floors.',
+    ],
+    note: 'Each building gets the standard stages by itself.',
+    views: ['buildings', 'model'],
+    roles: MANAGERS,
+  },
+  {
+    id: 'building-floors',
+    question: 'How do I change a building’s name or number of floors?',
+    keywords: 'edit rename basements basement levels count wrong delete building remove',
+    text: 'In “Buildings”, click the pencil next to the building. The red button deletes it. The ground floor counts as a floor, basements are counted separately. Floors you remove lose their finished ticks.',
+    views: ['buildings'],
+    roles: MANAGERS,
+  },
+
+  // ---- Stages ----
+  {
+    id: 'floor-tick',
+    question: 'How do I mark a floor as finished?',
+    keywords: 'tick check done complete progress record update stage work checkbox',
+    steps: [
+      'Open “Project management” and click the building.',
+      'Click “Show floors” on the stage.',
+      'Tick each finished floor, or click “Mark all finished”.',
+    ],
+    note: 'The project’s progress and the 3D model change right away.',
+    views: ['management', 'model', 'buildings'],
+    roles: WORKERS,
+  },
+  {
+    id: 'floor-locked',
+    question: 'Why can’t I tick a floor?',
+    keywords: 'locked lock disabled cannot cant grey checkbox order untick',
+    text: 'Floors follow the building order. The main stages are carpentry, then steel, then concrete, and the next floor starts after the concrete of the floor below. Other stages, like walls or electrical, wait for all main stages on that floor. Hover a locked floor to see what it needs.',
+    views: ['management'],
+    roles: WORKERS,
+  },
+  {
+    id: 'stage-add',
+    question: 'How do I add or change a stage?',
+    keywords: 'new edit delete rename dates order reorder move drag remove stages',
+    text: 'Open “Project management” and click the building. “Add stage” adds one, “Edit” changes its name and dates, and the arrows or the drag handle change the order.',
+    views: ['management'],
+    roles: MANAGERS,
+  },
+  {
+    id: 'site-works',
+    question: 'Where do I record roads, fences and landscaping?',
+    keywords: 'site works stage garden wall outside whole',
+    text: 'Open “Project management” and click “Site works”. These stages belong to the whole site, so each one has a single finished checkbox instead of floors.',
+    views: ['management'],
+    roles: WORKERS,
+  },
+  {
+    id: 'cost-record',
+    question: 'How do I record money spent?',
+    keywords: 'add cost expense payment pay spending spent invoice bill',
+    steps: [
+      'Open “Project management” and click the building.',
+      'Click “Add cost” on the stage the money was spent on.',
+      'Write the amount and save.',
+    ],
+    note: 'This is the money really spent. The planned cost goes in “Cost & quantity estimation”.',
+    views: ['management', 'estimation'],
+    roles: WORKERS,
+  },
+
+  // ---- Estimation ----
+  {
+    id: 'estimate-add',
+    question: 'How do I set the project budget?',
+    keywords: 'estimate estimation items item quantity unit price bill quantities boq materials planned cost',
+    steps: [
+      'Open “Cost & quantity estimation”.',
+      'Add each item with its quantity, unit and unit cost.',
+      'The budget is calculated for you: all items plus the contingency.',
+    ],
+    views: ['estimation', 'overview'],
+    roles: MANAGERS,
+  },
+  {
+    id: 'contingency',
+    question: 'What is the contingency?',
+    keywords: 'percent percentage reserve extra unexpected rate',
+    text: 'It is extra money for the unexpected, as a percentage of the estimated cost. With $100,000 of items and 10% contingency, the budget is $110,000. You can see the rate in “Cost & quantity estimation”; engineers and company admins can change it, from 0 to 50%.',
+    views: ['estimation'],
+  },
+
+  // ---- Reports ----
+  {
+    id: 'report-write',
+    question: 'How do I write a site report?',
+    keywords: 'publish daily create add new reports owner',
+    steps: [
+      'Open “Reports”.',
+      'Fill in the date, title, stage and text.',
+      'Click “Publish report”. The project’s owner can read it on the same page.',
+    ],
+    note: 'You can delete your own reports.',
+    views: ['reports'],
+    roles: WORKERS,
+  },
+  {
+    id: 'cpi-spi',
+    question: 'What do CPI and SPI mean?',
+    keywords: 'index cost schedule performance earned value ev pv ac eac',
+    text: 'CPI is about money and SPI about time. 1.00 means exactly on plan. Below 1 is bad: CPI 0.90 means you get $0.90 of work for each $1 spent, and SPI 0.90 means 90% of the work planned by today is done. Above 1 is better than planned.',
+    views: ['reports', 'management'],
+  },
+  {
+    id: 'forecast',
+    question: 'How is the forecast finish calculated?',
+    keywords: 'late delay date end prediction finish forecast cost',
+    text: 'It takes the speed so far and assumes the rest of the work goes at the same speed. The forecast cost works the same way, with the money spent so far. Both get better when floors and costs are kept up to date.',
+    views: ['reports', 'management'],
+  },
+
+  // ---- Alerts ----
+  {
+    id: 'alerts',
+    question: 'When do I get an alert?',
+    keywords: 'alerts warning critical notification problem over budget behind late',
+    text: 'The “Alerts” page checks the project for you. It warns when the budget is passed or 90% used, a stage is late or clearly behind plan, the forecast cost is above the budget, or the forecast finish is more than 7 days late. An alert goes away when its cause is fixed.',
+    views: ['alerts'],
+  },
+
+  // ---- Team ----
+  {
+    id: 'team-add',
+    question: 'How do I add someone to my team?',
+    keywords: 'account user employee engineer worker invite new login create member',
+    steps: [
+      'Open “Team” and click “Add account”.',
+      'Write the name and email, choose a role and set a password.',
+      'Give the person the login details. The password is not shown again.',
+    ],
+    views: ['team', 'overview'],
+    roles: COMPANY_ADMIN,
+  },
+  {
+    id: 'roles',
+    question: 'What can each role do?',
+    keywords: 'permission permissions rights access admin engineer employee owner allowed cannot see button missing',
+    steps: [
+      'Company admin: everything, and the accounts in “Team”.',
+      'Engineer: projects, buildings, stages, estimation and 3D files.',
+      'Employee: ticks floors, records costs and writes reports.',
+      'Owner (the client): reads their own projects.',
+    ],
+    note: 'If a button is missing, your role can’t use it.',
+    views: ['team', 'overview'],
+  },
+  {
+    id: 'password',
+    question: 'I forgot my password. What now?',
+    keywords: 'reset change login log in lost password account',
+    text: 'Only your company admin can set a new password: in “Team”, they use the reset button next to the account. The old password stops working right away.',
+    views: ['team'],
+  },
+
+  // ---- Platform admin ----
+  {
+    id: 'company-add',
+    question: 'How do I add a company?',
+    keywords: 'new create company admin',
+    steps: [
+      'Open “Companies” and click “Add company”.',
+      'Write the company name and the name, email and password of its first admin.',
+      'Give the admin the login details. They add their own team.',
+    ],
+    views: ['companies'],
+    roles: PLATFORM_ADMIN,
+  },
+  {
+    id: 'company-stop',
+    question: 'How do I block a company?',
+    keywords: 'stop restart pause delete remove disable',
+    text: 'In “Companies”, click “Stop”. “Restart” opens it again, and nothing is lost. “Delete” removes the company for good.',
+    views: ['companies'],
+    roles: PLATFORM_ADMIN,
+  },
+];

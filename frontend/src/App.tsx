@@ -14,6 +14,7 @@ import { AlertsPage } from "./features/alerts/AlertsPage";
 import { TeamPage } from "./features/accounts/TeamPage";
 import { CompaniesPage } from "./features/admin/CompaniesPage";
 import { CompanyPage } from "./features/admin/CompanyPage";
+import { HelpChat } from "./features/help/HelpChat";
 import { useAuthStore } from "./store/authStore";
 import { useProjects } from "./hooks/useProjects";
 import { ErrorState, LoadingState } from "./components/ui/QueryState";
@@ -85,6 +86,7 @@ export default function App() {
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <HelpChat />
     </BrowserRouter>
   );
 }

@@ -1,0 +1,156 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { matchPath, useLocation, useNavigate } from 'react-router-dom';
+import { MessageCircleQuestionMark, SendHorizontal, X } from 'lucide-react';
+import type { AppView } from '../../components/layout/Sidebar';
+import { viewFromPath, viewPath } from '../../app/paths';
+import { useAuthStore, type User } from '../../store/authStore';
+import { answerTopic, askHelp, suggestTopics, whoCanDoIt, type HelpContext, type HelpReply } from './helpService';
+import type { HelpTopic } from './helpTopics';
+
+type Message = { from: 'user'; text: string } | { from: 'help'; reply: HelpReply };
+
+const pageNames: Record<AppView, string> = {
+  overview: 'All projects', team: 'Team', companies: 'Companies', buildings: 'Buildings', model: '3D model',
+  estimation: 'Cost & quantity estimation', management: 'Project management', reports: 'Reports', alerts: 'Alerts',
+};
+
+/** The help button in the corner of every page. It stays mounted, so the chat is kept while moving between pages. */
+export function HelpChat() {
+  const user = useAuthStore((state) => state.user);
+  const { pathname } = useLocation();
+  if (!user || pathname === '/login') return null;
+  return <Chat key={user.id} user={user} pathname={pathname} />;
+}
+
+function Chat({ user, pathname }: { user: User; pathname: string }) {
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const lastQuestion = useRef<HTMLDivElement>(null);
+
+  const context: HelpContext = { view: viewFromPath(pathname), role: user.role };
+  const projectId = matchPath('/projects/:projectId/*', pathname)?.params.projectId;
+
+  // Bring the new question to the top, so its answer is read from the start.
+  useEffect(() => {
+    if (open) lastQuestion.current?.scrollIntoView({ block: 'start' });
+  }, [messages, open]);
+
+  function close() {
+    setOpen(false);
+    button.current?.focus();
+  }
+
+  function add(question: string, reply: HelpReply) {
+    setMessages((list) => [...list, { from: 'user', text: question }, { from: 'help', reply }]);
+  }
+
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    const question = draft.trim();
+    if (!question || busy) return;
+    setBusy(true);
+    try {
+      add(question, await askHelp(question, context));
+      setDraft('');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const pick = (topic: HelpTopic) => add(topic.question, answerTopic(topic, context));
+  const lastUserMessage = messages.length - 2;
+
+  return (
+    <>
+      <button ref={button} type="button" aria-label="Help" title="Help" aria-expanded={open}
+        onClick={() => (open ? close() : setOpen(true))}
+        className="fixed right-5 bottom-5 z-50 grid size-12 cursor-pointer place-items-center rounded-full border-0 bg-primary !text-white shadow-lg hover:bg-primary/90 max-sm:right-3 max-sm:bottom-3">
+        {open ? <X size={22} aria-hidden /> : <MessageCircleQuestionMark size={24} aria-hidden />}
+      </button>
+
+      {open && (
+        <section role="dialog" aria-label="Help" onKeyDown={(event) => event.key === 'Escape' && close()}
+          className="fixed right-5 bottom-20 z-50 flex h-[min(560px,calc(100dvh-110px))] w-[380px] flex-col overflow-hidden rounded-lg border border-line bg-surface text-primary shadow-2xl max-sm:right-3 max-sm:bottom-[68px] max-sm:w-[calc(100%-24px)]">
+          <header className="border-b border-line px-4 py-3">
+            <h2 className="m-0 text-base font-bold">Help</h2>
+            <p className="mt-0.5 mb-0 text-xs text-muted">Ready answers about using SITEBOARD</p>
+          </header>
+
+          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4" aria-live="polite">
+            {messages.length === 0 && (
+              <Answer reply={{ text: `Hi ${user.name.split(' ')[0]}, what do you need help with?`, suggestions: suggestTopics(context) }} context={context} onPick={pick} />
+            )}
+            {messages.map((message, i) =>
+              message.from === 'user' ? (
+                <div key={i} ref={i === lastUserMessage ? lastQuestion : undefined}
+                  className="max-w-[85%] scroll-mt-4 self-end rounded-lg bg-primary px-3 py-2 text-sm break-words text-white">{message.text}</div>
+              ) : (
+                <Answer key={i} reply={message.reply} context={context} onPick={pick}
+                  onOpenPage={(view) => navigate(viewPath(view, projectId))} />
+              ),
+            )}
+          </div>
+
+          <form onSubmit={send} className="flex gap-2 border-t border-line p-3">
+            <input autoFocus value={draft} maxLength={200} onChange={(event) => setDraft(event.target.value)}
+              aria-label="Your question" placeholder="Type a question…"
+              className="h-10 min-w-0 flex-1 rounded-md border border-line bg-surface px-3 text-sm text-primary max-sm:text-base" />
+            <button type="submit" aria-label="Send" disabled={busy || !draft.trim()}
+              className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-md border-0 bg-brand !text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50">
+              <SendHorizontal size={18} aria-hidden />
+            </button>
+          </form>
+        </section>
+      )}
+    </>
+  );
+}
+
+function Answer({ reply, context, onPick, onOpenPage }: {
+  reply: HelpReply;
+  context: HelpContext;
+  onPick: (topic: HelpTopic) => void;
+  onOpenPage?: (view: AppView) => void;
+}) {
+  const { topic } = reply;
+  const text = reply.text ?? topic?.text;
+  const onlyFor = topic && whoCanDoIt(topic, context.role);
+  const page = topic?.views[0];
+  // The Team page is only open to company admins.
+  const canOpen = page && page !== context.view && !onlyFor && (page !== 'team' || context.role === 'COMPANY_ADMIN');
+
+  return (
+    <div className="flex flex-col gap-2 text-sm leading-normal">
+      {text && <p className="m-0">{text}</p>}
+      {topic?.steps && (
+        <ol className="m-0 flex list-decimal flex-col gap-1.5 pl-5">
+          {topic.steps.map((step) => <li key={step}>{step}</li>)}
+        </ol>
+      )}
+      {topic?.note && <p className="m-0 text-muted">{topic.note}</p>}
+      {onlyFor && <p className="m-0 font-semibold">{onlyFor}</p>}
+      {canOpen && onOpenPage && (
+        <button type="button" onClick={() => onOpenPage(page)}
+          className="cursor-pointer self-start border-0 bg-transparent p-0 text-sm font-semibold !text-blue underline underline-offset-2">
+          Open {pageNames[page]}
+        </button>
+      )}
+      {reply.suggestions.length > 0 && (
+        <ul className="m-0 mt-1 flex list-none flex-col gap-1.5 p-0">
+          {reply.suggestions.map((next) => (
+            <li key={next.id}>
+              <button type="button" onClick={() => onPick(next)}
+                className="w-full cursor-pointer rounded-md border border-line bg-surface px-3 py-2 text-left text-sm text-primary hover:bg-surface-subtle">
+                {next.question}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
