@@ -1,10 +1,12 @@
 # BuildTrack
 
-**A full-stack web app for managing construction projects.** It tracks cost estimation, floor-by-floor progress in every building, spending, site reports and alerts. Several companies can use it, and each one sees only its own data.
+**A web app for managing construction projects, from the first estimate to the finished building.** It tracks costs, floor-by-floor progress, site reports and the daily attendance of the workers, and shows every building in 3D. Several companies can use it, and each one sees only its own data.
 
-![Dashboard](docs/screenshots/dashboard.png)
+![The site in 3D, with the progress of every building](docs/screenshots/model-progress.png)
 
-> **Status:** in active development. The main features work end to end; see [Known limitations](#known-limitations).
+> **Status:** in active development. The main features work end to end; see [Known limitations](#known-limitations). In the app itself the name is **SITEBOARD**.
+
+**Contents:** [Idea](#the-problem-and-the-idea) · [Features](#features) · [Roles](#roles) · [More screenshots](#more-screenshots) · [Tech stack](#tech-stack) · [Architecture](#architecture) · [Running it locally](#running-it-locally) · [API](#api-overview)
 
 ---
 
@@ -14,89 +16,77 @@
 |---|---|
 | **Type** | Multi-tenant web app (SaaS-style) |
 | **Domain** | Construction project management |
-| **Frontend** | React 19, TypeScript, Vite, Tailwind CSS 4 |
+| **Frontend** | React 19, TypeScript, Vite, Tailwind CSS 4, three.js |
 | **Backend** | Node.js, Express 5, TypeScript, REST API |
 | **Database** | PostgreSQL, plain SQL (no ORM) |
 | **Auth** | JWT and bcrypt, five roles |
-| **Languages** | TypeScript, SQL, HTML, CSS |
 | **Team** | 2 developers |
 
 ## The problem and the idea
 
-On a construction site, information is usually spread across paper, chat groups and Excel files. It's hard to know what is really finished, how much has been spent and whether the project is late.
+On a construction site, information is usually spread across paper, chat groups and Excel files. It's hard to know what is really finished, how much has been spent, who came to work and whether the project is late.
 
 BuildTrack puts it all in one place:
 
-1. The **engineer** sets up the project, its buildings, the stages and the bill of quantities.
-2. The **engineer** ticks finished floors, records costs and writes the reports, which the site team can read.
-3. The **system** calculates progress, earned value, forecasts and alerts.
-4. The **client** logs in to see the progress of their own project.
+1. The **engineer** creates the project, by hand or from the IFC file of the design, and adds the bill of quantities.
+2. The **workers** scan a QR code when they arrive and when they leave.
+3. The **engineer** ticks finished floors, records costs and writes reports.
+4. The **system** calculates progress, earned value, forecasts and alerts, and colours the 3D model.
+5. The **client** logs in, follows their own project and takes a tour of the building.
 
 ```text
 Company
+├── Accounts
 └── Project (site)
     ├── Buildings
-    │   └── Stages
-    │       ├── Floors (B1, Ground, Floor 1, ...)
-    │       └── Costs
+    │   ├── Stages
+    │   │   ├── Floors (B1, Ground, Floor 1, ...)
+    │   │   └── Costs
+    │   └── 3D files (IFC model, GLB design)
     ├── Site works (roads, fences, landscaping)
     ├── Estimation items
-    └── Reports
+    ├── Reports
+    └── Attendance (one QR code per day)
 ```
-
-## Screenshots
-
-> The screenshots use made-up demo data.
-
-### Building management: stages, floors and schedule
-Each building has its own stages with planned dates, money spent, progress and status, plus a Gantt-style schedule.
-
-![Building management](docs/screenshots/management.png)
-
-### Cost and quantity estimation
-A bill of quantities (quantity × unit cost) plus a contingency percentage gives the project budget.
-
-![Estimation](docs/screenshots/estimation.png)
-
-### Reports and earned value
-Site reports for the client, with planned vs. actual progress, CPI/SPI and a forecast finish date.
-
-![Reports](docs/screenshots/reports.png)
-
-<table>
-  <tr>
-    <td width="50%"><b>Buildings</b><br><img src="docs/screenshots/buildings.png" alt="Buildings"></td>
-    <td width="50%"><b>Alerts</b><br><img src="docs/screenshots/alerts.png" alt="Alerts"></td>
-  </tr>
-  <tr>
-    <td><b>Team and roles</b><br><img src="docs/screenshots/team.png" alt="Team"></td>
-    <td><b>Platform admin: companies</b><br><img src="docs/screenshots/companies.png" alt="Companies"></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><b>Login</b><br><img src="docs/screenshots/login.png" alt="Login" width="60%"></td>
-  </tr>
-</table>
 
 ## Features
 
-- **Multi-tenant companies:** each company has its own projects and accounts and can't see another company's data. Stopping an account or a company takes effect immediately.
-- **Role-based access:** five roles, from platform admin to read-only client, checked on every API request.
+### 3D model and tour
+
+- **Real designs from IFC files** (Revit, ArchiCAD, Tekla, ...): the server turns the file into a small model that opens in the browser, with the design's own shapes, colours and furniture. Without a file, a simple shape with the right number of floors is shown.
+- **A project from one file:** choose the site's IFC file when creating a project, and every building in it is added with its name, floors, basements and stages.
+- **Progress in 3D:** the model follows the ticked floors, from formwork and rebar to concrete and finished walls. A timeline shows the site on an earlier day.
+- **Look inside:** open any floor from above, and click a wall or a door to see what it is and if its stage is finished.
+- **Realistic designs (optional):** a GLB file per building, with real materials and textures.
+- **Tour:** a full-screen presentation for clients. The camera goes around the buildings, opens the floors and looks into the rooms by itself.
+
+![The tour, inside an apartment](docs/screenshots/tour.png)
+
+### Attendance with a QR code
+
+- **A new code for each day and project**, shown on a screen or printed. Workers scan it to check in and check out.
+- **The name appears on the engineer's screen** within a few seconds, so nobody can check in for someone else unnoticed.
+- **Late, left early or missing:** calculated from the work hours of the project.
+- **By hand:** when the code was forgotten, the times of one employee or of all of them are written together. These rows are marked.
+- Search by name, filters and every past day.
+
+![Attendance of one day](docs/screenshots/attendance.png)
+
+### Progress, costs and reports
+
 - **Buildings and floors:** a project has one or more buildings, each with its own floors and basements.
-- **Stages:** every building starts with 11 standard stages (formwork, rebar, concrete, walls, electrical, ...). Stages can be added, edited, deleted and reordered by drag and drop.
-- **Floor order rules:** the server enforces real construction order (see below), so the data stays realistic.
+- **Stages:** every building starts with 11 standard stages (formwork, rebar, concrete, walls, electrical, ...), named in English and Arabic. Stages can be added, edited, deleted and reordered by drag and drop.
 - **Site works:** work shared by the whole site, such as roads and fences.
-- **Cost estimation:** bill of quantities with contingency, giving the project budget.
+- **Cost estimation:** a bill of quantities plus a contingency gives the project budget.
 - **Cost tracking:** costs recorded on each stage, compared with the budget.
-- **Earned value management:** PV, EV, AC, CPI, SPI and forecast cost and finish date.
-- **Alerts:** warnings when the budget is exceeded, a stage falls behind or the finish date is expected to slip.
-- **Reports:** site reports linked to stages, with progress and spending views.
-- **3D model:** every building in 3D, floor by floor, following the ticked floors. Upload a building's IFC file (Revit, ArchiCAD, ...) to see its real design; the server turns it into a small model and suggests its floors. Without a file, a simple shape with the right floors is shown.
-- **Attendance with a QR code:** a new code for each day and project; workers scan it when they arrive and leave, and their name appears on the engineer's screen right away. It shows who is late or missing, and times can be written by hand when the code was forgotten.
-- **Help chat:** a help button on every page with ready answers, searched in the browser (no AI, no API key). The answers are in `frontend/src/features/help/helpTopics.ts`.
-- **Tour:** a full-screen presentation for clients: the camera goes around the buildings, opens the floors and looks into the rooms by itself.
-- **Realistic designs (optional):** a GLB file per building, with real materials, shown as the finished building.
-- **Start from an IFC file (optional):** choose it when creating a project, or later on the Buildings page, and every building in it is added with its name, floors, basements and stages.
-- **Bilingual stage names:** English and Arabic.
+- **Earned value management:** PV, EV, AC, CPI, SPI, forecast cost and finish date.
+- **Alerts:** when the budget is exceeded, a stage falls behind or the finish date is expected to slip.
+- **Reports:** site reports linked to stages, with progress and spending charts.
+
+### Companies and help
+
+- **Multi-tenant:** each company has its own projects and accounts and can't see another company's data. Stopping an account or a company takes effect immediately.
+- **Help chat:** a help button on every page with ready answers for the page and the role of the user. It searches in the browser, with no AI and no API key. The answers are in `frontend/src/features/help/helpTopics.ts`.
 
 ### Floor order rules
 
@@ -107,15 +97,50 @@ Applied inside each building:
 3. Finishing stages can be done in any order, but only on floors whose structure is done.
 4. A finished floor can't be unticked while other finished work depends on it.
 
-### Roles
+## Roles
 
-| Role | Can do |
-|---|---|
-| `ADMIN` | Platform admin: manages companies and their admins, sees no project data |
-| `COMPANY_ADMIN` | Manages the company's accounts and all its projects |
-| `ENGINEER` | Manages projects, buildings, stages and the estimation, ticks floors, records costs, writes reports |
-| `EMPLOYEE` | Site worker: checks in and out with the QR code, reads the project reports |
-| `OWNER` | The client: views only the projects they own and can write reports on them |
+Checked on the server on every request, not only hidden in the pages.
+
+| | Platform admin | Company admin | Engineer | Employee | Owner (client) |
+|---|:---:|:---:|:---:|:---:|:---:|
+| Companies | ✅ | | | | |
+| Accounts of the company | | ✅ | | | |
+| Create and edit projects, buildings, stages, estimation, 3D files | | ✅ | ✅ | | |
+| Tick floors and record costs | | ✅ | ✅ | | |
+| See progress, costs, alerts and the 3D model | | ✅ | ✅ | | own projects |
+| Read reports | | ✅ | ✅ | ✅ | own projects |
+| Write reports | | ✅ | ✅ | | own projects |
+| Manage the attendance | | ✅ | ✅ | | |
+| Check in and out, see their own days | | | | ✅ | |
+
+The roles in the code are `ADMIN`, `COMPANY_ADMIN`, `ENGINEER`, `EMPLOYEE` and `OWNER`. Employees never receive the project's costs.
+
+## More screenshots
+
+> All screenshots use made-up demo data. Some were taken before the newest pages were added to the menu.
+
+**Building management:** stages, floors and a Gantt-style schedule.
+
+![Building management](docs/screenshots/management.png)
+
+<table>
+  <tr>
+    <td width="50%"><b>All projects</b><br><img src="docs/screenshots/dashboard.png" alt="All projects"></td>
+    <td width="50%"><b>Cost and quantity estimation</b><br><img src="docs/screenshots/estimation.png" alt="Estimation"></td>
+  </tr>
+  <tr>
+    <td><b>Reports and earned value</b><br><img src="docs/screenshots/reports.png" alt="Reports"></td>
+    <td><b>Alerts</b><br><img src="docs/screenshots/alerts.png" alt="Alerts"></td>
+  </tr>
+  <tr>
+    <td><b>Buildings</b><br><img src="docs/screenshots/buildings.png" alt="Buildings"></td>
+    <td><b>Team and roles</b><br><img src="docs/screenshots/team.png" alt="Team"></td>
+  </tr>
+  <tr>
+    <td><b>Platform admin: companies</b><br><img src="docs/screenshots/companies.png" alt="Companies"></td>
+    <td align="center"><b>Help chat</b><br><img src="docs/screenshots/help.png" alt="Help chat" width="60%"></td>
+  </tr>
+</table>
 
 ## Tech stack
 
@@ -123,36 +148,33 @@ Applied inside each building:
 
 | Library | Used for |
 |---|---|
-| **React 19** | Component-based UI |
-| **TypeScript** | Static typing |
+| **React 19, TypeScript** | The user interface |
 | **Vite 8** | Dev server and production build |
-| **React Router 7** | Page routing and nested layouts |
+| **React Router 7** | Pages and nested layouts |
 | **TanStack React Query 5** | Fetching, caching and refreshing server data |
-| **Zustand 5** | Login session state, saved in the browser |
+| **Zustand 5** | Login session, saved in the browser |
 | **Axios** | HTTP client with the JWT token attached |
-| **Tailwind CSS 4** | Styling |
-| **Lucide React** | Icons |
-| **three.js** | The 3D page |
+| **Tailwind CSS 4, Lucide React** | Styling and icons |
+| **three.js** | The 3D page and the tour |
+| **qrcode.react, jsQR** | Drawing the QR code, and reading it from a phone photo |
 | **ESLint** | Code quality |
 
 ### Backend
 
 | Library | Used for |
 |---|---|
-| **Node.js** | Server runtime |
-| **Express 5** | REST API |
-| **TypeScript and tsx** | Typed server code, run directly in development |
-| **node-postgres (`pg`)** | Database access with plain SQL and transactions |
-| **Zod 4** | Validating request bodies and URL parameters |
-| **jsonwebtoken** | Stateless authentication |
-| **bcrypt** | Password hashing |
+| **Node.js, Express 5** | REST API |
+| **TypeScript, tsx** | Typed server code, run directly |
+| **node-postgres (`pg`)** | Plain SQL and transactions |
+| **Zod 4** | Validating every input |
+| **jsonwebtoken, bcrypt** | Login tokens and password hashing |
 | **web-ifc, meshoptimizer** | Reading IFC files and making them small enough for the browser |
-| **dotenv, cors, express-async-handler** | Configuration, cross-origin requests, async error handling |
+| **dotenv, cors, express-async-handler** | Configuration, cross-origin requests, async errors |
 
 ### Database and tools
 
 - **PostgreSQL** (developed on 18, needs 15 or newer): 13 tables, foreign keys, triggers for `updated_at`
-- **Git and GitHub** for version control
+- **Git and GitHub**, with GitHub Actions running the lint, build, type checks and tests
 - **VS Code** as the editor
 - **AI assistants** for discussion and help during development
 
@@ -170,28 +192,38 @@ Request → Route → Middleware (auth, role) → Controller → Service → Rep
 | Middlewares | JWT check, role check, central error handler |
 | Validators | Zod schemas for every input |
 | Controllers | Read the request, send the response |
-| Services | Business rules: floor order, progress, earned value, alerts |
+| Services | Business rules: floor order, progress, earned value, alerts, attendance |
 | Repositories | SQL queries |
 
-The frontend is organised by feature (`features/management`, `features/reports`, ...), with all server calls in `api/` and wrapped in React Query hooks in `hooks/`.
+IFC files are converted in a separate process, so a big or broken file can't slow down or stop the server.
+
+The frontend is organised by feature, with all server calls in `api/` and wrapped in React Query hooks in `hooks/`. The 3D page is loaded only when it is opened.
 
 ```text
 BuildTrack/
 ├── backend/src/
 │   ├── routes/  controllers/  services/  repositories/
-│   ├── validators/  middlewares/  constants/
+│   ├── validators/  middlewares/  constants/  types/  utils/
+│   ├── ifc/            IFC file → small 3D model
 │   ├── scripts/        create the platform admin
 │   └── sql/            tables and migrations
 ├── frontend/src/
-│   ├── features/       pages, grouped by feature
+│   ├── features/       pages: projects, buildings, model, management, estimation,
+│   │                   reports, attendance, alerts, accounts, admin, help
+│   ├── app/            routes and layouts
 │   ├── components/     shared layout and UI
-│   ├── api/  hooks/  store/  types/  utils/
+│   └── api/  hooks/  store/  types/  utils/
 └── docs/screenshots/
 ```
 
 ### Database tables
 
-`companies` · `users` · `projects` · `buildings` · `stages` · `stage_floors` · `stage_costs` · `cost_items` · `reports` · `building_models` · `building_designs` · `attendance_codes` · `attendance`
+| Area | Tables |
+|---|---|
+| Companies and accounts | `companies` · `users` |
+| Projects | `projects` · `buildings` · `stages` · `stage_floors` · `stage_costs` · `cost_items` · `reports` |
+| 3D files | `building_models` · `building_designs` |
+| Attendance | `attendance_codes` · `attendance` |
 
 ### How the numbers are calculated
 
@@ -214,7 +246,8 @@ A CPI or SPI below 1 means the project is over budget or behind schedule.
 - Multi-tenant data isolation: every query is scoped to the user's company
 - Turning real construction rules into server-side business logic
 - Earned value management (CPI, SPI, EAC) and alert rules
-- Server state on the frontend with React Query: caching, invalidation and optimistic UI
+- Reading building files (IFC, GLB) and showing them fast in the browser with three.js
+- Server state on the frontend with React Query: caching and invalidation
 - Working in a team with Git and GitHub
 
 ## Running it locally
@@ -231,17 +264,12 @@ psql -U postgres -d buildtrack -f backend/src/sql/cost_items.sql
 psql -U postgres -d buildtrack -f backend/src/sql/costs_stage.sql
 psql -U postgres -d buildtrack -f backend/src/sql/reports.sql
 psql -U postgres -d buildtrack -f backend/src/sql/updated_at_trigger.sql
-```
-
-For the 3D page and the attendance, also run these three (on a new or an existing database):
-
-```bash
 psql -U postgres -d buildtrack -f backend/src/sql/building_models.sql
 psql -U postgres -d buildtrack -f backend/src/sql/building_designs.sql
 psql -U postgres -d buildtrack -f backend/src/sql/attendance.sql
 ```
 
-The `*_migration*.sql` files only update an older database.
+**Updating an older database?** The last three files are safe to run on it, also more than once. The `*_migration*.sql` files are only for databases from before those changes.
 
 **2. Backend:** create `backend/.env`
 
@@ -263,7 +291,11 @@ npm run create-admin -- admin@example.com "Admin"   # prints the password once
 npm run dev
 ```
 
-**3. Frontend:** create `frontend/.env` with `VITE_API_URL=http://localhost:5000/api`, then:
+**3. Frontend:** create `frontend/.env`
+
+```env
+VITE_API_URL=http://localhost:5000/api
+```
 
 ```bash
 cd frontend
@@ -271,16 +303,26 @@ npm install
 npm run dev
 ```
 
-To try the QR code with a phone on the same Wi-Fi, use `npm run dev:phone` and open the Network address it prints.
-
 Open <http://localhost:5173>, log in as the platform admin, create a company with its admin, then log in as that admin to create projects.
 
-**4. Tests**
+**4. Trying the QR code with a phone (optional)**
+
+A phone can't open `localhost`. Use `npm run dev:phone` instead of `npm run dev`, and open the **Network** address it prints on the computer and on the phone. Both must be on the same Wi-Fi.
+
+**5. Checks**
 
 ```bash
-cd backend
-npm test
+cd backend && npm test
+cd frontend && npm run lint && npm run build
 ```
+
+### 3D files
+
+| | IFC | GLB |
+|---|---|---|
+| **For** | Floors, progress and the real shape | Realistic materials (optional) |
+| **From** | Revit, ArchiCAD, Tekla, ... | Blender and other 3D programs |
+| **Limits** | 200 MB, IFC 2x3 or IFC 4, 50 buildings per file | 60 MB, textures inside the file, no Draco compression or KTX2 textures |
 
 ## API overview
 
@@ -298,12 +340,19 @@ All paths start with `/api`. Everything except `/health` and `/auth/login` needs
 | `/projects/:projectId/stages` | Stages, floors and costs |
 | `/projects/:projectId/items` | Estimation items |
 | `/projects/:projectId/reports` | Reports |
+| `/projects/:projectId/models` | IFC models |
+| `/projects/:projectId/designs` | GLB designs |
+| `/projects/:projectId/attendance` | QR code of the day, work hours and records |
+| `/attendance/:code` | Check in and out with a scanned code |
 
 ## Known limitations
 
+- Employees belong to the company, not to one project, so the attendance page lists all of them.
+- The attendance code stays the same for the whole day. Someone has to watch the screen to notice a code that was sent to a friend.
+- Scanning inside the app takes a photo. Live video needs the site to run on https.
 - Alert limits are set in the backend code and can't be changed from the app yet.
 - The frontend still contains an unused mock data layer from early development.
-- Automated tests cover the floor-order rules and the SQL files only; the API and the frontend have none yet.
+- Automated tests cover only the floor-order rules; the API and the frontend have none yet.
 
 ## Contributors
 
