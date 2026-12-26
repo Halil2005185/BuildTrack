@@ -52,14 +52,16 @@ it('writes what is said after what was typed, and doesn’t send it', async () =
   expect(input().value).toBe('Soru: proje sahibi kim');
 });
 
-it('offers English and Turkish, and remembers the choice', async () => {
-  localStorage.setItem('siteboard-speech-language', 'ar');   // from an earlier version
+it('offers English, Turkish and Arabic, and remembers the choice', async () => {
+  localStorage.setItem('siteboard-speech-language', 'xx');
   await openChat();
   const select = screen.getByLabelText<HTMLSelectElement>('Language you speak');
-  expect([...select.options].map((option) => option.value)).toEqual(['en', 'tr']);
+  expect([...select.options].map((option) => option.value)).toEqual(['en', 'tr', 'ar']);
   expect(select.value).toBe('en');
-  await userEvent.selectOptions(select, 'tr');
-  expect(localStorage.getItem('siteboard-speech-language')).toBe('tr');
+  await userEvent.selectOptions(select, 'ar');
+  expect(localStorage.getItem('siteboard-speech-language')).toBe('ar');
+  await userEvent.click(screen.getByRole('button', { name: 'Speak' }));
+  expect(Recognition.last.lang).toBe('ar-LB');
 });
 
 it('writes nothing more after the question was sent', async () => {
