@@ -88,7 +88,7 @@ Company
 - **Multi-tenant:** each company has its own projects and accounts and can't see another company's data. Stopping an account or a company takes effect immediately.
 - **Help chat:** a help button on every page with ready answers for the page and the role of the user. They work without AI; they are in `frontend/src/features/help/helpTopics.ts`.
 - **AI assistant (optional):** with an API key, the chat answers questions in the user's language, also about the project: "who was late today?". Every project has its own chat, and the assistant knows its name, owner, dates and state. It only reads, it gets only the data this user can open, and it refuses other subjects. Without a key, or when the AI fails, the ready answers are used.
-- **Speak instead of typing:** the microphone in the chat writes what you say, in any language, without choosing one. The recording (30 seconds at most) goes to Gemini and is not saved here. It uses no message; the question you send does.
+- **Speak instead of typing:** the microphone in the chat writes what you say, in English or Turkish. The browser does it (Chrome, Edge, Safari), so it needs no key; the browser may send the sound to its maker (Google, Apple) for this.
 - **Prepaid AI messages:** the platform admin adds a package (for example 1,000 messages for $10) after a company has paid, and sees the payments, the estimated cost and the profit. The company admin sets how many messages each person may use per month. When a package is used up only the AI stops, not the site.
 
 ### Floor order rules
@@ -318,8 +318,6 @@ AI_API_KEY=your_key
 | `claude` | <https://platform.claude.com> (paid) | Real companies |
 
 The AI stays off for a company until the platform admin adds a package on its page in **Companies** (the price can be 0 for testing). `AI_MODEL` picks another model; then also set its prices in USD per million tokens with `AI_INPUT_PRICE` and `AI_OUTPUT_PRICE`, so the estimated cost is right. The key stays on the server and is never sent to the browser. Also set a monthly spending limit at the provider.
-
-The microphone needs a Gemini key, because Claude doesn't listen to sound. With `AI_PROVIDER=claude`, put a paid Gemini key in `VOICE_API_KEY`, or leave it empty to have no microphone.
 
 **6. Checks**
 

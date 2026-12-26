@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { before, beforeEach, test } from "node:test";
-import { addCompany, addPerson, addProject, apiAddress, call, Company, Person, pool, startApp } from "./helpers/app";
+import { addCompany, addPerson, addProject, call, Company, Person, pool, startApp } from "./helpers/app";
 
 await startApp();
 
@@ -8,14 +8,12 @@ await startApp();
 
 let sent: string[] = [];
 let broken = false;
-let heard = "";
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, init) => {
     if (!String(url).startsWith("https://")) return realFetch(url, init);
     sent.push(String(init?.body));
     await new Promise((done) => setTimeout(done, 20));
     if (broken) return new Response("overloaded", { status: 529 });
-    if (String(url).includes("googleapis")) return Response.json({ candidates: [{ content: { parts: [{ text: heard }] } }] });
     return Response.json({ content: [{ type: "text", text: "Four floors are done." }], usage: { input_tokens: 10_000, output_tokens: 200 } });
 };
 
@@ -189,33 +187,4 @@ test("the AI knows the project: its name, owner and state", async () => {
     await call(company.engineer.token, "PATCH", `/projects/${second}`, { name: "Sea View" });
     assert.match(await data(company.engineer, "How is it going?", second), /THIS PROJECT: Sea View,/, "a new name is known at once");
     assert.doesNotMatch(await data(company.employee, "Tell me about Sea View"), /\$|CPI|Progress/);
-});
-
-test("the microphone turns speech into text, only for who can use the AI", async () => {
-    const speak = async (person: Person, sound = "RIFF....WAVE") => {
-        const res = await fetch(`${apiAddress()}/chat/voice`, { method: "POST", headers: { "Content-Type": "audio/wav", Authorization: `Bearer ${person.token}` }, body: sound });
-        return { status: res.status, body: await res.json() as { text?: string } };
-    };
-    heard = "مين صاحب المشروع؟";
-    assert.equal((await speak(company.engineer)).status, 403, "no package");
-    assert.deepEqual(sent, []);
-
-    await buy(5);
-    assert.deepEqual(await speak(company.engineer), { status: 200, body: { text: heard } });
-    assert.match(sent[0], /audio\/wav/);
-    assert.equal((await balance()).left, 5, "speaking uses no message");
-    assert.equal((await speak(company.engineer, "not a recording")).status, 400);
-    heard = "[none]";
-    assert.equal((await speak(company.engineer)).body.text, "");
-    broken = true;
-    assert.equal((await speak(company.engineer)).status, 502);
-    broken = false;
-
-    await setLimit(company.employee, 0);
-    assert.equal((await speak(company.employee)).status, 403);
-    assert.equal((await speak(platformAdmin)).status, 403);
-
-    const results = [];
-    for (let i = 0; i < 60; i++) results.push((await speak(company.engineer)).status);
-    assert.equal(results.at(-1), 429, "not more than 60 in one hour");
 });

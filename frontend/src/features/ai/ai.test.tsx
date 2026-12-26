@@ -31,7 +31,7 @@ describe('help chat with AI', () => {
   }
 
   it('shows the answer of the AI and the messages that are left', async () => {
-    vi.mocked(chatApi.getChatStatus).mockResolvedValue({ enabled: true, name: 'Claude', left: 12, voice: false });
+    vi.mocked(chatApi.getChatStatus).mockResolvedValue({ enabled: true, name: 'Claude', left: 12 });
     vi.mocked(chatApi.askChat).mockResolvedValue('Four floors are done.');
     const chat = await ask('how many floors are done');
     expect(await chat.findByText('Four floors are done.')).toBeTruthy();
@@ -39,7 +39,7 @@ describe('help chat with AI', () => {
   });
 
   it('gives a ready answer and the reason when the messages are used up', async () => {
-    vi.mocked(chatApi.getChatStatus).mockResolvedValue({ enabled: true, name: 'Claude', left: 0, voice: false });
+    vi.mocked(chatApi.getChatStatus).mockResolvedValue({ enabled: true, name: 'Claude', left: 0 });
     vi.mocked(chatApi.askChat).mockRejectedValue(new Error('The AI messages of your company are used up.'));
     const chat = await ask('how do i upload an ifc file');
     expect(await chat.findByText('The AI messages of your company are used up.')).toBeTruthy();
@@ -47,7 +47,7 @@ describe('help chat with AI', () => {
   });
 
   it('has its own chat for every project', async () => {
-    vi.mocked(chatApi.getChatStatus).mockResolvedValue({ enabled: true, name: 'Claude', left: 12, voice: false });
+    vi.mocked(chatApi.getChatStatus).mockResolvedValue({ enabled: true, name: 'Claude', left: 12 });
     vi.mocked(chatApi.askChat).mockResolvedValue('The owner is Omar.');
     vi.mocked(projectsApi.getProject).mockImplementation(async (id) => ({ id, name: id === 'one' ? 'Garden Tower' : 'Sea Villa' }) as Project);
     show(<><Link to="/projects/two/reports">Other project</Link><HelpChat /></>, '/projects/one/reports');
@@ -66,7 +66,7 @@ describe('help chat with AI', () => {
   });
 
   it('doesn’t ask the AI without a package', async () => {
-    vi.mocked(chatApi.getChatStatus).mockResolvedValue({ enabled: false, name: null, left: null, voice: false });
+    vi.mocked(chatApi.getChatStatus).mockResolvedValue({ enabled: false, name: null, left: null });
     const chat = await ask('how do i upload an ifc file');
     expect(await chat.findByText(/Under “Model file”/)).toBeTruthy();
     expect(chatApi.askChat).not.toHaveBeenCalled();

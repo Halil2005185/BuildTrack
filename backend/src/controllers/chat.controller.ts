@@ -8,11 +8,6 @@ export const status = asyncHandler(async (req: Request, res: Response) => {
     res.json(await chatService.getChatStatus(req.user!));
 });
 
-// POST /chat/voice, a WAV recording: what was said, as text
-export const listen = asyncHandler(async (req: Request, res: Response) => {
-    res.json({ text: await chatService.listen(req.user!, req.body) });
-});
-
 // POST /chat { question, projectId?, guide, history }
 export const ask = asyncHandler(async (req: Request, res: Response) => {
     res.json({ answer: await chatService.answer(req.user!, chatSchema.parse(req.body)) });
