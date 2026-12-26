@@ -11,7 +11,6 @@ vi.mock('../../api/chat');
 class Recognition {
   static last: Recognition;
   lang = '';
-  onstart: (() => void) | null = null;
   onresult: ((event: unknown) => void) | null = null;
   onerror: ((event: unknown) => void) | null = null;
   onend: (() => void) | null = null;
@@ -40,6 +39,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   Reflect.deleteProperty(navigator, 'brave');
+  Reflect.deleteProperty(navigator, 'permissions');
 });
 
 it('writes what is said after what was typed, and doesn’t send it', async () => {
@@ -96,13 +96,17 @@ it('takes the button away when the browser has no speech service', async () => {
 });
 
 it('stops waiting for a browser that never answers', async () => {
+  let permission = 'prompt';
+  Object.defineProperty(navigator, 'permissions', { value: { query: async () => ({ state: permission }) }, configurable: true });
   await openChat();
   vi.useFakeTimers();
   try {
     fireEvent.click(screen.getByRole('button', { name: 'Speak' }));
-    act(() => { vi.advanceTimersByTime(60_000); });
-    expect(screen.queryByRole('alert')).toBeNull();   // still asking for permission
-    act(() => { Recognition.last.onstart?.(); vi.advanceTimersByTime(12_000); });
+    const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    await wait(60_000);
+    expect(screen.queryByRole('alert')).toBeNull();   // the person didn't press "Allow" yet
+    permission = 'granted';
+    await wait(24_000);
     expect(screen.getByRole('alert').textContent).toMatch(/open the site in Chrome/);
     expect(screen.queryByRole('button', { name: 'Stop the microphone' })).toBeNull();
   } finally {

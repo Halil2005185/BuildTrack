@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from 'react';
 interface Recognition {
   lang: string;
   interimResults: boolean;
-  onstart: (() => void) | null;
   onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
   onerror: ((event: { error: string }) => void) | null;
   onend: (() => void) | null;
@@ -50,6 +49,14 @@ const errors: Record<string, string> = {
   'no-speech': 'I heard nothing. Press the microphone and speak again.',
 };
 
+async function isAskingPermission(): Promise<boolean> {
+  try {
+    return (await navigator.permissions.query({ name: 'microphone' })).state === 'prompt';
+  } catch {
+    return false;   // this browser doesn't tell
+  }
+}
+
 /** `onText` gets everything that was said since the start, again and again while the person speaks. */
 export function useDictation(onText: (text: string) => void) {
   const current = useRef<Recognition | null>(null);
@@ -85,9 +92,11 @@ export function useDictation(onText: (text: string) => void) {
       setBroken(true);
       setError('This browser can’t write what you say. Type your question, or open the site in Chrome to speak.');
     };
-    // Counted from when it hears, not from the button: the first time, the person must still allow the microphone.
-    recognition.onstart = () => window.setTimeout(() => {
+    // The first time, the browser asks the person to allow the microphone. That time doesn't count.
+    const waitForAnswer = (asked: boolean) => window.setTimeout(async () => {
+      const asking = active() && !answered && await isAskingPermission();
       if (!active() || answered) return;
+      if (asking || asked) return void waitForAnswer(asking);
       cancel();
       if (worked.current) setError(errors['no-speech']);
       else giveUp();
@@ -116,6 +125,7 @@ export function useDictation(onText: (text: string) => void) {
     try {
       recognition.start();
       setListening(true);
+      waitForAnswer(false);
     } catch {
       current.current = null;
       setError('The microphone doesn’t work right now. You can type your question.');
