@@ -1,10 +1,10 @@
-import { ai } from "../config/ai";
+import { ai, voice } from "../config/ai";
 import { AppError } from "../utils/AppError";
 import { TokenPayload } from "../utils/jwt";
 import { UserRole } from "../types/user.types";
 import { ChatInput } from "../validators/chat.validator";
 import * as aiRepo from "../repositories/ai.repository";
-import { askAi, ChatMessage } from "./aiClient";
+import { askAi, ChatMessage, transcribe } from "./aiClient";
 import { readChatData } from "./chatData";
 
 // The rules of the assistant. They keep it on the subject; what it must not know (keys, other companies,
@@ -43,12 +43,29 @@ const roleText: Record<UserRole, string> = {
 
 /** Can this person ask the AI? Without a package the chat simply gives its ready answers. */
 export async function getChatStatus(user: TokenPayload) {
-    const off = { enabled: false, name: null, left: null };
+    const off = { enabled: false, name: null, left: null, voice: false };
     if (!ai || !user.companyId) return off;
     const balance = (await aiRepo.findBalances(user.companyId)).get(user.companyId);
     const [person] = await aiRepo.findPersonLimits({ userId: user.userId });
     if (!balance?.bought || !person) return off;
-    return { enabled: true, name: ai.name, left: Math.max(0, Math.min(balance.left, person.ai_monthly_messages - person.ai_used)) };
+    return { enabled: true, name: ai.name, left: Math.max(0, Math.min(balance.left, person.ai_monthly_messages - person.ai_used)), voice: Boolean(voice) };
+}
+
+// Speaking doesn't use a message, only the question that is sent afterwards does.
+// So nobody can run up costs with it, each person has a number of recordings per hour (kept in memory).
+const RECORDINGS_PER_HOUR = 60;
+const HOUR = 60 * 60 * 1000;
+const recordings = new Map<string, number[]>();
+
+export async function listen(user: TokenPayload, wav: unknown): Promise<string> {
+    if (!Buffer.isBuffer(wav) || wav.toString("latin1", 0, 4) !== "RIFF") throw new AppError("Send a WAV recording", 400);
+    const status = await getChatStatus(user);
+    if (!status.voice || !status.left) throw new AppError("The microphone is not available", 403);
+
+    const lastHour = (recordings.get(user.userId) ?? []).filter((at) => at > Date.now() - HOUR);
+    if (lastHour.length >= RECORDINGS_PER_HOUR) throw new AppError("Too many recordings in one hour. You can type your question.", 429);
+    recordings.set(user.userId, [...lastHour, Date.now()]);
+    return transcribe(wav);
 }
 
 const limitMessages = {
