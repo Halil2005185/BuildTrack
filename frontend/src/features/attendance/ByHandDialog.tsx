@@ -3,7 +3,7 @@ import { getErrorMessage } from '../../api/client';
 import { Modal } from '../../components/ui/Modal';
 import { useSaveByHand } from '../../hooks/useAttendance';
 import type { AttendanceRecord } from '../../types/attendance';
-import { fieldClass } from '../auth/AuthCard';
+import { fieldClass } from '../../components/ui/fieldClass';
 import { clock } from './times';
 
 interface ByHandDialogProps {

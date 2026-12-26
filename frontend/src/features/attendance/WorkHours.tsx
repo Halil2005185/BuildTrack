@@ -3,7 +3,7 @@ import { getErrorMessage } from '../../api/client';
 import { Button } from '../../components/ui/Button';
 import { Panel } from '../../components/ui/Panel';
 import { useSetWorkHours } from '../../hooks/useAttendance';
-import { fieldClass } from '../auth/AuthCard';
+import { fieldClass } from '../../components/ui/fieldClass';
 
 // When the work day of this project starts and ends. Whoever checks in later is marked as late.
 export function WorkHours({ projectId, workStart, workEnd }: { projectId: string; workStart: string | null; workEnd: string | null }) {
