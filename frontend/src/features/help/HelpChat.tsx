@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { matchPath, useLocation, useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MessageCircleQuestionMark, SendHorizontal, X } from 'lucide-react';
+import { askChat, getChatStatus } from '../../api/chat';
+import { getErrorMessage } from '../../api/client';
 import type { AppView } from '../../components/layout/Sidebar';
 import { viewFromPath, viewPath } from '../../app/paths';
+import { queryKeys } from '../../hooks/queryKeys';
 import { useAuthStore, type User } from '../../store/authStore';
-import { answerTopic, askHelp, suggestTopics, whoCanDoIt, type HelpContext, type HelpReply } from './helpService';
+import { answerTopic, askHelp, guideText, suggestTopics, topicText, whoCanDoIt, type HelpContext, type HelpReply } from './helpService';
 import type { HelpTopic } from './helpTopics';
 
 type Message = { from: 'user'; text: string } | { from: 'help'; reply: HelpReply };
@@ -28,6 +32,8 @@ function Chat({ user, pathname }: { user: User; pathname: string }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
+  const ai = useQuery({ queryKey: queryKeys.chatStatus, queryFn: getChatStatus, enabled: open });
+  const queryClient = useQueryClient();
   const button = useRef<HTMLButtonElement>(null);
   const lastQuestion = useRef<HTMLDivElement>(null);
 
@@ -44,8 +50,30 @@ function Chat({ user, pathname }: { user: User; pathname: string }) {
     button.current?.focus();
   }
 
-  function add(question: string, reply: HelpReply) {
-    setMessages((list) => [...list, { from: 'user', text: question }, { from: 'help', reply }]);
+  const add = (...news: Message[]) => setMessages((list) => [...list, ...news]);
+
+  // The last questions with their answers, so "and yesterday?" is understood.
+  function history() {
+    const turns = messages.flatMap((message, i) => {
+      const next = messages[i + 1];
+      if (message.from !== 'user' || next?.from !== 'help') return [];
+      const { text, topic } = next.reply;
+      return [{ question: message.text, answer: (text ?? (topic ? topicText(topic) : '')).slice(0, 4000) }];
+    });
+    return turns.filter((turn) => turn.answer).slice(-4);
+  }
+
+  async function answer(question: string): Promise<HelpReply> {
+    if (!ai.data?.enabled) return askHelp(question, context);
+    try {
+      return { text: await askChat({ question, projectId, guide: guideText(user.role), history: history() }), suggestions: [] };
+    } catch (error) {
+      // The ready answers still work without the AI.
+      return { ...askHelp(question, context), warning: getErrorMessage(error) };
+    } finally {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.chatStatus });   // one message less
+      void queryClient.invalidateQueries({ queryKey: queryKeys.aiBalance });
+    }
   }
 
   async function send(event: FormEvent) {
@@ -53,16 +81,17 @@ function Chat({ user, pathname }: { user: User; pathname: string }) {
     const question = draft.trim();
     if (!question || busy) return;
     setBusy(true);
-    try {
-      add(question, await askHelp(question, context));
-      setDraft('');
-    } finally {
-      setBusy(false);
-    }
+    setDraft('');
+    add({ from: 'user', text: question });
+    const reply = await answer(question);
+    add({ from: 'help', reply });
+    setBusy(false);
   }
 
-  const pick = (topic: HelpTopic) => add(topic.question, answerTopic(topic, context));
-  const lastUserMessage = messages.length - 2;
+  const pick = (topic: HelpTopic) => {
+    if (!busy) add({ from: 'user', text: topic.question }, { from: 'help', reply: answerTopic(topic, context) });
+  };
+  const lastUserMessage = messages.findLastIndex((message) => message.from === 'user');
 
   return (
     <>
@@ -77,7 +106,7 @@ function Chat({ user, pathname }: { user: User; pathname: string }) {
           className="fixed right-5 bottom-20 z-50 flex h-[min(560px,calc(100dvh-110px))] w-[380px] flex-col overflow-hidden rounded-lg border border-line bg-surface text-primary shadow-2xl max-sm:right-3 max-sm:bottom-[68px] max-sm:w-[calc(100%-24px)]">
           <header className="border-b border-line px-4 py-3">
             <h2 className="m-0 text-base font-bold">Help</h2>
-            <p className="mt-0.5 mb-0 text-xs text-muted">Ready answers about using SITEBOARD</p>
+            <p className="mt-0.5 mb-0 text-xs text-muted">{ai.data?.enabled ? `Answers by ${ai.data.name}. They can be wrong, so check important numbers. ${ai.data.left} ${ai.data.left === 1 ? 'message' : 'messages'} left.` : 'Ready answers about using SITEBOARD'}</p>
           </header>
 
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4" aria-live="polite">
@@ -86,17 +115,18 @@ function Chat({ user, pathname }: { user: User; pathname: string }) {
             )}
             {messages.map((message, i) =>
               message.from === 'user' ? (
-                <div key={i} ref={i === lastUserMessage ? lastQuestion : undefined}
+                <div key={i} dir="auto" ref={i === lastUserMessage ? lastQuestion : undefined}
                   className="max-w-[85%] scroll-mt-4 self-end rounded-lg bg-primary px-3 py-2 text-sm break-words text-white">{message.text}</div>
               ) : (
                 <Answer key={i} reply={message.reply} context={context} onPick={pick}
                   onOpenPage={(view) => navigate(viewPath(view, projectId))} />
               ),
             )}
+            {busy && <p className="m-0 text-sm text-muted" role="status">Thinking…</p>}
           </div>
 
           <form onSubmit={send} className="flex gap-2 border-t border-line p-3">
-            <input autoFocus value={draft} maxLength={200} onChange={(event) => setDraft(event.target.value)}
+            <input autoFocus value={draft} maxLength={500} dir="auto" onChange={(event) => setDraft(event.target.value)}
               aria-label="Your question" placeholder="Type a question…"
               className="h-10 min-w-0 flex-1 rounded-md border border-line bg-surface px-3 text-sm text-primary max-sm:text-base" />
             <button type="submit" aria-label="Send" disabled={busy || !draft.trim()}
@@ -125,7 +155,8 @@ function Answer({ reply, context, onPick, onOpenPage }: {
 
   return (
     <div className="flex flex-col gap-2 text-sm leading-normal">
-      {text && <p className="m-0">{text}</p>}
+      {reply.warning && <p className="m-0 text-xs text-warning">{reply.warning}</p>}
+      {text && <p dir="auto" className="m-0 break-words whitespace-pre-wrap">{text}</p>}
       {topic?.steps && (
         <ol className="m-0 flex list-decimal flex-col gap-1.5 pl-5">
           {topic.steps.map((step) => <li key={step}>{step}</li>)}

@@ -6,6 +6,7 @@ import projectRoutes from "./project.routes";
 import dashboardRoutes from "./dashboard.routes";
 import accountRoutes from "./account.routes";
 import { scanRoutes } from "./attendance.routes";
+import chatRoutes from "./chat.routes";
 import adminRoutes from "./admin.routes";
 import { requireAuth, requireRole } from "../middlewares/auth";   
 
@@ -23,6 +24,7 @@ router.use("/auth", authRoutes);
 router.use("/projects", projectRoutes);  
 router.use("/dashboard", dashboardRoutes);
 router.use("/attendance", scanRoutes);
+router.use("/chat", chatRoutes);
 router.use("/team", requireAuth, requireRole("COMPANY_ADMIN"), accountRoutes);   // company admin: own company
 router.use("/admin", adminRoutes);                                              // platform admin          
 export default router;

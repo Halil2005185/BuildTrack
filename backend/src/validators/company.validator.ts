@@ -23,3 +23,10 @@ export const updateCompanySchema = z
 
 export type CreateCompanyInput = z.infer<typeof createCompanySchema>;
 export type UpdateCompanyInput = z.infer<typeof updateCompanySchema>;
+
+export const aiPackageSchema = z.object({
+    messages: z.number().int("Messages must be a whole number").min(1, "At least 1 message").max(1_000_000),
+    price: z.number().min(0, "The price can't be negative").max(100_000),   // USD
+});
+
+export type AiPackageInput = z.infer<typeof aiPackageSchema>;

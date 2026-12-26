@@ -51,3 +51,8 @@ export const remove = asyncHandler(async (req: Request, res: Response) => {
     await accountService.deleteAccount(req.user!, await companyOf(req), accountId);
     res.status(204).end();
 });
+
+// GET /team/ai: the AI messages left for the company
+export const aiBalance = asyncHandler(async (req: Request, res: Response) => {
+    res.json(await accountService.getAiBalance(await companyOf(req)));
+});

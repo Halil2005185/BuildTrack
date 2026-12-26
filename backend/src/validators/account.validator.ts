@@ -6,19 +6,22 @@ const email = z.string().trim().toLowerCase().email("Invalid email");
 const password = z.string().min(8, "Password must be at least 8 characters").max(100);
 const role = z.enum(COMPANY_ROLES, { message: "Choose a role" });
 
+const aiMonthlyMessages = z.number().int("AI messages must be a whole number").min(0, "AI messages can't be negative").max(100_000);   // 0 = no AI
+
 export const accountIdParam = z.object({
     accountId: z.string().uuid("Invalid account id"),
 });
 
-export const createAccountSchema = z.object({ name, email, password, role });
+export const createAccountSchema = z.object({ name, email, password, role, aiMonthlyMessages: aiMonthlyMessages.optional() });
 
 export const updateAccountSchema = z
     .object({
         name: name.optional(),
         role: role.optional(),
         isActive: z.boolean().optional(),
+        aiMonthlyMessages: aiMonthlyMessages.optional(),
     })
-    .refine((d) => d.name !== undefined || d.role !== undefined || d.isActive !== undefined, {
+    .refine((d) => Object.values(d).some((value) => value !== undefined), {
         message: "Nothing to update",
     });
 

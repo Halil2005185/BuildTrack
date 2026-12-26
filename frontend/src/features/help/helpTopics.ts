@@ -382,7 +382,28 @@ export const helpTopics: HelpTopic[] = [
     employees: true,
   },
 
+  {
+    id: 'ai-messages',
+    question: 'How do the AI messages work?',
+    keywords: 'ai assistant chat limit package used up left month question',
+    text: 'Your company has a package of AI messages, and each answer of the AI uses one. Ready answers are free. In “Team”, the company admin sees how many are left and sets how many each person may use per month. When they are used up, the chat still gives ready answers.',
+    views: ['team', 'overview'],
+    employees: true,
+  },
+
   // ---- Platform admin ----
+  {
+    id: 'ai-package',
+    question: 'How do I add AI messages to a company?',
+    keywords: 'ai package renew paid payment price profit cost messages',
+    steps: [
+      'In “Companies”, open the company.',
+      'Click “Add package” and write the number of messages and the price.',
+    ],
+    note: 'The messages are added to what is left. You also see the payments, the estimated cost and your profit there.',
+    views: ['companies'],
+    roles: PLATFORM_ADMIN,
+  },
   {
     id: 'company-add',
     question: 'How do I add a company?',

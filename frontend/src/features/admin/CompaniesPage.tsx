@@ -10,6 +10,7 @@ import { ErrorState, LoadingState } from '../../components/ui/QueryState';
 import { useCompanies, useCreateCompany, useDeleteCompany, useUpdateCompany } from '../../hooks/useCompanies';
 import type { Company } from '../../types/company';
 import { formatDate } from '../../utils/format';
+import { count } from '../ai/numbers';
 import { CredentialsBox, PasswordField } from '../accounts/PasswordTools';
 import { fieldClass } from '../accounts/formHelpers';
 import { PageIntro } from '../../components/ui/PageIntro';
@@ -22,6 +23,8 @@ export function CompaniesPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [deleting, setDeleting] = useState<Company | null>(null);
   const [error, setError] = useState('');
+
+  const lowNames = (companies.data ?? []).filter((company) => company.ai.low).map((company) => company.name);
 
   function setActive(company: Company, isActive: boolean) {
     setError('');
@@ -37,6 +40,12 @@ export function CompaniesPage() {
         action={<Button variant="primary" icon={<Plus size={16} aria-hidden />} onClick={() => setAddOpen(true)}>Add company</Button>}
       />
 
+      {lowNames.length > 0 && (
+        <p role="status" className="m-0 rounded-md border border-danger-border bg-danger-light px-4 py-3 text-sm text-danger">
+          AI messages are running out for {lowNames.join(', ')}.
+        </p>
+      )}
+
       <Panel title="All companies">
         {error && <p className="mt-0 mb-3 text-xs text-danger" role="alert">{error}</p>}
         {companies.isPending && <LoadingState label="Loading companies…" />}
@@ -46,9 +55,9 @@ export function CompaniesPage() {
         )}
         {companies.isSuccess && companies.data.length > 0 && (
           <div className="w-full overflow-x-auto">
-            <table className="w-full min-w-[700px] border-collapse text-sm text-primary [&_td]:border-b [&_td]:border-line [&_td]:px-2 [&_td]:py-3 [&_th]:border-b [&_th]:border-line [&_th]:px-2 [&_th]:py-2.5 [&_th]:text-left [&_th]:text-[10px] [&_th]:font-bold [&_th]:tracking-[.09em] [&_th]:text-muted">
+            <table className="w-full min-w-[820px] border-collapse text-sm text-primary [&_td]:border-b [&_td]:border-line [&_td]:px-2 [&_td]:py-3 [&_th]:border-b [&_th]:border-line [&_th]:px-2 [&_th]:py-2.5 [&_th]:text-left [&_th]:text-[10px] [&_th]:font-bold [&_th]:tracking-[.09em] [&_th]:text-muted">
               <thead>
-                <tr><th>COMPANY</th><th className="text-right">ACCOUNTS</th><th className="text-right">PROJECTS</th><th>STATUS</th><th>CREATED</th><th /></tr>
+                <tr><th>COMPANY</th><th className="text-right">ACCOUNTS</th><th className="text-right">PROJECTS</th><th>AI MESSAGES LEFT</th><th>STATUS</th><th>CREATED</th><th /></tr>
               </thead>
               <tbody>
                 {companies.data.map((company) => (
@@ -56,6 +65,9 @@ export function CompaniesPage() {
                     <td><Link className="font-semibold text-primary hover:text-brand hover:underline" to={`/admin/companies/${company.id}`}>{company.name}</Link></td>
                     <td className="text-right font-mono text-xs tabular-nums">{company.account_count}</td>
                     <td className="text-right font-mono text-xs tabular-nums">{company.project_count}</td>
+                    <td className={`whitespace-nowrap font-mono text-xs tabular-nums ${company.ai.low ? 'font-bold text-danger' : ''}`}>
+                      {company.ai.bought === 0 ? 'Off' : `${count(company.ai.left)}${company.ai.left === 0 ? ' · used up' : company.ai.low ? ' · low' : ''}`}
+                    </td>
                     <td>
                       {company.is_active
                         ? <span className="inline-flex rounded-full border border-success-border bg-success-light px-2 py-0.5 text-[10px] font-semibold text-success">Active</span>

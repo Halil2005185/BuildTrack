@@ -12,6 +12,9 @@ export interface Account {
   company_name: string;
   is_active: boolean;
   created_at: string;
+  /** AI messages this person may send per month; 0 = no AI. */
+  ai_monthly_messages: number;
+  ai_used: number;            // this month
 }
 
 export interface CreateAccountInput {
@@ -19,12 +22,14 @@ export interface CreateAccountInput {
   email: string;
   password: string;
   role: CompanyRole;
+  aiMonthlyMessages: number;
 }
 
 export interface UpdateAccountInput {
   name?: string;
   role?: CompanyRole;
   isActive?: boolean;
+  aiMonthlyMessages?: number;
 }
 
 export const roleLabels: Record<CompanyRole, string> = {

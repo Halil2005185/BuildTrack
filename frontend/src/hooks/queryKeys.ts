@@ -14,9 +14,12 @@ export const queryKeys = {
     designFile: (projectId: string, buildingId: string, uploadedAt: string) =>
         ["projects", projectId, "designs", buildingId, uploadedAt] as const,
     attendance: (projectId: string) => ["projects", projectId, "attendance"] as const,
+    chatStatus: ["chat"] as const,
     attendanceCode: (code: string) => ["attendance", code] as const,
     dashboard: ["dashboard"] as const,
     accounts: (companyId?: string) => ["accounts", companyId ?? "my-company"] as const,
+    aiBalance: ["ai-balance"] as const,
     companies: ["companies"] as const,
+    aiPackages: (companyId: string) => ["companies", companyId, "ai-packages"] as const,
     company: (id: string) => ["companies", id] as const,
 };

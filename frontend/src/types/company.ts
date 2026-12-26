@@ -1,3 +1,5 @@
+import type { AiAccounting } from "./ai";
+
 export interface Company {
   id: string;
   name: string;
@@ -5,6 +7,7 @@ export interface Company {
   created_at: string;
   account_count: number;
   project_count: number;
+  ai: AiAccounting;
 }
 
 export interface CreateCompanyInput {

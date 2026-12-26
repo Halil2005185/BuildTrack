@@ -7,6 +7,7 @@ import { Modal } from '../../components/ui/Modal';
 import { ErrorState, LoadingState } from '../../components/ui/QueryState';
 import { useCompany, useUpdateCompany } from '../../hooks/useCompanies';
 import type { Company } from '../../types/company';
+import { AiPackagePanel } from '../ai/AiPackagePanel';
 import { AccountsPanel } from '../accounts/AccountsPanel';
 import { fieldClass } from '../accounts/formHelpers';
 import { PageIntro } from '../../components/ui/PageIntro';
@@ -50,6 +51,7 @@ export function CompanyPage() {
         }
       />
       {error && <p className="m-0 text-xs text-danger" role="alert">{error}</p>}
+      <AiPackagePanel company={data} />
       <AccountsPanel companyId={data.id} />
       {renaming && <RenameDialog company={data} onClose={() => { setRenaming(false); void company.refetch(); }} />}
     </div>

@@ -13,6 +13,9 @@ router.get("/companies/:companyId", companyController.getOne);
 router.patch("/companies/:companyId", companyController.update);
 router.delete("/companies/:companyId", companyController.remove);
 
+router.get("/companies/:companyId/ai-packages", companyController.listAiPackages);
+router.post("/companies/:companyId/ai-packages", companyController.addAiPackage);
+
 router.use("/companies/:companyId/accounts", accountRoutes);
 
 export default router;

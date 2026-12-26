@@ -3,9 +3,11 @@ import { useLayout } from '../../app/layoutContext';
 import { Button } from '../../components/ui/Button';
 import { PageIntro } from '../../components/ui/PageIntro';
 import { ErrorState, LoadingState } from '../../components/ui/QueryState';
-import { useIsEmployee } from '../../hooks/useCanEdit';
+import { useAiBalance } from '../../hooks/useAi';
+import { useIsCompanyAdmin, useIsEmployee } from '../../hooks/useCanEdit';
 import { useDashboard } from '../../hooks/useDashboard';
 import { useAuthStore } from '../../store/authStore';
+import { AiNotice } from '../ai/AiNotice';
 import { NoProjectState } from './NoProjectState';
 import { ProjectCard } from './ProjectCard';
 import { ReportsProjects } from './ReportsProjects';
@@ -20,6 +22,7 @@ function AllProjects() {
   const { openCreateProject, goTo } = useLayout();
   const companyName = useAuthStore((state) => state.user?.company_name);
   const dashboard = useDashboard();
+  const ai = useAiBalance(useIsCompanyAdmin());
 
   const createButton = openCreateProject && (
     <Button variant="primary" icon={<Plus size={16} aria-hidden />} onClick={openCreateProject}>Create project</Button>
@@ -56,6 +59,7 @@ function AllProjects() {
         subtitle={dashboard.isSuccess && count > 0 ? `${count} ${count === 1 ? 'project' : 'projects'}. Open one to manage its stages, costs, estimation and reports.` : undefined}
         action={createButton}
       />
+      <AiNotice balance={ai.data} />
       {content}
     </div>
   );
