@@ -165,3 +165,26 @@ test("the AI only gets what this person can open", async () => {
     const { rows } = await pool.query("SELECT id FROM projects WHERE name = 'Secret Villa'");
     assert.equal((await ask(company.engineer, rows[0].id)).status, 404);
 });
+
+test("the AI knows the project: its name, owner and state", async () => {
+    await buy(100);
+    const data = async (person: Person, question: string, projectId?: string) => {
+        sent = [];
+        assert.equal((await call(person.token, "POST", "/chat", { question, projectId, guide: "", history: [] })).status, 200);
+        return JSON.parse(sent[0]).messages[0].content.split("<DATA>")[1] as string;
+    };
+    const opened = await data(company.engineer, "Who is the owner?", project);
+    assert.match(opened, /THIS PROJECT: Garden Tower, Istanbul/);
+    assert.match(opened, /Project owner \(client\): Client\. Owner account in SITEBOARD: OWNER\. Added to SITEBOARD by: ENGINEER\./);
+
+    // No project is open: the only project is meant; with more of them, the one that is named.
+    assert.match(await data(company.engineer, "Who is the owner?"), /THIS PROJECT: Garden Tower/);
+    const second = await addProject(company, "Garden Tower 2");
+    assert.doesNotMatch(await data(company.engineer, "Who is the owner?"), /THIS PROJECT/);
+    assert.match(await data(company.engineer, "مين صاحب garden tower 2؟"), /THIS PROJECT: Garden Tower 2,/);
+    assert.doesNotMatch(await data(company.engineer, "Who owns Secret Villa?"), /Secret Villa/);
+
+    await call(company.engineer.token, "PATCH", `/projects/${second}`, { name: "Sea View" });
+    assert.match(await data(company.engineer, "How is it going?", second), /THIS PROJECT: Sea View,/, "a new name is known at once");
+    assert.doesNotMatch(await data(company.employee, "Tell me about Sea View"), /\$|CPI|Progress/);
+});

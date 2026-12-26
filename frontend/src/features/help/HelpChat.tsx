@@ -7,11 +7,13 @@ import { getErrorMessage } from '../../api/client';
 import type { AppView } from '../../components/layout/Sidebar';
 import { viewFromPath, viewPath } from '../../app/paths';
 import { queryKeys } from '../../hooks/queryKeys';
+import { useProject } from '../../hooks/useProjects';
 import { useAuthStore, type User } from '../../store/authStore';
 import { answerTopic, askHelp, guideText, suggestTopics, topicText, whoCanDoIt, type HelpContext, type HelpReply } from './helpService';
 import type { HelpTopic } from './helpTopics';
 
 type Message = { from: 'user'; text: string } | { from: 'help'; reply: HelpReply };
+const noMessages: Message[] = [];
 
 const pageNames: Record<AppView, string> = {
   overview: 'All projects', team: 'Team', companies: 'Companies', buildings: 'Buildings', model: '3D model',
@@ -29,9 +31,9 @@ export function HelpChat() {
 function Chat({ user, pathname }: { user: User; pathname: string }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busyChat, setBusyChat] = useState<string | null>(null);   // the chat that waits for an answer
+  const busy = busyChat !== null;
   const ai = useQuery({ queryKey: queryKeys.chatStatus, queryFn: getChatStatus, enabled: open });
   const queryClient = useQueryClient();
   const button = useRef<HTMLButtonElement>(null);
@@ -39,6 +41,12 @@ function Chat({ user, pathname }: { user: User; pathname: string }) {
 
   const context: HelpContext = { view: viewFromPath(pathname), role: user.role };
   const projectId = matchPath('/projects/:projectId/*', pathname)?.params.projectId;
+  const projectName = useProject(open && ai.data?.enabled ? projectId : undefined).data?.name;
+
+  // Every project has its own chat, so an answer about one project is never mixed with another.
+  const [chats, setChats] = useState<Record<string, Message[]>>({});
+  const chatId = projectId ?? 'all';
+  const messages = chats[chatId] ?? noMessages;
 
   // Bring the new question to the top, so its answer is read from the start.
   useEffect(() => {
@@ -50,7 +58,8 @@ function Chat({ user, pathname }: { user: User; pathname: string }) {
     button.current?.focus();
   }
 
-  const add = (...news: Message[]) => setMessages((list) => [...list, ...news]);
+  // An answer goes to the chat of its question, also when another project was opened meanwhile.
+  const add = (...news: Message[]) => setChats((all) => ({ ...all, [chatId]: [...(all[chatId] ?? []), ...news] }));
 
   // The last questions with their answers, so "and yesterday?" is understood.
   function history() {
@@ -80,12 +89,12 @@ function Chat({ user, pathname }: { user: User; pathname: string }) {
     event.preventDefault();
     const question = draft.trim();
     if (!question || busy) return;
-    setBusy(true);
+    setBusyChat(chatId);
     setDraft('');
     add({ from: 'user', text: question });
     const reply = await answer(question);
     add({ from: 'help', reply });
-    setBusy(false);
+    setBusyChat(null);
   }
 
   const pick = (topic: HelpTopic) => {
@@ -111,7 +120,7 @@ function Chat({ user, pathname }: { user: User; pathname: string }) {
 
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4" aria-live="polite">
             {messages.length === 0 && (
-              <Answer reply={{ text: `Hi ${user.name.split(' ')[0]}, what do you need help with?`, suggestions: suggestTopics(context) }} context={context} onPick={pick} />
+              <Answer reply={{ text: `Hi ${user.name.split(' ')[0]}, ${projectName ? `ask me about ${projectName}, or how to use SITEBOARD.` : 'what do you need help with?'}`, suggestions: suggestTopics(context) }} context={context} onPick={pick} />
             )}
             {messages.map((message, i) =>
               message.from === 'user' ? (
@@ -122,7 +131,7 @@ function Chat({ user, pathname }: { user: User; pathname: string }) {
                   onOpenPage={(view) => navigate(viewPath(view, projectId))} />
               ),
             )}
-            {busy && <p className="m-0 text-sm text-muted" role="status">Thinking…</p>}
+            {busyChat === chatId && <p className="m-0 text-sm text-muted" role="status">Thinking…</p>}
           </div>
 
           <form onSubmit={send} className="flex gap-2 border-t border-line p-3">
