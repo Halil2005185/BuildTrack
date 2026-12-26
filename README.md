@@ -157,7 +157,7 @@ The roles in the code are `ADMIN`, `COMPANY_ADMIN`, `ENGINEER`, `EMPLOYEE` and `
 | **Tailwind CSS 4, Lucide React** | Styling and icons |
 | **three.js** | The 3D page and the tour |
 | **qrcode.react, jsQR** | Drawing the QR code, and reading it from a phone photo |
-| **ESLint** | Code quality |
+| **ESLint, Vitest, Testing Library** | Code quality and tests |
 
 ### Backend
 
@@ -174,7 +174,7 @@ The roles in the code are `ADMIN`, `COMPANY_ADMIN`, `ENGINEER`, `EMPLOYEE` and `
 ### Database and tools
 
 - **PostgreSQL** (developed on 18, needs 15 or newer): 13 tables, foreign keys, triggers for `updated_at`
-- **Git and GitHub**, with GitHub Actions running the lint, build, type checks and tests
+- **Git and GitHub**, with GitHub Actions running the lint, tests, build and type checks on every push to `main`
 - **VS Code** as the editor
 - **AI assistants** for discussion and help during development
 
@@ -313,8 +313,10 @@ A phone can't open `localhost`. Use `npm run dev:phone` instead of `npm run dev`
 
 ```bash
 cd backend && npm test
-cd frontend && npm run lint && npm run build
+cd frontend && npm run lint && npm test && npm run build
 ```
+
+The backend tests call the real API on a temporary database (`buildtrack_test_...`) that is made and deleted by the tests. They use the server and password of `backend/.env` and never touch your own data. PostgreSQL has to be running.
 
 ### 3D files
 
@@ -352,7 +354,7 @@ All paths start with `/api`. Everything except `/health` and `/auth/login` needs
 - Scanning inside the app takes a photo. Live video needs the site to run on https.
 - Alert limits are set in the backend code and can't be changed from the app yet.
 - The frontend still contains an unused mock data layer from early development.
-- Automated tests cover only the floor-order rules; the API and the frontend have none yet.
+- The automated tests cover login, permissions, company separation, project rules, attendance and the main pages. Reading IFC files, the 3D view and the management pages are still tested by hand.
 
 ## Contributors
 
