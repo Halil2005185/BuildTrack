@@ -40,16 +40,26 @@ afterEach(() => vi.unstubAllGlobals());
 
 it('writes what is said after what was typed, and doesn’t send it', async () => {
   await openChat();
-  await userEvent.selectOptions(screen.getByLabelText('Language you speak'), 'ar');
-  await userEvent.type(input(), 'سؤال:');
+  await userEvent.selectOptions(screen.getByLabelText('Language you speak'), 'tr');
+  await userEvent.type(input(), 'Soru:');
   await userEvent.click(screen.getByRole('button', { name: 'Speak' }));
-  expect(Recognition.last.lang).toBe('ar-LB');
-  Recognition.last.say('مين');
-  Recognition.last.say('مين صاحب', ' المشروع');
-  expect(input().value).toBe('سؤال: مين صاحب المشروع');
+  expect(Recognition.last.lang).toBe('tr-TR');
+  Recognition.last.say('proje');
+  Recognition.last.say('proje sahibi', ' kim');
+  expect(input().value).toBe('Soru: proje sahibi kim');
   await userEvent.click(screen.getByRole('button', { name: 'Stop the microphone' }));
   expect(screen.getByRole('button', { name: 'Speak' })).toBeTruthy();
-  expect(input().value).toBe('سؤال: مين صاحب المشروع');
+  expect(input().value).toBe('Soru: proje sahibi kim');
+});
+
+it('offers English and Turkish, and remembers the choice', async () => {
+  localStorage.setItem('siteboard-speech-language', 'ar');   // from an earlier version
+  await openChat();
+  const select = screen.getByLabelText<HTMLSelectElement>('Language you speak');
+  expect([...select.options].map((option) => option.value)).toEqual(['en', 'tr']);
+  expect(select.value).toBe('en');
+  await userEvent.selectOptions(select, 'tr');
+  expect(localStorage.getItem('siteboard-speech-language')).toBe('tr');
 });
 
 it('writes nothing more after the question was sent', async () => {
