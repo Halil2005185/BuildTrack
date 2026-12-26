@@ -42,7 +42,7 @@ describe('App', () => {
 
   it('asks to log in first', async () => {
     open(null, '/projects/p1/reports');
-    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Log in' })).toBeTruthy();
     expect(asked).toEqual([]);
   });
 
