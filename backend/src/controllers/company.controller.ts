@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import asyncHandler from "express-async-handler";
 import * as companyService from "../services/company.service";
-import { companyIdParam, createCompanySchema, updateCompanySchema } from "../validators/company.validator";
+import { aiPackageSchema, companyIdParam, createCompanySchema, updateCompanySchema } from "../validators/company.validator";
 
 // GET /api/admin/companies
 export const list = asyncHandler(async (req: Request, res: Response) => {
@@ -32,4 +32,17 @@ export const remove = asyncHandler(async (req: Request, res: Response) => {
     const { companyId } = companyIdParam.parse(req.params);
     await companyService.deleteCompany(companyId);
     res.status(204).end();
+});
+
+// GET /api/admin/companies/:companyId/ai-packages: the payment history
+export const listAiPackages = asyncHandler(async (req: Request, res: Response) => {
+    const { companyId } = companyIdParam.parse(req.params);
+    res.json({ packages: await companyService.listAiPackages(companyId) });
+});
+
+// POST /api/admin/companies/:companyId/ai-packages  { messages, price }
+export const addAiPackage = asyncHandler(async (req: Request, res: Response) => {
+    const { companyId } = companyIdParam.parse(req.params);
+    const data = aiPackageSchema.parse(req.body);
+    res.status(201).json({ company: await companyService.addAiPackage(companyId, data, req.user!.userId) });
 });

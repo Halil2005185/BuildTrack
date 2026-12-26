@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { matchPath, useLocation, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MessageCircleQuestionMark, SendHorizontal, X } from 'lucide-react';
 import { askChat, getChatStatus } from '../../api/chat';
 import { getErrorMessage } from '../../api/client';
@@ -32,7 +32,8 @@ function Chat({ user, pathname }: { user: User; pathname: string }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
-  const ai = useQuery({ queryKey: queryKeys.chatStatus, queryFn: getChatStatus, enabled: open, staleTime: Infinity });
+  const ai = useQuery({ queryKey: queryKeys.chatStatus, queryFn: getChatStatus, enabled: open });
+  const queryClient = useQueryClient();
   const button = useRef<HTMLButtonElement>(null);
   const lastQuestion = useRef<HTMLDivElement>(null);
 
@@ -69,6 +70,9 @@ function Chat({ user, pathname }: { user: User; pathname: string }) {
     } catch (error) {
       // The ready answers still work without the AI.
       return { ...askHelp(question, context), warning: getErrorMessage(error) };
+    } finally {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.chatStatus });   // one message less
+      void queryClient.invalidateQueries({ queryKey: queryKeys.aiBalance });
     }
   }
 
@@ -102,7 +106,7 @@ function Chat({ user, pathname }: { user: User; pathname: string }) {
           className="fixed right-5 bottom-20 z-50 flex h-[min(560px,calc(100dvh-110px))] w-[380px] flex-col overflow-hidden rounded-lg border border-line bg-surface text-primary shadow-2xl max-sm:right-3 max-sm:bottom-[68px] max-sm:w-[calc(100%-24px)]">
           <header className="border-b border-line px-4 py-3">
             <h2 className="m-0 text-base font-bold">Help</h2>
-            <p className="mt-0.5 mb-0 text-xs text-muted">{ai.data?.enabled ? `Answers by ${ai.data.name}. They can be wrong, so check important numbers.` : 'Ready answers about using SITEBOARD'}</p>
+            <p className="mt-0.5 mb-0 text-xs text-muted">{ai.data?.enabled ? `Answers by ${ai.data.name}. They can be wrong, so check important numbers. ${ai.data.left} ${ai.data.left === 1 ? 'message' : 'messages'} left.` : 'Ready answers about using SITEBOARD'}</p>
           </header>
 
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4" aria-live="polite">

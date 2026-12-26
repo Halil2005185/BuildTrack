@@ -44,9 +44,9 @@ export function AccountsPanel({ companyId }: { companyId?: string }) {
       {accounts.isError && <ErrorState error={accounts.error} onRetry={() => void accounts.refetch()} />}
       {accounts.isSuccess && (
         <div className="w-full overflow-x-auto">
-          <table className="w-full min-w-[760px] border-collapse text-sm text-primary [&_td]:border-b [&_td]:border-line [&_td]:px-2 [&_td]:py-3 [&_th]:border-b [&_th]:border-line [&_th]:px-2 [&_th]:py-2.5 [&_th]:text-left [&_th]:text-[10px] [&_th]:font-bold [&_th]:tracking-[.09em] [&_th]:text-muted">
+          <table className="w-full min-w-[840px] border-collapse text-sm text-primary [&_td]:border-b [&_td]:border-line [&_td]:px-2 [&_td]:py-3 [&_th]:border-b [&_th]:border-line [&_th]:px-2 [&_th]:py-2.5 [&_th]:text-left [&_th]:text-[10px] [&_th]:font-bold [&_th]:tracking-[.09em] [&_th]:text-muted">
             <thead>
-              <tr><th>NAME</th><th>EMAIL</th><th>ROLE</th><th>STATUS</th><th>ADDED</th><th /></tr>
+              <tr><th>NAME</th><th>EMAIL</th><th>ROLE</th><th>STATUS</th><th>AI THIS MONTH</th><th>ADDED</th><th /></tr>
             </thead>
             <tbody>
               {accounts.data.map((account) => {
@@ -61,10 +61,11 @@ export function AccountsPanel({ companyId }: { companyId?: string }) {
                         ? <span className="inline-flex rounded-full border border-success-border bg-success-light px-2 py-0.5 text-[10px] font-semibold text-success">Active</span>
                         : <span className="inline-flex rounded-full border border-danger-border bg-danger-light px-2 py-0.5 text-[10px] font-semibold text-danger">Stopped</span>}
                     </td>
+                    <td className="whitespace-nowrap font-mono text-xs tabular-nums">{account.ai_monthly_messages === 0 ? 'Off' : `${account.ai_used} / ${account.ai_monthly_messages}`}</td>
                     <td className="whitespace-nowrap font-mono text-xs tabular-nums">{formatDate(account.created_at)}</td>
                     <td>
                       <div className="flex justify-end gap-1.5">
-                        <Button size="sm" aria-label={`Edit ${account.name}`} title="Edit name and role" onClick={() => setEditing(account)}><Pencil size={14} aria-hidden /></Button>
+                        <Button size="sm" aria-label={`Edit ${account.name}`} title="Edit name, role and AI messages" onClick={() => setEditing(account)}><Pencil size={14} aria-hidden /></Button>
                         <Button size="sm" aria-label={`Reset password of ${account.name}`} title="Reset password" onClick={() => setResetFor(account)}><KeyRound size={14} aria-hidden /></Button>
                         {!isMe && (
                           account.is_active
@@ -115,12 +116,23 @@ function RoleSelect({ value, onChange, disabled }: { value: CompanyRole; onChang
   );
 }
 
+function AiLimitField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <label className={fieldClass}>
+      <span>AI messages per month</span>
+      <input required type="number" inputMode="numeric" min={0} max={100000} step={1} value={value} onChange={(e) => onChange(e.target.value)} />
+      <small className="font-normal text-muted">They are taken from the company's package. 0 turns the AI off for this person.</small>
+    </label>
+  );
+}
+
 function AddAccountDialog({ companyId, onClose }: { companyId?: string; onClose: () => void }) {
   const createAccount = useCreateAccount(companyId);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<CompanyRole>('EMPLOYEE');
+  const [aiMessages, setAiMessages] = useState('30');
   const [error, setError] = useState('');
   const [created, setCreated] = useState(false);
 
@@ -131,7 +143,7 @@ function AddAccountDialog({ companyId, onClose }: { companyId?: string; onClose:
       return;
     }
     try {
-      await createAccount.mutateAsync({ name: name.trim(), email: email.trim(), password, role });
+      await createAccount.mutateAsync({ name: name.trim(), email: email.trim(), password, role, aiMonthlyMessages: Number(aiMessages) });
       setCreated(true);
     } catch (caught) {
       setError(getErrorMessage(caught));
@@ -155,6 +167,7 @@ function AddAccountDialog({ companyId, onClose }: { companyId?: string; onClose:
         <label className={fieldClass}><span>Email (used to log in)</span><input required type="email" autoComplete="off" value={email} onChange={(e) => { setEmail(e.target.value); setError(''); }} placeholder="name@example.com" /></label>
         <PasswordField label="Password" value={password} onChange={(value) => { setPassword(value); setError(''); }} />
         <RoleSelect value={role} onChange={setRole} />
+        <AiLimitField value={aiMessages} onChange={(value) => { setAiMessages(value); setError(''); }} />
       </div>
       {error && <p className="text-xs text-danger" role="alert">{error}</p>}
     </Modal>
@@ -165,12 +178,13 @@ function EditAccountDialog({ companyId, account, isMe, onClose }: { companyId?: 
   const updateAccount = useUpdateAccount(companyId);
   const [name, setName] = useState(account.name);
   const [role, setRole] = useState<CompanyRole>(account.role);
+  const [aiMessages, setAiMessages] = useState(String(account.ai_monthly_messages));
   const [error, setError] = useState('');
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try {
-      await updateAccount.mutateAsync({ id: account.id, data: { name: name.trim(), role } });
+      await updateAccount.mutateAsync({ id: account.id, data: { name: name.trim(), role, aiMonthlyMessages: Number(aiMessages) } });
       onClose();
     } catch (caught) {
       setError(getErrorMessage(caught));
@@ -183,6 +197,7 @@ function EditAccountDialog({ companyId, account, isMe, onClose }: { companyId?: 
         <label className={fieldClass}><span>Full name</span><input autoFocus required minLength={2} maxLength={100} value={name} onChange={(e) => { setName(e.target.value); setError(''); }} /></label>
         <RoleSelect value={role} onChange={(value) => { setRole(value); setError(''); }} disabled={isMe} />
         {isMe && <p className="m-0 text-xs text-muted">You can't change your own role.</p>}
+        <AiLimitField value={aiMessages} onChange={(value) => { setAiMessages(value); setError(''); }} />
       </div>
       {error && <p className="text-xs text-danger" role="alert">{error}</p>}
     </Modal>

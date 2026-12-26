@@ -7,6 +7,7 @@ import * as accountController from "../controllers/account.controller";
 const router = Router({ mergeParams: true });
 
 router.get("/", accountController.list);
+router.get("/ai", accountController.aiBalance);
 router.post("/", accountController.create);
 router.patch("/:accountId", accountController.update);
 router.patch("/:accountId/password", accountController.resetPassword);

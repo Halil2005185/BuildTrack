@@ -3,9 +3,9 @@ import asyncHandler from "express-async-handler";
 import * as chatService from "../services/chat.service";
 import { chatSchema } from "../validators/chat.validator";
 
-// GET /chat: is there an AI, and which one
+// GET /chat: can this person ask the AI, and how many messages are left
 export const status = asyncHandler(async (req: Request, res: Response) => {
-    res.json(chatService.getChatStatus());
+    res.json(await chatService.getChatStatus(req.user!));
 });
 
 // POST /chat { question, projectId?, guide, history }

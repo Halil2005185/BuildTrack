@@ -3,6 +3,7 @@ import { AppError } from "../utils/AppError";
 import { TokenPayload } from "../utils/jwt";
 import { UserRole } from "../types/user.types";
 import { ChatInput } from "../validators/chat.validator";
+import * as aiRepo from "../repositories/ai.repository";
 import { askAi, ChatMessage } from "./aiClient";
 import { readChatData } from "./chatData";
 
@@ -33,33 +34,25 @@ const roleText: Record<UserRole, string> = {
     OWNER: "Project owner (the client). Reads their own projects and writes reports on them. Has no access to the attendance.",
 };
 
-// ----- Daily limit -----
-// Kept in memory: starting the server again sets it back. The real limit on money is set at the AI provider.
-
-let countedDay = "";
-const asked = new Map<string, number>();
-
-function countQuestion(userId: string, limit: number) {
-    const day = new Date().toDateString();
-    if (day !== countedDay) {
-        countedDay = day;
-        asked.clear();
-    }
-    const count = asked.get(userId) ?? 0;
-    if (count >= limit) throw new AppError(`You have used your ${limit} AI questions for today. The ready answers still work.`, 429);
-    asked.set(userId, count + 1);
+/** Can this person ask the AI? Without a package the chat simply gives its ready answers. */
+export async function getChatStatus(user: TokenPayload) {
+    const off = { enabled: false, name: null, left: null };
+    if (!ai || !user.companyId) return off;
+    const balance = (await aiRepo.findBalances(user.companyId)).get(user.companyId);
+    const [person] = await aiRepo.findPersonLimits({ userId: user.userId });
+    if (!balance?.bought || !person) return off;
+    return { enabled: true, name: ai.name, left: Math.max(0, Math.min(balance.left, person.ai_monthly_messages - person.ai_used)) };
 }
 
-// ----- Chat -----
-
-export function getChatStatus() {
-    return { enabled: !!ai, name: ai?.name ?? null };
-}
+const limitMessages = {
+    company: "The AI messages of your company are used up. Here is a ready answer; the company admin can order more.",
+    person: "You have no AI messages left this month. Here is a ready answer; your company admin can raise your limit.",
+};
 
 export async function answer(user: TokenPayload, { question, projectId, guide, history }: ChatInput): Promise<string> {
-    if (!ai) throw new AppError("The AI assistant is not set up", 503);
+    // The platform admin belongs to no company, so there is no package to use.
+    if (!ai || !user.companyId) throw new AppError("The AI assistant is not set up", 503);
     const data = await readChatData(user, projectId);   // also checks that this user can open the project
-    countQuestion(user.userId, ai.dailyLimit);
 
     const messages: ChatMessage[] = [
         { from: "user", text: `ROLE: ${roleText[user.role]}\nTODAY: ${new Date().toDateString()}\n\n<GUIDE>\n${guide}\n</GUIDE>\n\n<DATA>\n${data}\n</DATA>` },
@@ -67,5 +60,15 @@ export async function answer(user: TokenPayload, { question, projectId, guide, h
         ...history.flatMap((turn): ChatMessage[] => [{ from: "user", text: turn.question }, { from: "assistant", text: turn.answer }]),
         { from: "user", text: question },
     ];
-    return askAi(RULES, messages);
+
+    const taken = await aiRepo.takeMessage(user.companyId, user.userId, ai.model);
+    if (typeof taken === "string") throw new AppError(limitMessages[taken], 402);
+    try {
+        const { text, inputTokens, outputTokens } = await askAi(RULES, messages);
+        await aiRepo.saveTokens(taken.id, inputTokens, outputTokens, (inputTokens * ai.inputPrice + outputTokens * ai.outputPrice) / 1_000_000);
+        return text.trim();
+    } catch (err) {
+        await aiRepo.giveBackMessage(taken.id);
+        throw err;
+    }
 }

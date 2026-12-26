@@ -1,6 +1,7 @@
 import bcrypt from "bcrypt";
 import { AppError } from "../utils/AppError";
 import { TokenPayload } from "../utils/jwt";
+import * as aiRepo from "../repositories/ai.repository";
 import * as userRepo from "../repositories/user.repository";
 import { CreateAccountInput, UpdateAccountInput } from "../validators/account.validator";
 
@@ -26,7 +27,9 @@ async function checkNotLastAdmin(companyId: string, accountId: string) {
 }
 
 export async function listAccounts(companyId: string) {
-    return userRepo.findCompanyAccounts(companyId);
+    const [accounts, limits] = await Promise.all([userRepo.findCompanyAccounts(companyId), aiRepo.findPersonLimits({ companyId })]);
+    const limitOf = new Map(limits.map(({ id, ...limit }) => [id, limit]));
+    return accounts.map((account) => ({ ...account, ...limitOf.get(account.id) }));
 }
 
 export async function createAccount(companyId: string, data: CreateAccountInput) {
@@ -34,13 +37,15 @@ export async function createAccount(companyId: string, data: CreateAccountInput)
         throw new AppError("This email is already used by another account", 409);
     }
     const passwordHash = await bcrypt.hash(data.password, SALT_ROUNDS);
-    return userRepo.createUser({
+    const account = await userRepo.createUser({
         name: data.name,
         email: data.email,
         passwordHash,
         role: data.role,
         companyId,
     });
+    if (data.aiMonthlyMessages !== undefined) await aiRepo.setPersonLimit(account.id, data.aiMonthlyMessages);
+    return account;
 }
 
 export async function updateAccount(actor: TokenPayload, companyId: string, accountId: string, data: UpdateAccountInput) {
@@ -57,6 +62,7 @@ export async function updateAccount(actor: TokenPayload, companyId: string, acco
         role: data.role ?? account.role,
         isActive: data.isActive ?? account.is_active,
     });
+    if (data.aiMonthlyMessages !== undefined) await aiRepo.setPersonLimit(accountId, data.aiMonthlyMessages);
     return getAccountOrFail(companyId, accountId);
 }
 
@@ -69,4 +75,10 @@ export async function deleteAccount(actor: TokenPayload, companyId: string, acco
     if (accountId === actor.userId) throw new AppError("You can't delete your own account", 400);
     await checkNotLastAdmin(companyId, accountId);
     await userRepo.deleteUser(accountId);
+}
+
+/** What the company admin sees of the AI package: only the messages, not what they cost the platform. */
+export async function getAiBalance(companyId: string) {
+    const { bought, used, left, low } = (await aiRepo.findBalances(companyId)).get(companyId)!;
+    return { bought, used, left, low };
 }

@@ -4,6 +4,8 @@ export interface ChatStatus {
     enabled: boolean;
     /** "Google Gemini" or "Claude" */
     name: string | null;
+    /** Messages this person can still send. */
+    left: number | null;
 }
 
 // GET /chat
