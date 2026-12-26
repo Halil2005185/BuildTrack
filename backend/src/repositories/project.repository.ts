@@ -40,13 +40,16 @@ const PROJECT_SELECT = `
 
 
 // The projects this user can see: all of their company's projects,
-// or for an owner (client) only the projects they own.
+// for an owner (client) only the projects they own, for an employee only those they are on.
 export async function findProjectsForUser(user: TokenPayload): Promise<Project[]> {
     let where = "WHERE p.company_id = $1";
     const params: unknown[] = [user.companyId];
 
     if (user.role === "OWNER") {
         where += " AND p.owner_id = $2";
+        params.push(user.userId);
+    } else if (user.role === "EMPLOYEE") {
+        where += " AND EXISTS (SELECT 1 FROM project_employees pe WHERE pe.project_id = p.id AND pe.user_id = $2)";
         params.push(user.userId);
     }
 

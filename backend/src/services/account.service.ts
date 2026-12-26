@@ -1,6 +1,7 @@
 import bcrypt from "bcrypt";
 import { AppError } from "../utils/AppError";
 import { TokenPayload } from "../utils/jwt";
+import * as projectEmployeeRepo from "../repositories/projectEmployee.repository";
 import * as userRepo from "../repositories/user.repository";
 import { CreateAccountInput, UpdateAccountInput } from "../validators/account.validator";
 
@@ -26,7 +27,8 @@ async function checkNotLastAdmin(companyId: string, accountId: string) {
 }
 
 export async function listAccounts(companyId: string) {
-    return userRepo.findCompanyAccounts(companyId);
+    const [accounts, projects] = await Promise.all([userRepo.findCompanyAccounts(companyId), projectEmployeeRepo.findProjectsOfEmployees(companyId)]);
+    return accounts.map((account) => ({ ...account, project_ids: projects.get(account.id) ?? [] }));
 }
 
 export async function createAccount(companyId: string, data: CreateAccountInput) {
@@ -34,13 +36,15 @@ export async function createAccount(companyId: string, data: CreateAccountInput)
         throw new AppError("This email is already used by another account", 409);
     }
     const passwordHash = await bcrypt.hash(data.password, SALT_ROUNDS);
-    return userRepo.createUser({
+    const account = await userRepo.createUser({
         name: data.name,
         email: data.email,
         passwordHash,
         role: data.role,
         companyId,
     });
+    if (data.projectIds) await projectEmployeeRepo.setProjectsOfEmployee(account.id, data.projectIds);
+    return account;
 }
 
 export async function updateAccount(actor: TokenPayload, companyId: string, accountId: string, data: UpdateAccountInput) {
@@ -57,6 +61,9 @@ export async function updateAccount(actor: TokenPayload, companyId: string, acco
         role: data.role ?? account.role,
         isActive: data.isActive ?? account.is_active,
     });
+    // Only employees are on projects: another role takes them off.
+    const projectIds = (data.role ?? account.role) === "EMPLOYEE" ? data.projectIds : [];
+    if (projectIds) await projectEmployeeRepo.setProjectsOfEmployee(accountId, projectIds);
     return getAccountOrFail(companyId, accountId);
 }
 

@@ -1,5 +1,6 @@
 import { Router } from "express";
 import * as projectController from "../controllers/project.controller";
+import * as projectEmployeeController from "../controllers/projectEmployee.controller";
 import { requireAuth, requireRole } from "../middlewares/auth";
 import { MANAGERS, PROJECT_VIEWERS } from "../constants/roles";
 import costItemRoutes from "./costItem.routes";           
@@ -18,6 +19,8 @@ router.use("/:projectId/items", canOpen, costItemRoutes);
 router.use("/:projectId/stages", canOpen, stageRoutes);     
 router.use("/:projectId/reports", reportRoutes);
 router.use("/:projectId/attendance", projectAttendanceRoutes);
+router.get("/:projectId/employees", requireRole(...MANAGERS), projectEmployeeController.list);
+router.put("/:projectId/employees", requireRole(...MANAGERS), projectEmployeeController.set);
 router.use("/:projectId/buildings", canOpen, buildingRoutes);
 router.use("/:projectId/models", canOpen, modelRoutes);
 router.use("/:projectId/designs", canOpen, designRoutes);   

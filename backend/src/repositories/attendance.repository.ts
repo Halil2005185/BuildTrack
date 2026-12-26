@@ -58,13 +58,13 @@ export async function saveWorkHours(projectId: string, day: string, hours: WorkH
 
 // ----- Records -----
 
-/** The employees of the project's company who can log in. */
+/** The employees of the project who can log in. */
 export async function findWorkers(projectId: string): Promise<{ id: string; name: string }[]> {
     const { rows } = await pool.query<{ id: string; name: string }>(
         `SELECT u.id, u.name
         FROM users u
-        JOIN projects p ON p.company_id = u.company_id
-        WHERE p.id = $1 AND u.role = 'EMPLOYEE' AND u.is_active
+        JOIN project_employees pe ON pe.user_id = u.id
+        WHERE pe.project_id = $1 AND u.role = 'EMPLOYEE' AND u.is_active
         ORDER BY u.name`,
         [projectId]
     );
@@ -79,6 +79,9 @@ export async function saveByHand(projectId: string, day: string, workerIds: stri
         FROM users u
         JOIN projects p ON p.company_id = u.company_id
         WHERE p.id = $1 AND u.id = ANY($3::uuid[]) AND u.role = 'EMPLOYEE'
+            -- on the project, or already recorded on this day (to correct someone who left it)
+            AND (EXISTS (SELECT 1 FROM project_employees pe WHERE pe.project_id = p.id AND pe.user_id = u.id)
+                OR EXISTS (SELECT 1 FROM attendance a WHERE a.project_id = p.id AND a.user_id = u.id AND a.day = $2))
         ON CONFLICT (project_id, user_id, day) DO UPDATE
         SET check_in = EXCLUDED.check_in, check_out = EXCLUDED.check_out, by_hand = TRUE`,
         [projectId, day, workerIds, checkIn, checkOut]

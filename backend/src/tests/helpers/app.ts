@@ -15,7 +15,7 @@ if (!DATABASE.startsWith("buildtrack_test_")) throw new Error(`The tests must no
 export { pool };
 
 // The order of the README.
-const SQL_FILES = ["schema", "stages", "cost_items", "costs_stage", "reports", "updated_at_trigger", "building_models", "building_designs", "attendance"];
+const SQL_FILES = ["schema", "stages", "cost_items", "costs_stage", "reports", "updated_at_trigger", "building_models", "building_designs", "attendance", "project_employees"];
 
 let address = "";
 
@@ -90,7 +90,7 @@ export async function addCompany(name: string) {
 
 export type Company = Awaited<ReturnType<typeof addCompany>>;
 
-/** A project of the company with one building (3 floors), owned by the company's owner account. */
+/** A project of the company with one building (3 floors), owned by the company's owner account, with its employee on it. */
 export async function addProject(company: Company, name = "Garden Tower") {
     const project = await call(company.engineer.token, "POST", "/projects", {
         name, location: "Istanbul", client: "Client", startDate: "2026-01-01", endDate: "2027-01-01", contingency: 10, ownerEmail: company.owner.email,
@@ -99,5 +99,9 @@ export async function addProject(company: Company, name = "Garden Tower") {
     const id: string = project.body.project.id;
     const building = await call(company.engineer.token, "POST", `/projects/${id}/buildings`, { name: "Tower A", floors: 3, basements: 0 });
     if (building.status !== 201) throw new Error(JSON.stringify(building.body));
+    await setEmployees(company, id, [company.employee]);
     return id;
 }
+
+export const setEmployees = (company: Company, projectId: string, employees: Person[]) =>
+    call(company.engineer.token, "PUT", `/projects/${projectId}/employees`, { employeeIds: employees.map((person) => person.id) });
