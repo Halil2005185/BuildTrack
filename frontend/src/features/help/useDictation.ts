@@ -16,8 +16,8 @@ type SpeechWindow = { SpeechRecognition?: new () => Recognition; webkitSpeechRec
 
 const recognizer = () => (window as SpeechWindow).SpeechRecognition ?? (window as SpeechWindow).webkitSpeechRecognition;
 
-/** The browser can't hear the language by itself, it must be told. */
-export const speechLanguages = { en: { label: 'EN', name: 'English', code: 'en-US' }, tr: { label: 'TR', name: 'Turkish', code: 'tr-TR' } };
+/** The browser can't hear the language by itself, it must be told. ar-LB is the nearest to Syrian that browsers know. */
+export const speechLanguages = { en: { label: 'EN', name: 'English', code: 'en-US' }, tr: { label: 'TR', name: 'Turkish', code: 'tr-TR' }, ar: { label: 'ع', name: 'Arabic', code: 'ar-LB' } };
 export type SpeechLanguage = keyof typeof speechLanguages;
 
 const STORAGE_KEY = 'siteboard-speech-language';
