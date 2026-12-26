@@ -1,4 +1,6 @@
 import { TokenPayload } from "../utils/jwt";
+import { Project } from "../types/project.types";
+import { findUserById } from "../repositories/user.repository";
 import { MANAGERS } from "../constants/roles";
 import * as attendanceService from "./attendance.service";
 import { getProjectHealth } from "./alert.service";
@@ -36,15 +38,22 @@ async function reportLines(user: TokenPayload, projectId: string) {
     return list("Newest reports", reports.map((r) => `- ${r.report_date}, ${r.author_name ?? "unknown author"}: ${r.title}. ${r.content.slice(0, 600)}`), MAX_REPORTS);
 }
 
+/** "Who is the owner?": the client written on the project, and the account that follows it. */
+async function peopleLine(project: Project): Promise<string> {
+    const [owner, creator] = await Promise.all([project.owner_id, project.created_by].map((id) => (id ? findUserById(id) : null)));
+    return `Project owner (client): ${project.client}. Owner account in SITEBOARD: ${owner?.name ?? "none yet"}. Added to SITEBOARD by: ${creator?.name ?? "unknown"}.`;
+}
+
 /** All projects of the user, when no project is open. */
 async function allProjects(user: TokenPayload): Promise<string> {
     if (user.role === "EMPLOYEE") {
-        return list("Projects", (await listProjects(user)).map((p) => `- ${p.name}, ${p.location}`), 100);
+        return list("Projects", (await listProjects(user)).map((p) => `- ${p.name}, ${p.location}, owner (client) ${p.client}`), 100);
     }
-    const { projects, criticalAlerts } = await getDashboard(user);
+    const [{ projects, criticalAlerts }, details] = await Promise.all([getDashboard(user), listProjects(user)]);
+    const client = new Map(details.map((p) => [p.id, p.client]));
     return [
         list("Projects", projects.map((p) =>
-            `- ${p.name} (${p.location}): ${p.buildings} buildings, progress ${p.progress}% (planned ${p.plannedProgress}%), spent ${money(p.spent)} of ${money(p.budget)}, forecast finish ${p.forecastFinish} (${p.slipDays} days late), ${p.alertCount} alerts`), 100),
+            `- ${p.name} (${p.location}), owner (client) ${client.get(p.id)}: ${p.buildings} buildings, progress ${p.progress}% (planned ${p.plannedProgress}%), spent ${money(p.spent)} of ${money(p.budget)}, forecast finish ${p.forecastFinish} (${p.slipDays} days late), ${p.alertCount} alerts`), 100),
         list("Critical alerts", criticalAlerts.map((a) => `- ${a.projectName}: ${a.title}. ${a.detail}`)),
     ].join("\n\n");
 }
@@ -73,7 +82,7 @@ async function oneProject(user: TokenPayload, projectId: string): Promise<string
         const project = await getProject(user, projectId);
         const mine = await attendanceService.listMyRecords(user, projectId);
         return [
-            `Open project: ${project.name}, ${project.location}`,
+            `THIS PROJECT: ${project.name}, ${project.location}. Project owner (client): ${project.client}.`,
             await reportLines(user, projectId),
             list("This employee's own attendance", mine.map((r) => attendanceLine(r.day, r)), 31),
         ].join("\n\n");
@@ -83,7 +92,9 @@ async function oneProject(user: TokenPayload, projectId: string): Promise<string
         getProjectHealth(user, projectId), listStages(user, projectId), listItems(user, projectId),
     ]);
     const parts = [
-        `Open project: ${project.name}, ${project.location}. Client: ${project.client}. Planned from ${project.start_date} to ${project.end_date}.`,
+        `THIS PROJECT: ${project.name}, ${project.location}.`,
+        await peopleLine(project),
+        `Planned from ${project.start_date} to ${project.end_date}.`,
         `Progress ${forecast.overallProgress}% (planned by today ${forecast.plannedProgress}%). Estimated cost ${money(forecast.estimatedCost)}, budget with ${project.contingency}% contingency ${money(forecast.budget)}, spent ${money(forecast.actualCost)}. CPI ${forecast.cpi}, SPI ${forecast.spi}. Forecast cost ${money(forecast.forecastCost)}, forecast finish ${forecast.forecastFinish} (${forecast.slipDays} days after the planned finish).`,
         list("Buildings", buildings.map((b) => `- ${b.name}: ${b.floors} floors and ${b.basements} basements`)),
         list("Stages (building · stage)", stages.map((s) =>
@@ -96,7 +107,19 @@ async function oneProject(user: TokenPayload, projectId: string): Promise<string
     return parts.join("\n\n");
 }
 
-export async function readChatData(user: TokenPayload, projectId?: string): Promise<string> {
+/** No project is open: the only project there is, or the one whose name is in the question. */
+async function projectInQuestion(user: TokenPayload, question: string): Promise<string | undefined> {
+    const projects = await listProjects(user);
+    if (projects.length === 1) return projects[0].id;
+    const text = question.toLowerCase();
+    const named = projects.filter((p) => text.includes(p.name.trim().toLowerCase()));
+    // "Noor Tower 2" also contains "Noor Tower": the longest name is meant.
+    return named.sort((a, b) => b.name.length - a.name.length)[0]?.id;
+}
+
+export async function readChatData(user: TokenPayload, projectId: string | undefined, question: string): Promise<string> {
     if (user.role === "ADMIN") return "The platform admin has no access to the projects of the companies.";
-    return projectId ? oneProject(user, projectId) : allProjects(user);
+    if (projectId) return oneProject(user, projectId);
+    const named = await projectInQuestion(user, question);
+    return [await allProjects(user), named && await oneProject(user, named)].filter(Boolean).join("\n\n");
 }

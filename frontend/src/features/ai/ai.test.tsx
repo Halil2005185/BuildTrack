@@ -3,8 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as aiApi from '../../api/ai';
 import * as chatApi from '../../api/chat';
+import * as projectsApi from '../../api/projects';
+import { Link } from 'react-router-dom';
 import { logInAs, show } from '../../test/render';
 import type { Company } from '../../types/company';
+import type { Project } from '../../types/project';
 import { HelpChat } from '../help/HelpChat';
 import { AiNotice } from './AiNotice';
 import { AiPackagePanel } from './AiPackagePanel';
@@ -12,6 +15,7 @@ import { dollars } from './numbers';
 
 vi.mock('../../api/ai');
 vi.mock('../../api/chat');
+vi.mock('../../api/projects');
 
 describe('help chat with AI', () => {
   beforeEach(() => logInAs('ENGINEER'));
@@ -40,6 +44,25 @@ describe('help chat with AI', () => {
     const chat = await ask('how do i upload an ifc file');
     expect(await chat.findByText('The AI messages of your company are used up.')).toBeTruthy();
     expect(chat.getByText(/Under “Model file”/)).toBeTruthy();
+  });
+
+  it('has its own chat for every project', async () => {
+    vi.mocked(chatApi.getChatStatus).mockResolvedValue({ enabled: true, name: 'Claude', left: 12 });
+    vi.mocked(chatApi.askChat).mockResolvedValue('The owner is Omar.');
+    vi.mocked(projectsApi.getProject).mockImplementation(async (id) => ({ id, name: id === 'one' ? 'Garden Tower' : 'Sea Villa' }) as Project);
+    show(<><Link to="/projects/two/reports">Other project</Link><HelpChat /></>, '/projects/one/reports');
+    await userEvent.click(screen.getByRole('button', { name: 'Help' }));
+    expect(await screen.findByText(/ask me about Garden Tower/)).toBeTruthy();
+    await userEvent.type(screen.getByLabelText('Your question'), 'who is the owner{Enter}');
+    expect(await screen.findByText('The owner is Omar.')).toBeTruthy();
+    expect(vi.mocked(chatApi.askChat).mock.lastCall?.[0].projectId).toBe('one');
+
+    await userEvent.click(screen.getByText('Other project'));
+    expect(await screen.findByText(/ask me about Sea Villa/)).toBeTruthy();
+    expect(screen.queryByText('The owner is Omar.')).toBeNull();
+    await userEvent.type(screen.getByLabelText('Your question'), 'and here{Enter}');
+    await screen.findByText('The owner is Omar.');
+    expect(vi.mocked(chatApi.askChat).mock.lastCall?.[0]).toMatchObject({ projectId: 'two', history: [] });
   });
 
   it('doesn’t ask the AI without a package', async () => {
