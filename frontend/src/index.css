@@ -68,6 +68,17 @@ textarea:focus-visible {
   outline: 2px solid var(--color-brand);
   outline-offset: 2px;
 }
+/* The picture of the login page fades in when another one is chosen. */
+@media (prefers-reduced-motion: no-preference) {
+  .login-picture {
+    animation: login-picture 0.5s ease-out;
+  }
+}
+@keyframes login-picture {
+  from {
+    opacity: 0;
+  }
+}
 /* A new scan flashes orange, so it is noticed. */
 @media (prefers-reduced-motion: no-preference) {
   .new-scan {

@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import type { AttendanceRecord } from '../types/attendance';
+import { delays, duration, workedTime } from '../features/attendance/times';
+import { buildingProgress, floorLabel, floorRange, siteSize } from './floors';
+import { formatCurrency, formatDate } from './format';
+import { ifcFileProblem } from './ifcFile';
+
+describe('floors', () => {
+  it('names basements, the ground floor and floors', () => {
+    expect([-2, 0, 3].map(floorLabel)).toEqual(['B2', 'Ground', 'Floor 3']);
+  });
+  it('describes a building and a site', () => {
+    expect(floorRange({ floors: 10, basements: 2 })).toBe('B2 to Floor 9 · 12 floors');
+    expect(floorRange({ floors: 1, basements: 0 })).toBe('Ground · 1 floor');
+    expect(siteSize({ buildings: 1, floors: 12 })).toBe('12 floors');
+    expect(siteSize({ buildings: 3, floors: 34 })).toBe('3 buildings · 34 floors');
+  });
+  it('counts only the floors of this building', () => {
+    const floor = (buildingId: string | null, isDone: boolean) => ({ buildingId, isDone });
+    const stages = [{ floors: [floor('a', true), floor('a', false), floor('b', true)] }, { floors: [floor(null, true)] }];
+    expect(buildingProgress('a', stages)).toBe(50);
+    expect(buildingProgress('empty', stages)).toBe(0);
+  });
+});
+
+describe('texts', () => {
+  it('formats money and dates', () => {
+    expect(formatCurrency(12345.6)).toBe('$12,346');
+    expect(formatDate('2026-12-05')).toBe('05 Dec 2026');
+    expect(formatDate(null)).toBe('—');
+  });
+  it('refuses files that are not IFC or too big', () => {
+    const file = (name: string, size = 10) => Object.defineProperty(new File([], name), 'size', { value: size });
+    expect(ifcFileProblem(file('Site.IFC'))).toBe('');
+    expect(ifcFileProblem(file('site.rvt'))).toContain('.ifc');
+    expect(ifcFileProblem(file('site.ifc', 201 * 1024 * 1024))).toContain('too big');
+  });
+});
+
+describe('attendance times', () => {
+  const record = (changes: Partial<AttendanceRecord>): AttendanceRecord => ({
+    id: '1', user_id: '1', worker_name: 'Khalil', day: '2026-12-25', check_in: '2026-12-25T08:00:00', check_out: null,
+    by_hand: false, late_minutes: 0, early_minutes: 0, ...changes,
+  });
+  it('writes durations', () => {
+    expect([5, 60, 75].map(duration)).toEqual(['5 min', '1 h', '1 h 15 min']);
+  });
+  it('counts the worked time, also over midnight', () => {
+    expect(workedTime(record({ check_out: '2026-12-25T16:25:00' }))).toBe('8 h 25 min');
+    expect(workedTime(record({ check_in: '2026-12-25T22:00:00', check_out: '2026-12-26T06:05:00' }))).toBe('8 h 05 min');
+    expect(workedTime(record({}))).toBeNull();
+  });
+  it('says who is late or left early', () => {
+    expect(delays(record({ late_minutes: 23, early_minutes: 90 }))).toBe('23 min late, left 1 h 30 min early');
+    expect(delays(record({}))).toBe('');
+  });
+});
