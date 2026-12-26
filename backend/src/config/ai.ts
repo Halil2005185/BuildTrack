@@ -15,6 +15,12 @@ const apiKey = process.env.AI_API_KEY?.trim() ?? "";
 
 if (apiKey && !provider) console.warn(`⚠️ AI_PROVIDER "${wanted}" is not known. Use gemini or claude.`);
 
+// Turning speech into text needs a Gemini key: Claude doesn't listen to sound.
+// With AI_PROVIDER=claude, put a Gemini key in VOICE_API_KEY to have the microphone.
+const voiceKey = process.env.VOICE_API_KEY?.trim() || (provider === "gemini" ? apiKey : "");
+/** null = no microphone in the chat. */
+export const voice = voiceKey ? { apiKey: voiceKey, model: providers.gemini.model } : null;
+
 /** null = no key yet: the chat only gives its ready answers. */
 export const ai = provider && apiKey
     ? {

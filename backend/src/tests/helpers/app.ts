@@ -18,6 +18,7 @@ export { pool };
 const SQL_FILES = ["schema", "stages", "cost_items", "costs_stage", "reports", "updated_at_trigger", "building_models", "building_designs", "attendance", "ai"];
 
 let address = "";
+export const apiAddress = () => address;
 
 async function onServer(sql: string) {
     const client = new pg.Client({ database: "postgres" });   // the rest comes from the PG... variables
