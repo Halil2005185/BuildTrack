@@ -1,31 +1,9 @@
-import employeePicture from '../../assets/login/employee.webp';
-import engineerPicture from '../../assets/login/engineer.webp';
-import ownerPicture from '../../assets/login/owner.webp';
-
-// Who is logging in. It only changes the words and the picture of the login page:
+// Who is logging in. It only changes the words of the login page:
 // what someone can open is decided by the role of their account, on the server.
 export const loginKinds = {
-  employee: {
-    label: 'Employee',
-    headline: 'Ready for work?',
-    text: 'Log in to scan the QR code of the site and see your work days.',
-    picture: employeePicture,
-    focus: '50% 92%',
-  },
-  engineer: {
-    label: 'Engineer / Admin',
-    headline: 'The whole site at a glance.',
-    text: 'Log in to manage your projects, costs, reports and attendance.',
-    picture: engineerPicture,
-    focus: '50% 70%',
-  },
-  owner: {
-    label: 'Project owner',
-    headline: 'See your building before it is finished.',
-    text: 'Log in to follow the progress of your project and walk through it in 3D.',
-    picture: ownerPicture,
-    focus: '50% 60%',
-  },
+  employee: { label: 'Employee', text: 'Scan the QR code of the site and see your work days.' },
+  engineer: { label: 'Engineer / Admin', text: 'Manage your projects, costs, reports and attendance.' },
+  owner: { label: 'Project owner', text: 'Follow the progress of your project.' },
 };
 
 export type LoginKind = keyof typeof loginKinds;
