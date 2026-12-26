@@ -86,7 +86,8 @@ Company
 ### Companies and help
 
 - **Multi-tenant:** each company has its own projects and accounts and can't see another company's data. Stopping an account or a company takes effect immediately.
-- **Help chat:** a help button on every page with ready answers for the page and the role of the user. It searches in the browser, with no AI and no API key. The answers are in `frontend/src/features/help/helpTopics.ts`.
+- **Help chat:** a help button on every page with ready answers for the page and the role of the user. They work without AI; they are in `frontend/src/features/help/helpTopics.ts`.
+- **AI assistant (optional):** with an API key, the chat answers questions in the user's language, also about the project: "who was late today?". It only reads, it gets only the data this user can open, and it refuses other subjects. Without a key, or when the AI fails, the ready answers are used.
 
 ### Floor order rules
 
@@ -271,18 +272,7 @@ psql -U postgres -d buildtrack -f backend/src/sql/attendance.sql
 
 **Updating an older database?** The last three files are safe to run on it, also more than once. The `*_migration*.sql` files are only for databases from before those changes.
 
-**2. Backend:** create `backend/.env`
-
-```env
-PORT=5000
-PGHOST=localhost
-PGPORT=5432
-PGDATABASE=buildtrack
-PGUSER=postgres
-PGPASSWORD=your_password
-JWT_SECRET=a_long_random_secret
-JWT_EXPIRES_IN=7d
-```
+**2. Backend:** copy `backend/.env.example` to `backend/.env` and fill in `PGPASSWORD` and `JWT_SECRET` (a long random text).
 
 ```bash
 cd backend
@@ -309,7 +299,23 @@ Open <http://localhost:5173>, log in as the platform admin, create a company wit
 
 A phone can't open `localhost`. Use `npm run dev:phone` instead of `npm run dev`, and open the **Network** address it prints on the computer and on the phone. Both must be on the same Wi-Fi.
 
-**5. Checks**
+**5. AI assistant (optional)**
+
+Add these lines to `backend/.env` and start the backend again:
+
+```env
+AI_PROVIDER=gemini
+AI_API_KEY=your_key
+```
+
+| `AI_PROVIDER` | Key from | Use it for |
+|---|---|---|
+| `gemini` | <https://aistudio.google.com> (has a free tier) | Testing with made-up data. On the free tier, Google may use the questions to improve its products |
+| `claude` | <https://platform.claude.com> (paid) | Real companies |
+
+`AI_DAILY_LIMIT` sets the questions per person and day (30), and `AI_MODEL` picks another model. The key stays on the server and is never sent to the browser. Also set a monthly spending limit at the provider.
+
+**6. Checks**
 
 ```bash
 cd backend && npm test
@@ -344,9 +350,11 @@ All paths start with `/api`. Everything except `/health` and `/auth/login` needs
 | `/projects/:projectId/designs` | GLB designs |
 | `/projects/:projectId/attendance` | QR code of the day, work hours and records |
 | `/attendance/:code` | Check in and out with a scanned code |
+| `/chat` | AI assistant |
 
 ## Known limitations
 
+- The AI assistant can be wrong. Its daily limit is counted in memory, so restarting the server resets it.
 - Employees belong to the company, not to one project, so the attendance page lists all of them.
 - The attendance code stays the same for the whole day. Someone has to watch the screen to notice a code that was sent to a friend.
 - Scanning inside the app takes a photo. Live video needs the site to run on https.

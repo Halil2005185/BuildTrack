@@ -1,0 +1,102 @@
+import { TokenPayload } from "../utils/jwt";
+import { MANAGERS } from "../constants/roles";
+import * as attendanceService from "./attendance.service";
+import { getProjectHealth } from "./alert.service";
+import { listItems } from "./costItem.service";
+import { getDashboard } from "./dashboard.service";
+import { getProject, listProjects } from "./project.service";
+import { listReports } from "./report.service";
+import { listStages } from "./stage.service";
+
+// What the AI may know. Everything is read through the same services as the pages, as this user:
+// another company's data, or what this role can't open, never gets into the text.
+
+const MAX_STAGES = 250;
+const MAX_ITEMS = 60;
+const MAX_REPORTS = 10;
+const ATTENDANCE_DAYS = 7;
+
+const money = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
+const time = (date: Date) => `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+const list = (title: string, lines: string[], max = lines.length) =>
+    `${title}:\n${lines.length === 0 ? "(none)" : lines.slice(0, max).join("\n")}${lines.length > max ? `\n(${lines.length - max} more are not in this list)` : ""}`;
+
+type Records = Awaited<ReturnType<typeof attendanceService.listMyRecords>>;
+
+const attendanceLine = (label: string, r: Records[number]) =>
+    [
+        `- ${label}: in ${time(r.check_in)}, out ${r.check_out ? time(r.check_out) : "not recorded"}`,
+        r.late_minutes > 0 && `${r.late_minutes} min late`,
+        r.early_minutes > 0 && `left ${r.early_minutes} min early`,
+        r.by_hand && "written by hand",
+    ].filter(Boolean).join(", ");
+
+async function reportLines(user: TokenPayload, projectId: string) {
+    const reports = await listReports(user, projectId);
+    return list("Newest reports", reports.map((r) => `- ${r.report_date}, ${r.author_name ?? "unknown author"}: ${r.title}. ${r.content.slice(0, 600)}`), MAX_REPORTS);
+}
+
+/** All projects of the user, when no project is open. */
+async function allProjects(user: TokenPayload): Promise<string> {
+    if (user.role === "EMPLOYEE") {
+        return list("Projects", (await listProjects(user)).map((p) => `- ${p.name}, ${p.location}`), 100);
+    }
+    const { projects, criticalAlerts } = await getDashboard(user);
+    return [
+        list("Projects", projects.map((p) =>
+            `- ${p.name} (${p.location}): ${p.buildings} buildings, progress ${p.progress}% (planned ${p.plannedProgress}%), spent ${money(p.spent)} of ${money(p.budget)}, forecast finish ${p.forecastFinish} (${p.slipDays} days late), ${p.alertCount} alerts`), 100),
+        list("Critical alerts", criticalAlerts.map((a) => `- ${a.projectName}: ${a.title}. ${a.detail}`)),
+    ].join("\n\n");
+}
+
+async function attendanceOfTheWeek(user: TokenPayload, projectId: string): Promise<string> {
+    const day = (ago: number) => {
+        const d = new Date();
+        d.setDate(d.getDate() - ago);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
+    const days = await Promise.all(Array.from({ length: ATTENDANCE_DAYS }, (_, ago) => attendanceService.getDay(user, projectId, day(ago))));
+    const { workStart, workEnd, workers } = days[0];
+    return [
+        `Work hours: ${workStart ? `${workStart} to ${workEnd}` : "not set, so nobody is marked as late"}. The company has ${workers.length} employees.`,
+        ...days.map((d) => {
+            const came = new Set(d.records.map((r) => r.user_id));
+            const missing = d.records.length === 0 ? [] : d.workers.filter((w) => !came.has(w.id)).map((w) => w.name);
+            return list(`Attendance on ${d.day}${d.day === d.today ? " (today)" : ""}`, d.records.map((r) => attendanceLine(r.worker_name, r)))
+                + (missing.length > 0 ? `\nDid not come: ${missing.join(", ")}` : "");
+        }),
+    ].join("\n\n");
+}
+
+async function oneProject(user: TokenPayload, projectId: string): Promise<string> {
+    if (user.role === "EMPLOYEE") {
+        const project = await getProject(user, projectId);
+        const mine = await attendanceService.listMyRecords(user, projectId);
+        return [
+            `Open project: ${project.name}, ${project.location}`,
+            await reportLines(user, projectId),
+            list("This employee's own attendance", mine.map((r) => attendanceLine(r.day, r)), 31),
+        ].join("\n\n");
+    }
+
+    const [{ project, forecast, alerts }, { stages, buildings }, { items }] = await Promise.all([
+        getProjectHealth(user, projectId), listStages(user, projectId), listItems(user, projectId),
+    ]);
+    const parts = [
+        `Open project: ${project.name}, ${project.location}. Client: ${project.client}. Planned from ${project.start_date} to ${project.end_date}.`,
+        `Progress ${forecast.overallProgress}% (planned by today ${forecast.plannedProgress}%). Estimated cost ${money(forecast.estimatedCost)}, budget with ${project.contingency}% contingency ${money(forecast.budget)}, spent ${money(forecast.actualCost)}. CPI ${forecast.cpi}, SPI ${forecast.spi}. Forecast cost ${money(forecast.forecastCost)}, forecast finish ${forecast.forecastFinish} (${forecast.slipDays} days after the planned finish).`,
+        list("Buildings", buildings.map((b) => `- ${b.name}: ${b.floors} floors and ${b.basements} basements`)),
+        list("Stages (building · stage)", stages.map((s) =>
+            `- ${s.fullName}: ${s.status}, ${s.doneFloors} of ${s.totalFloors} floors, planned ${s.planned}%, ${s.start_date} to ${s.end_date}, spent ${money(s.spent)}`), MAX_STAGES),
+        list("Alerts", alerts.map((a) => `- ${a.severity}: ${a.title}. ${a.detail}`)),
+        list("Estimation items", items.map((i) => `- ${i.name}: ${i.quantity} ${i.unit} at ${i.unit_price}`), MAX_ITEMS),
+        await reportLines(user, projectId),
+    ];
+    if (MANAGERS.includes(user.role)) parts.push(await attendanceOfTheWeek(user, projectId));
+    return parts.join("\n\n");
+}
+
+export async function readChatData(user: TokenPayload, projectId?: string): Promise<string> {
+    if (user.role === "ADMIN") return "The platform admin has no access to the projects of the companies.";
+    return projectId ? oneProject(user, projectId) : allProjects(user);
+}

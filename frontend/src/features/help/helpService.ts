@@ -2,11 +2,12 @@ import type { AppView } from '../../components/layout/Sidebar';
 import type { UserRole } from '../../store/authStore';
 import { helpTopics, type HelpTopic } from './helpTopics';
 
-// Finds the answer to a question in helpTopics. No AI and no server.
-// To use an AI later, only askHelp has to change: send the question to the backend
-// (the API key must stay there) together with helpTopics, and return its answer.
+// The ready answers: found in helpTopics, without AI and without the server.
+// They are used when there is no AI key, or when the AI can't answer.
 
 export interface HelpReply {
+  /** Shown above a ready answer when the AI could not answer. */
+  warning?: string;
   text?: string;
   topic?: HelpTopic;
   /** Questions to offer next. */
@@ -93,7 +94,19 @@ export function answerTopic(topic: HelpTopic, context: HelpContext, related: Hel
   return { topic, suggestions: [...new Set(next)].slice(0, 2) };
 }
 
-export async function askHelp(question: string, context: HelpContext): Promise<HelpReply> {
+/** A ready answer as plain text, with who can do it. */
+export function topicText(topic: HelpTopic): string {
+  const roles = rolesOf(topic);
+  const only = roles ? `(Only: ${roles.join(', ')})` : '';
+  return [topic.text, ...(topic.steps ?? []).map((step, i) => `${i + 1}. ${step}`), topic.note, only].filter(Boolean).join('\n');
+}
+
+/** All ready answers for this role, for the AI. */
+export function guideText(role: UserRole): string {
+  return topicsFor(role).map((topic) => `Q: ${topic.question}\n${topicText(topic)}`).join('\n\n');
+}
+
+export function askHelp(question: string, context: HelpContext): HelpReply {
   if (/[\u0600-\u06ff]/.test(question)) {
     return { text: 'I only understand English for now. Pick a question, or type a few English words.', suggestions: suggestTopics(context) };
   }
