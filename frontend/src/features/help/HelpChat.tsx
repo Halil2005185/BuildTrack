@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { matchPath, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { LoaderCircle, MessageCircleQuestionMark, Mic, SendHorizontal, Square, X } from 'lucide-react';
+import { MessageCircleQuestionMark, Mic, SendHorizontal, Square, X } from 'lucide-react';
 import { askChat, getChatStatus } from '../../api/chat';
 import { getErrorMessage } from '../../api/client';
 import type { AppView } from '../../components/layout/Sidebar';
@@ -11,8 +11,7 @@ import { useProject } from '../../hooks/useProjects';
 import { useAuthStore, type User } from '../../store/authStore';
 import { answerTopic, askHelp, guideText, suggestTopics, topicText, whoCanDoIt, type HelpContext, type HelpReply } from './helpService';
 import type { HelpTopic } from './helpTopics';
-import { canRecord } from './recorder';
-import { useVoice } from './useVoice';
+import { speechLanguages, useDictation, type SpeechLanguage } from './useDictation';
 
 type Message = { from: 'user'; text: string } | { from: 'help'; reply: HelpReply };
 const noMessages: Message[] = [];
@@ -37,11 +36,10 @@ function Chat({ user, pathname }: { user: User; pathname: string }) {
   const [draft, setDraft] = useState('');
   const [busyChat, setBusyChat] = useState<string | null>(null);   // the chat that waits for an answer
   const busy = busyChat !== null;
-  // What is said is added to what is typed. It is not sent by itself, so a wrong word can be corrected first.
-  const voice = useVoice((text) => setDraft((typed) => `${typed.trim()} ${text}`.trim().slice(0, MAX_QUESTION)));
+  // What is said is added to what was already typed. It is not sent by itself, so a wrong word can be corrected first.
+  const typed = useRef('');
+  const speech = useDictation((text) => setDraft(`${typed.current} ${text}`.trim().slice(0, MAX_QUESTION)));
   const ai = useQuery({ queryKey: queryKeys.chatStatus, queryFn: getChatStatus, enabled: open });
-  const hasMicrophone = Boolean(ai.data?.voice && ai.data.left) && canRecord();
-  const listening = voice.state === 'listening';
   const queryClient = useQueryClient();
   const button = useRef<HTMLButtonElement>(null);
   const lastQuestion = useRef<HTMLDivElement>(null);
@@ -60,8 +58,14 @@ function Chat({ user, pathname }: { user: User; pathname: string }) {
     if (open) lastQuestion.current?.scrollIntoView({ block: 'start' });
   }, [messages, open]);
 
+  function toggleMicrophone() {
+    if (speech.listening) return speech.stop();
+    typed.current = draft.trim();
+    speech.start();
+  }
+
   function close() {
-    voice.cancel();
+    speech.cancel();
     setOpen(false);
     button.current?.focus();
   }
@@ -97,7 +101,7 @@ function Chat({ user, pathname }: { user: User; pathname: string }) {
     event.preventDefault();
     const question = draft.trim();
     if (!question || busy) return;
-    voice.cancel();
+    speech.cancel();
     setBusyChat(chatId);
     setDraft('');
     add({ from: 'user', text: question });
@@ -143,17 +147,22 @@ function Chat({ user, pathname }: { user: User; pathname: string }) {
             {busyChat === chatId && <p className="m-0 text-sm text-muted" role="status">Thinking…</p>}
           </div>
 
-          {voice.error && <p className="m-0 border-t border-line px-4 pt-2 text-xs text-danger" role="alert">{voice.error}</p>}
+          {speech.error && <p className="m-0 border-t border-line px-4 pt-2 text-xs text-danger" role="alert">{speech.error}</p>}
           <form onSubmit={send} className="flex gap-2 border-t border-line p-3">
-            <input autoFocus value={draft} maxLength={MAX_QUESTION} dir="auto" onChange={(event) => setDraft(event.target.value)}
-              aria-label="Your question" placeholder={voice.state === 'listening' ? 'Listening…' : voice.state === 'writing' ? 'Writing…' : hasMicrophone ? 'Type or speak…' : 'Type a question…'}
+            <input autoFocus value={draft} maxLength={MAX_QUESTION} dir="auto" onChange={(event) => { speech.cancel(); setDraft(event.target.value); }}
+              aria-label="Your question" placeholder={speech.listening ? 'Listening…' : speech.supported ? 'Type or speak…' : 'Type a question…'}
               className="h-10 min-w-0 flex-1 rounded-md border border-line bg-surface px-3 text-sm text-primary max-sm:text-base" />
-            {hasMicrophone && (
-              <button type="button" onClick={() => void (listening ? voice.stop() : voice.start())} disabled={busy || voice.state === 'writing'}
-                aria-label={listening ? 'Stop and write' : 'Speak'} title={listening ? 'Stop and write' : 'Speak'}
-                className={`grid size-10 shrink-0 cursor-pointer place-items-center rounded-md border disabled:cursor-not-allowed disabled:opacity-50 ${listening ? 'animate-pulse border-danger bg-danger !text-white motion-reduce:animate-none' : 'border-line bg-surface !text-primary hover:bg-surface-subtle'}`}>
-                {listening ? <Square size={16} fill="currentColor" aria-hidden /> : voice.state === 'writing' ? <LoaderCircle size={18} className="animate-spin" aria-hidden /> : <Mic size={18} aria-hidden />}
-              </button>
+            {speech.supported && (
+              <>
+                <select aria-label="Language you speak" title="Language you speak" value={speech.language} onChange={(event) => speech.changeLanguage(event.target.value as SpeechLanguage)}
+                  className="h-10 w-13 shrink-0 cursor-pointer rounded-md border border-line bg-surface px-1.5 text-xs font-semibold text-primary max-sm:text-base">
+                  {Object.entries(speechLanguages).map(([id, { label, name }]) => <option key={id} value={id} aria-label={name}>{label}</option>)}
+                </select>
+                <button type="button" onClick={toggleMicrophone} disabled={busy} aria-label={speech.listening ? 'Stop the microphone' : 'Speak'} title={speech.listening ? 'Stop the microphone' : 'Speak'}
+                  className={`grid size-10 shrink-0 cursor-pointer place-items-center rounded-md border disabled:cursor-not-allowed disabled:opacity-50 ${speech.listening ? 'animate-pulse border-danger bg-danger !text-white motion-reduce:animate-none' : 'border-line bg-surface !text-primary hover:bg-surface-subtle'}`}>
+                  {speech.listening ? <Square size={16} fill="currentColor" aria-hidden /> : <Mic size={18} aria-hidden />}
+                </button>
+              </>
             )}
             <button type="submit" aria-label="Send" disabled={busy || !draft.trim()}
               className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-md border-0 bg-brand !text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50">
