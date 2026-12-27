@@ -32,6 +32,14 @@ it('shows who has used everything up, and gives more', async () => {
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });
 
+it('starts the count again from 0, and keeps the limit', async () => {
+  const dialog = await openFor('Ali');
+  await userEvent.click(dialog.getByRole('button', { name: 'Reset to 0' }));
+  await waitFor(() => expect(accountsApi.resetAiUsage).toHaveBeenCalledWith('a', undefined));
+  expect(accountsApi.updateAccount).not.toHaveBeenCalled();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
 it('gives 10 more also when the limit is below what was used', async () => {
   const dialog = await openFor('Omar');
   await userEvent.click(dialog.getByRole('button', { name: '+10' }));

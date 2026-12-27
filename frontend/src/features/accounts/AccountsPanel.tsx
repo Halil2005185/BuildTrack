@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from 'react';
-import { KeyRound, Pencil, Plus, Trash2 } from 'lucide-react';
+import { KeyRound, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { getErrorMessage } from '../../api/client';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { Modal } from '../../components/ui/Modal';
 import { Panel } from '../../components/ui/Panel';
 import { ErrorState, LoadingState } from '../../components/ui/QueryState';
-import { useAccounts, useCreateAccount, useDeleteAccount, useResetPassword, useUpdateAccount } from '../../hooks/useAccounts';
+import { useAccounts, useCreateAccount, useDeleteAccount, useResetAiUsage, useResetPassword, useUpdateAccount } from '../../hooks/useAccounts';
 import { useAuthStore } from '../../store/authStore';
 import { roleDescriptions, roleLabels, type Account, type CompanyRole } from '../../types/account';
 import { formatDate } from '../../utils/format';
@@ -138,6 +138,8 @@ function AiLimitField({ value, onChange }: { value: string; onChange: (value: st
 /** Give one person more AI messages, for example when theirs are used up in the middle of the month. */
 function AiMessagesDialog({ companyId, account, onClose }: { companyId?: string; account: Account; onClose: () => void }) {
   const updateAccount = useUpdateAccount(companyId);
+  const resetUsage = useResetAiUsage(companyId);
+  const busy = updateAccount.isPending || resetUsage.isPending;
   const [limit, setLimit] = useState(String(account.ai_monthly_messages));
   const [error, setError] = useState('');
   const left = Math.max(0, Number(limit) - account.ai_used);
@@ -158,9 +160,23 @@ function AiMessagesDialog({ companyId, account, onClose }: { companyId?: string;
     }
   }
 
+  async function reset() {
+    setError('');
+    try {
+      await resetUsage.mutateAsync(account.id);
+      onClose();
+    } catch (caught) {
+      setError(getErrorMessage(caught));
+    }
+  }
+
   return (
-    <Modal title={`AI messages · ${account.name}`} onClose={onClose} onSubmit={submit} submitLabel={updateAccount.isPending ? 'Saving…' : 'Save'} submitDisabled={updateAccount.isPending}>
-      <p className="mt-0 mb-3 text-sm text-primary">Used this month: <strong className="tabular-nums">{account.ai_used}</strong> of {account.ai_monthly_messages}</p>
+    <Modal title={`AI messages · ${account.name}`} onClose={onClose} onSubmit={submit} submitLabel={updateAccount.isPending ? 'Saving…' : 'Save'} submitDisabled={busy}>
+      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3.5">
+        <p className="m-0 text-sm text-primary">Used this month: <strong className="tabular-nums">{account.ai_used}</strong> of {account.ai_monthly_messages}</p>
+        {account.ai_used > 0 && <Button type="button" size="sm" icon={<RotateCcw size={14} aria-hidden />} disabled={busy} onClick={() => void reset()}>{resetUsage.isPending ? 'Resetting…' : 'Reset to 0'}</Button>}
+        <p className="m-0 w-full text-xs text-muted">It goes back to 0 by itself on the first day of every month. A reset gives no messages back to the company's package.</p>
+      </div>
       <div className="mb-3.5 flex flex-wrap items-center gap-2">
         <span className="text-xs font-semibold text-muted">Give more</span>
         {[10, 30, 50].map((more) => <Button key={more} type="button" size="sm" onClick={() => add(more)}>+{more}</Button>)}

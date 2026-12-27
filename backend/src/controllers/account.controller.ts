@@ -45,6 +45,13 @@ export const resetPassword = asyncHandler(async (req: Request, res: Response) =>
     res.status(204).end();
 });
 
+// POST /:accountId/ai-reset
+export const resetAiUsage = asyncHandler(async (req: Request, res: Response) => {
+    const { accountId } = accountIdParam.parse(req.params);
+    await accountService.resetAiUsage(await companyOf(req), accountId);
+    res.status(204).end();
+});
+
 // DELETE /:accountId
 export const remove = asyncHandler(async (req: Request, res: Response) => {
     const { accountId } = accountIdParam.parse(req.params);

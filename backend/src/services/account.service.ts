@@ -77,6 +77,12 @@ export async function deleteAccount(actor: TokenPayload, companyId: string, acco
     await userRepo.deleteUser(accountId);
 }
 
+/** The person's count starts again from 0. The package of the company gets no messages back. */
+export async function resetAiUsage(companyId: string, accountId: string) {
+    await getAccountOrFail(companyId, accountId);
+    await aiRepo.resetPersonUsage(accountId);
+}
+
 /** What the company admin sees of the AI package: only the messages, not what they cost the platform. */
 export async function getAiBalance(companyId: string) {
     const { bought, used, left, low } = (await aiRepo.findBalances(companyId)).get(companyId)!;

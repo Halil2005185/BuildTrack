@@ -4,6 +4,10 @@
 -- How many AI messages this person may send per month. 0 = no AI. The company admin changes it.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS ai_monthly_messages INTEGER NOT NULL DEFAULT 30 CHECK (ai_monthly_messages >= 0);
 
+-- The company admin started this person's count again from 0. Messages from before are not counted for the person,
+-- but they stay used in the package of the company.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS ai_reset_at TIMESTAMPTZ;
+
 -- A package the company paid for. The rows are also the payment history.
 CREATE TABLE IF NOT EXISTS ai_packages (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid (),

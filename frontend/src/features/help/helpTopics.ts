@@ -386,7 +386,7 @@ export const helpTopics: HelpTopic[] = [
     id: 'ai-messages',
     question: 'How do the AI messages work?',
     keywords: 'ai assistant chat limit package used up left month question',
-    text: 'Your company has a package of AI messages, and each answer of the AI uses one. Ready answers are free. In “Team”, the company admin sees how many are left and sets how many each person may use per month. If someone has used theirs up, press the number under “AI this month” and give more. When they are used up, the chat still gives ready answers.',
+    text: 'Your company has a package of AI messages, and each answer of the AI uses one. Ready answers are free. In “Team”, the company admin sees how many are left and sets how many each person may use per month. If someone has used theirs up, press the number under “AI this month” and give more, or press “Reset to 0”. When they are used up, the chat still gives ready answers.',
     views: ['team', 'overview'],
     employees: true,
   },

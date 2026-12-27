@@ -193,3 +193,21 @@ test("the AI knows the project: its name, owner and state", async () => {
     assert.match(await data(company.engineer, "How is it going?", second), /THIS PROJECT: Sea View,/, "a new name is known at once");
     assert.doesNotMatch(await data(company.employee, "Tell me about Sea View"), /\$|CPI|Progress/);
 });
+
+test("the company admin starts the count of a person again from 0", async () => {
+    await buy(100);
+    await setLimit(company.employee, 1);
+    await ask(company.employee);
+    assert.equal((await ask(company.employee)).status, 402);
+
+    const reset = (person: Person) => call(person.token, "POST", `/team/${company.employee.id}/ai-reset`);
+    assert.equal((await reset(company.engineer)).status, 403);
+    const other = await addCompany("Reset Test");
+    assert.equal((await reset(other.admin)).status, 404, "not from another company");
+    assert.equal((await ask(company.employee)).status, 402);
+
+    assert.equal((await reset(company.admin)).status, 204);
+    assert.equal((await ask(company.employee)).status, 200);
+    assert.equal((await ask(company.employee)).status, 402, "the limit is still 1");
+    assert.equal((await balance()).left, 98, "the package gets nothing back");
+});
