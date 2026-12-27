@@ -11,6 +11,10 @@ export const reportParams = z.object({
     reportId: z.string().uuid("Invalid report id"),
 });
 
+export const photoParams = reportParams.extend({
+    photoId: z.string().uuid("Invalid photo id"),
+});
+
 const reportFields = z.object({
     title: z.string().trim().min(2, "Title is too short").max(200),
     content: z.string().trim().min(1, "Report text is required").max(10000),

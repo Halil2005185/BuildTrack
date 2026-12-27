@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { addCompany, addPerson, addProject, call, Company, Person, startApp } from "./helpers/app";
+import { addCompany, addPerson, addProject, call, Company, Person, setEmployees, startApp } from "./helpers/app";
 
 await startApp();
 
@@ -117,4 +117,43 @@ test("the platform admin manages companies but not their projects", async () => 
     assert.equal((await call(platformAdmin.token, "GET", "/admin/companies")).status, 200);
     assert.equal((await call(platformAdmin.token, "GET", `/projects/${project}`)).status, 404);
     for (const person of [company.admin, company.engineer]) assert.equal((await call(person.token, "GET", "/admin/companies")).status, 403);
+});
+
+test("an employee only sees the projects they are on", async () => {
+    const second = await addProject(company, "Second Site");
+    const omar = await addPerson("EMPLOYEE", company.id, "Omar");
+    const seen = async () => (await call(omar.token, "GET", "/projects")).body.projects.map((p: { name: string }) => p.name).sort();
+
+    assert.deepEqual(await seen(), []);
+    for (const path of ["", "/reports", "/attendance/me"]) assert.equal((await call(omar.token, "GET", `/projects/${second}${path}`)).status, 404, path);
+
+    await setEmployees(company, second, [omar]);
+    assert.deepEqual(await seen(), ["Second Site"]);
+    assert.equal((await call(omar.token, "GET", `/projects/${second}/reports`)).status, 200);
+    assert.equal((await call(omar.token, "GET", `/projects/${project}/reports`)).status, 404);
+
+    await setEmployees(company, second, []);
+    assert.deepEqual(await seen(), []);
+    await call(company.engineer.token, "DELETE", `/projects/${second}`);
+});
+
+test("the company admin chooses the projects with the account", async () => {
+    const account = { name: "Yusuf", email: "yusuf@example.com", password: "long-password", role: "EMPLOYEE", projectIds: [project, otherProject] };
+    const { id } = (await call(company.admin.token, "POST", "/team", account)).body.account;
+    const projects = async () => (await call(company.admin.token, "GET", "/team")).body.accounts.find((a: { id: string }) => a.id === id).project_ids;
+    assert.deepEqual(await projects(), [project], "the project of the other company is left out");
+    await call(company.admin.token, "PATCH", `/team/${id}`, { name: "Yusuf K" });
+    assert.deepEqual(await projects(), [project], "another change keeps the projects");
+    await call(company.admin.token, "PATCH", `/team/${id}`, { projectIds: [] });
+    assert.deepEqual(await projects(), []);
+});
+
+test("only managers of the same company choose the employees of a project", async () => {
+    for (const person of [company.employee, company.owner]) {
+        assert.equal((await call(person.token, "PUT", `/projects/${project}/employees`, { employeeIds: [] })).status, 403);
+    }
+    assert.equal((await call(other.admin.token, "PUT", `/projects/${project}/employees`, { employeeIds: [] })).status, 404);
+    await setEmployees(company, project, [company.employee, other.employee, company.engineer]);
+    const { employees } = (await call(company.admin.token, "GET", `/projects/${project}/employees`)).body;
+    assert.deepEqual(employees.filter((e: { on_project: boolean }) => e.on_project).map((e: { id: string }) => e.id), [company.employee.id]);
 });

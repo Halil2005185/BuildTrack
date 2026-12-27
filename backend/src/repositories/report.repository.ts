@@ -9,7 +9,8 @@ const REPORT_SELECT = `
     r.author_id, u.name AS author_name,
     r.title, r.content,
     r.report_date::text AS report_date,
-    r.created_at, r.updated_at
+    r.created_at, r.updated_at,
+    ARRAY(SELECT ph.id::text FROM report_photos ph WHERE ph.report_id = r.id ORDER BY ph.created_at) AS photo_ids
     FROM reports r
     LEFT JOIN users  u ON u.id = r.author_id
     LEFT JOIN stages s ON s.id = r.stage_id
@@ -84,4 +85,31 @@ export async function updateReport(reportId: string, fields: Record<string, unkn
 export async function deleteReport(reportId: string): Promise<boolean> {
     const { rowCount } = await pool.query(`DELETE FROM reports WHERE id = $1`, [reportId]);
     return (rowCount ?? 0) > 0;
+}
+
+// ----- Photos -----
+
+/** Adds the photo, or returns null when the report already has the most it can have. */
+export async function insertPhoto(reportId: string, data: Buffer, most: number): Promise<string | null> {
+    const { rows } = await pool.query<{ id: string }>(
+        `INSERT INTO report_photos (report_id, data)
+        SELECT $1, $2 WHERE (SELECT COUNT(*) FROM report_photos WHERE report_id = $1) < $3
+        RETURNING id`,
+        [reportId, data, most]
+    );
+    return rows[0]?.id ?? null;
+}
+
+export async function findPhoto(projectId: string, reportId: string, photoId: string): Promise<Buffer | null> {
+    const { rows } = await pool.query<{ data: Buffer }>(
+        `SELECT ph.data FROM report_photos ph JOIN reports r ON r.id = ph.report_id
+        WHERE ph.id = $1 AND r.id = $2 AND r.project_id = $3`,
+        [photoId, reportId, projectId]
+    );
+    return rows[0]?.data ?? null;
+}
+
+export async function deletePhoto(reportId: string, photoId: string): Promise<boolean> {
+    const { rowCount } = await pool.query(`DELETE FROM report_photos WHERE id = $1 AND report_id = $2`, [photoId, reportId]);
+    return !!rowCount;
 }

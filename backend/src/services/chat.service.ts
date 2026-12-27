@@ -35,9 +35,9 @@ Style: answer in the language of the user's last question. If the user asks for 
 
 const roleText: Record<UserRole, string> = {
     ADMIN: "Platform admin. Manages the companies, has no access to their projects.",
-    COMPANY_ADMIN: "Company admin. Can do everything inside the company.",
-    ENGINEER: "Engineer. Manages projects, costs, 3D files, reports and attendance; not the accounts.",
-    EMPLOYEE: "Employee (site worker). Only reads reports and records their own attendance. Has no access to costs, progress or other workers.",
+    COMPANY_ADMIN: "Company admin. Can do everything inside the company, also the accounts and the payroll.",
+    ENGINEER: "Engineer. Manages projects, costs, 3D files, plans, reports, attendance and which employees are on a project; not the accounts or the payroll.",
+    EMPLOYEE: "Employee (site worker). Only sees the projects they are on: reads their reports, opens their plans and records their own attendance. Has no access to costs, progress or other workers.",
     OWNER: "Project owner (the client). Reads their own projects and writes reports on them. Has no access to the attendance.",
 };
 

@@ -4,6 +4,7 @@ import { TokenPayload } from "../utils/jwt";
 import { AttendanceCode, AttendanceRecord, AttendanceRow, WorkHours } from "../types/attendance.types";
 import { canEdit, getProject } from "./project.service";
 import { ByHandInput } from "../validators/attendance.validator";
+import { isOnProject } from "../repositories/projectEmployee.repository";
 import * as attendanceRepo from "../repositories/attendance.repository";
 
 // A shift can end after midnight: the code of the day it started still works for checking out.
@@ -101,6 +102,10 @@ async function readCode(user: TokenPayload, code: string): Promise<{ found: Atte
     const record = await attendanceRepo.findRecord(found.project_id, user.userId, found.day);
     if (found.day !== today() && !isAtWork(record)) {
         throw new AppError("This QR code is from another day. Scan the code of today.", 410);
+    }
+    // Someone taken off the project can still check out of the work they started.
+    if (!isAtWork(record) && !(await isOnProject(found.project_id, user.userId))) {
+        throw new AppError(`You are not on the project ${found.project_name}. Ask your company admin to add you.`, 403);
     }
     return { found, record };
 }

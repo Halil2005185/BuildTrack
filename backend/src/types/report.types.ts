@@ -13,4 +13,5 @@ export interface Report {
     report_date: string;
     created_at: Date;
     updated_at: Date;
+    photo_ids: string[];
 }

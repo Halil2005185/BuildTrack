@@ -2,6 +2,7 @@ import bcrypt from "bcrypt";
 import { AppError } from "../utils/AppError";
 import { TokenPayload } from "../utils/jwt";
 import * as aiRepo from "../repositories/ai.repository";
+import * as projectEmployeeRepo from "../repositories/projectEmployee.repository";
 import * as userRepo from "../repositories/user.repository";
 import { CreateAccountInput, UpdateAccountInput } from "../validators/account.validator";
 
@@ -27,9 +28,13 @@ async function checkNotLastAdmin(companyId: string, accountId: string) {
 }
 
 export async function listAccounts(companyId: string) {
-    const [accounts, limits] = await Promise.all([userRepo.findCompanyAccounts(companyId), aiRepo.findPersonLimits({ companyId })]);
+    const [accounts, limits, projects] = await Promise.all([
+        userRepo.findCompanyAccounts(companyId),
+        aiRepo.findPersonLimits({ companyId }),
+        projectEmployeeRepo.findProjectsOfEmployees(companyId),
+    ]);
     const limitOf = new Map(limits.map(({ id, ...limit }) => [id, limit]));
-    return accounts.map((account) => ({ ...account, ...limitOf.get(account.id) }));
+    return accounts.map((account) => ({ ...account, ...limitOf.get(account.id), project_ids: projects.get(account.id) ?? [] }));
 }
 
 export async function createAccount(companyId: string, data: CreateAccountInput) {
@@ -45,6 +50,7 @@ export async function createAccount(companyId: string, data: CreateAccountInput)
         companyId,
     });
     if (data.aiMonthlyMessages !== undefined) await aiRepo.setPersonLimit(account.id, data.aiMonthlyMessages);
+    if (data.projectIds) await projectEmployeeRepo.setProjectsOfEmployee(account.id, data.projectIds);
     return account;
 }
 
@@ -63,6 +69,9 @@ export async function updateAccount(actor: TokenPayload, companyId: string, acco
         isActive: data.isActive ?? account.is_active,
     });
     if (data.aiMonthlyMessages !== undefined) await aiRepo.setPersonLimit(accountId, data.aiMonthlyMessages);
+    // Only employees are on projects: another role takes them off.
+    const projectIds = (data.role ?? account.role) === "EMPLOYEE" ? data.projectIds : [];
+    if (projectIds) await projectEmployeeRepo.setProjectsOfEmployee(accountId, projectIds);
     return getAccountOrFail(companyId, accountId);
 }
 
