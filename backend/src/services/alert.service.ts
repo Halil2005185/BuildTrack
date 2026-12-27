@@ -34,7 +34,8 @@ export function calcForecast(project: Project, summary: StagesResult["summary"])
 
     const cpi = ac > 0 ? ev / ac : 1;              
     const spi = pv > 0 ? ev / pv : 1;            
-    const eac = cpi > 0 ? bac / cpi : bac;        
+    // Money is spent but nothing is finished: the speed is not known yet, so all of the work is still to be paid.
+    const eac = cpi > 0 ? bac / cpi : ac + bac;
 
     const start = toDays(project.start_date);
     const duration = toDays(project.end_date) - start;

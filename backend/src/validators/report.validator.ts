@@ -1,6 +1,6 @@
 import { z } from "zod";
+import { dateString } from "./date";
 
-const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be in YYYY-MM-DD format");
 
 export const projectIdParam = z.object({
     projectId: z.string().uuid("Invalid project id"),

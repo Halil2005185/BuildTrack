@@ -13,11 +13,7 @@ import { siteSize } from '../../utils/floors';
 import { formatCurrency, formatDate, todayInput } from '../../utils/format';
 import { ReportPhoto } from './ReportPhotos';
 
-function daysAgo(days: number): string {
-  const date = new Date(`${todayInput()}T12:00:00`);
-  date.setDate(date.getDate() - days);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
+const daysBefore = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
 
 const cell = '[&_td]:border-b [&_td]:border-line [&_td]:py-1.5 [&_td]:pr-3 [&_th]:border-b [&_th]:border-primary [&_th]:py-1.5 [&_th]:pr-3 [&_th]:text-left [&_th]:text-xs';
 const title = 'mt-8 mb-3 text-lg font-bold break-after-avoid';
@@ -38,8 +34,11 @@ function Pages({ projectId }: { projectId: string }) {
   const health = useProjectHealth(projectId);
   const reports = useReports(projectId);
   const loading = useIsFetching({ queryKey: ['projects', projectId] }) > 0;
-  const [from, setFrom] = useState(() => daysAgo(30));
-  const [to, setTo] = useState(todayInput);
+  const today = todayInput(project.data?.time_zone);
+  const [chosenFrom, setFrom] = useState('');
+  const [chosenTo, setTo] = useState('');
+  const to = chosenTo || today;
+  const from = chosenFrom || daysBefore(today, 30);
   const [costs, setCosts] = useState(false);
   const [photos, setPhotos] = useState(true);
   const name = project.data?.name;
@@ -72,7 +71,7 @@ function Pages({ projectId }: { projectId: string }) {
         <div className="mx-auto flex max-w-[820px] flex-wrap items-end gap-3 px-4 py-3">
           <Button icon={<ArrowLeft size={16} aria-hidden />} onClick={() => navigate(viewPath('reports', projectId))}>Back</Button>
           <label className="flex flex-col gap-1 text-xs font-semibold text-muted">Reports from<input type="date" required max={to} value={from} onChange={(event) => event.target.value && setFrom(event.target.value)} className={inputClass} /></label>
-          <label className="flex flex-col gap-1 text-xs font-semibold text-muted">to<input type="date" required min={from} max={todayInput()} value={to} onChange={(event) => event.target.value && setTo(event.target.value)} className={inputClass} /></label>
+          <label className="flex flex-col gap-1 text-xs font-semibold text-muted">to<input type="date" required min={from} max={today} value={to} onChange={(event) => event.target.value && setTo(event.target.value)} className={inputClass} /></label>
           <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-brand" checked={photos} onChange={(event) => setPhotos(event.target.checked)} />Photos</label>
           <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-brand" checked={costs} onChange={(event) => setCosts(event.target.checked)} />Costs</label>
           <Button variant="primary" className="ml-auto max-sm:ml-0 max-sm:w-full" icon={<Printer size={16} aria-hidden />} disabled={loading} onClick={() => void print()}>{loading ? 'Loading…' : 'Save as PDF'}</Button>

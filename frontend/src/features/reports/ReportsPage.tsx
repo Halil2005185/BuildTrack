@@ -59,7 +59,9 @@ function ReportsContent({ projectId }: { projectId: string }) {
   const navigate = useNavigate();
   const [photos, setPhotos] = useState<NewPhoto[]>([]);
   const publishing = createReport.isPending || addPhotos.isPending;
-  const [date, setDate] = useState(todayInput());
+  const today = todayInput(project.data?.time_zone);
+  const [chosenDate, setDate] = useState('');
+  const date = chosenDate || today;
   const [stageId, setStageId] = useState('');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
@@ -108,7 +110,7 @@ function ReportsContent({ projectId }: { projectId: string }) {
         <Panel title="Write a report" description="Everyone who can open this project can read it." contentClassName="">
           <form onSubmit={publishReport} className="flex flex-col gap-3">
             <div className="grid grid-cols-3 gap-3.5 max-[980px]:grid-cols-1">
-              <label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-muted [&_input]:h-10 [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-md [&_input]:border [&_input]:border-line [&_input]:bg-surface [&_input]:px-3 [&_input]:text-sm [&_input]:font-normal [&_input]:text-primary [&_input::placeholder]:text-muted"><span>Date</span><input type="date" required value={date} onChange={(event) => setDate(event.target.value)} /></label>
+              <label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-muted [&_input]:h-10 [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-md [&_input]:border [&_input]:border-line [&_input]:bg-surface [&_input]:px-3 [&_input]:text-sm [&_input]:font-normal [&_input]:text-primary [&_input::placeholder]:text-muted"><span>Date</span><input type="date" required max={today} value={date} onChange={(event) => setDate(event.target.value)} /></label>
               <label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-muted [&_input]:h-10 [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-md [&_input]:border [&_input]:border-line [&_input]:bg-surface-subtle [&_input]:px-3 [&_input]:text-sm [&_input]:font-normal [&_input]:text-primary [&_input::placeholder]:text-muted"><span>Written by</span><input readOnly value={user?.name ?? ''} title="Reports are signed with your account name" /></label>
               <label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-muted [&_select]:h-10 [&_select]:w-full [&_select]:min-w-0 [&_select]:rounded-md [&_select]:border [&_select]:border-line [&_select]:bg-surface [&_select]:px-3 [&_select]:text-sm [&_select]:font-normal [&_select]:text-primary"><span>Stage</span><select value={stageId} onChange={(event) => setStageId(event.target.value)}><option value="">General</option>{stageList.map((stage) => <option value={stage.id} key={stage.id}>{stage.fullName}</option>)}</select></label>
             </div>

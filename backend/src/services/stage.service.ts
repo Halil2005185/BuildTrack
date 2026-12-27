@@ -1,6 +1,6 @@
 import { AppError } from "../utils/AppError";
 import { TokenPayload } from "../utils/jwt";
-import { dateIn } from "../utils/time";
+import { checkNotFuture, dateIn } from "../utils/time";
 import { withTransaction } from "../config/db";
 import { Project } from "../types/project.types";
 import { StageRow } from "../types/stage.types";
@@ -248,9 +248,10 @@ export async function listCosts(user: TokenPayload, projectId: string, stageId: 
 }
 
 export async function addCost(user: TokenPayload, projectId: string, stageId: string, data: CreateCostInput) {
-    await getEditableProject(user, projectId);
+    const project = await getEditableProject(user, projectId);
+    checkNotFuture(project.time_zone, data.costDate);
     await getStageOrFail(projectId, stageId);
-    const cost = await stageRepo.insertCost(stageId, data, user.userId);
+    const cost = await stageRepo.insertCost(stageId, { ...data, costDate: data.costDate ?? dateIn(project.time_zone) }, user.userId);
     const stage = (await stageRepo.findStage(projectId, stageId))!;
     return { cost, stageSpent: stage.spent };
 }

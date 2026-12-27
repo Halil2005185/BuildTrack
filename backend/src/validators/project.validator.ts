@@ -1,10 +1,7 @@
 import { z } from "zod";
+import { dateString } from "./date";
 import { isTimeZone } from "../utils/time";
 
-// تاريخ بصيغة YYYY-MM-DD، مثل 2026-10-29
-const dateString = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be in YYYY-MM-DD format");
 
 const projectFields = z.object({
   name: z.string().trim().min(2, "Project name is too short").max(150),

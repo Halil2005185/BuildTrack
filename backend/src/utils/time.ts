@@ -1,3 +1,5 @@
+import { AppError } from "./AppError";
+
 // Days and clock times of a place, for example "Europe/Istanbul". Never the clock of the server:
 // it can be in another country.
 
@@ -38,6 +40,11 @@ export function momentIn(timeZone: string, day: string, time: string): Date {
     };
     const first = wanted - offsetAt(wanted);
     return new Date(wanted - offsetAt(first));   // asked again, for the day the clocks change
+}
+
+/** For things that already happened, like a report or a payment. */
+export function checkNotFuture(timeZone: string, day: string | undefined) {
+    if (day && day > dateIn(timeZone)) throw new AppError("The date can't be in the future", 400);
 }
 
 /** The date some days before: ("2026-03-01", 1) → "2026-02-28". */

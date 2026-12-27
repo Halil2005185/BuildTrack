@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { addCompany, addProject, call, Company, startApp } from "./helpers/app";
+import { dateIn, daysBefore } from "../utils/time";
+import { addCompany, addProject, call, callFile, Company, startApp } from "./helpers/app";
 
 await startApp();
 
@@ -75,4 +76,39 @@ test("deleting a project removes everything in it", async () => {
     const id = await addProject(company, "Short Life");
     assert.ok((await engineer("DELETE", `/projects/${id}`)).status < 300);
     assert.equal((await engineer("GET", `/projects/${id}/stages`)).status, 404);
+});
+
+test("money spent before any work is finished makes the forecast higher, never lower than what is spent", async () => {
+    const early = await addProject(company, "Early Tower");
+    await engineer("POST", `/projects/${early}/items`, { name: "All", quantity: 1, unit: "pcs", unitPrice: 1000 });
+    const { stages: [first] } = (await engineer("GET", `/projects/${early}/stages`)).body;
+    await engineer("POST", `/projects/${early}/stages/${first.id}/costs`, { amount: 1500, description: "Machines" });
+    const { forecast } = (await engineer("GET", `/projects/${early}/health`)).body;
+    assert.equal(forecast.actualCost, 1500);
+    assert.equal(forecast.forecastCost, 2500);
+});
+
+test("dates that don't exist and broken requests are the mistake of the request, not of the server", async () => {
+    const good = { name: "Villa", location: "Izmir", client: "Client", startDate: "2026-01-01", endDate: "2026-06-01" };
+    for (const wrong of [{ startDate: "2026-02-31" }, { endDate: "2026-13-01" }, { endDate: "2026-02-29" }]) {
+        const { status, body } = await engineer("POST", "/projects", { ...good, ...wrong });
+        assert.deepEqual([status, body.errors[0].message], [400, "This date does not exist"], JSON.stringify(wrong));
+    }
+    assert.equal((await engineer("POST", "/projects", { ...good, endDate: "2028-02-29" })).status, 201, "a leap year");
+    assert.equal((await engineer("GET", `/projects/${project}/attendance?day=2026-02-30`)).status, 400);
+    assert.equal((await callFile(company.engineer.token, "POST", "/projects", { type: "application/json", data: "{ broken" })).status, 400);
+    assert.equal((await engineer("GET", "/projects/%E0%A4%A")).status, 400);
+});
+
+test("a report or a cost can't be in the future of the site", async () => {
+    const reports = `/projects/${project}/reports`;
+    const today = dateIn("Europe/Istanbul");
+    const write = (reportDate?: string) => engineer("POST", reports, { title: "Slab poured", content: "Done", reportDate });
+    assert.equal((await write("2035-01-01")).status, 400);
+    assert.equal((await write(daysBefore(today, -1))).status, 400, "tomorrow");
+    const { report } = (await write()).body;
+    assert.equal(report.report_date, today);
+    assert.equal((await engineer("PATCH", `${reports}/${report.id}`, { reportDate: "2035-01-01" })).status, 400);
+    const first = (await stages())[0];
+    assert.equal((await engineer("POST", `/projects/${project}/stages/${first.id}/costs`, { amount: 5, description: "Nails", costDate: "2035-01-01" })).status, 400);
 });
