@@ -27,6 +27,7 @@ export const createProjectSchema = projectFields.extend({
 
 export const updateProjectSchema = projectFields
   .partial()
+  .extend({ moveStages: z.boolean().optional() })   // with a new start date: also move the stages that have not started
   .refine(
     (data) => !data.startDate || !data.endDate || data.endDate > data.startDate,
     { message: "End date must be after start date", path: ["endDate"] }

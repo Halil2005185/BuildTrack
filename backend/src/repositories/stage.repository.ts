@@ -105,6 +105,17 @@ export async function insertStage(
     return stageId;
 }
 
+/** A stage has started when a floor is finished or money is spent on it. Those keep their dates. */
+export async function moveUnstartedStages(db: Db, projectId: string, days: number) {
+    await db.query(
+        `UPDATE stages s SET start_date = start_date + $2::int, end_date = end_date + $2::int
+        WHERE project_id = $1
+            AND NOT EXISTS (SELECT 1 FROM stage_floors f WHERE f.stage_id = s.id AND f.is_done)
+            AND NOT EXISTS (SELECT 1 FROM stage_costs c WHERE c.stage_id = s.id)`,
+        [projectId, days]
+    );
+}
+
 // Saves a new order for the stages of one building, or for the site stages (used by drag and drop).
 // stageIds is the full list of that building's stage ids, in the new order.
 export async function setStageOrder(db: Db, projectId: string, stageIds: string[]) {
@@ -120,11 +131,11 @@ export async function setStageOrder(db: Db, projectId: string, stageIds: string[
     }
 }
 
-// Deletes a stage (its floors and costs go with it; reports keep existing as "General")
-// and closes the gap in its building's numbering.
+// Deletes a stage (its floors go with it; reports keep existing as "General")
+// and closes the gap in its building's numbering. A stage with costs stays: false.
 export async function deleteStage(db: Db, projectId: string, stageId: string): Promise<boolean> {
     const { rows } = await db.query<{ stage_order: number; building_id: string | null }>(
-        `DELETE FROM stages WHERE id = $1 AND project_id = $2 RETURNING stage_order, building_id`,
+        `DELETE FROM stages s WHERE id = $1 AND project_id = $2 AND NOT EXISTS (SELECT 1 FROM stage_costs c WHERE c.stage_id = s.id) RETURNING stage_order, building_id`,
         [stageId, projectId]
     );
     if (!rows[0]) return false;
@@ -169,6 +180,11 @@ export async function findCostsByStage(stageId: string): Promise<StageCost[]> {
         [stageId]
     );
     return rows;
+}
+
+export async function findCost(stageId: string, costId: string): Promise<{ created_by: string | null } | null> {
+    const { rows } = await pool.query<{ created_by: string | null }>(`SELECT created_by FROM stage_costs WHERE id = $1 AND stage_id = $2`, [costId, stageId]);
+    return rows[0] ?? null;
 }
 
 export async function insertCost(

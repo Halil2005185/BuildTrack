@@ -10,6 +10,7 @@ import { getErrorMessage } from '../../api/client';
 import { useAddCost, useCreateStage, useDeleteStage, useReorderStages, useSetAllFloors, useSetFloor, useUpdateStage } from '../../hooks/useStages';
 import { useSlideOnReorder } from '../../hooks/useSlideOnReorder';
 import { useAuthStore } from '../../store/authStore';
+import { CostsDialog } from './CostsDialog';
 import { formatCurrency, formatDate } from '../../utils/format';
 import { floorLabel } from '../../utils/floors';
 import type { Building, Stage, StageFloor, StageStatus } from '../../types/stage';
@@ -91,6 +92,7 @@ export function StageTable({ projectId, stages, building, canEdit, projectStart,
   const [deletingStage, setDeletingStage] = useState<Stage | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [costStage, setCostStage] = useState<Stage | null>(null);
+  const [costsOf, setCostsOf] = useState<Stage | null>(null);
   const [editStage, setEditStage] = useState<Stage | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -170,6 +172,7 @@ export function StageTable({ projectId, stages, building, canEdit, projectStart,
                   onFloorChange={(floor, isDone) => changeFloor(stage, floor, isDone)}
                   onSetAll={(isDone) => markAll(stage, isDone)}
                   onAddCost={() => setCostStage(stage)}
+                  onShowCosts={() => setCostsOf(stage)}
                   onEdit={() => setEditStage(stage)}
                   onDelete={() => { setError(''); setDeletingStage(stage); }}
                   deletePending={deleteStage.isPending && deleteStage.variables === stage.id}
@@ -190,6 +193,7 @@ export function StageTable({ projectId, stages, building, canEdit, projectStart,
           </tbody>
         </table>
       </div>
+      {costsOf && <CostsDialog projectId={projectId} stage={costsOf} canEdit={canEdit} onClose={() => setCostsOf(null)} onAdd={() => { setCostStage(costsOf); setCostsOf(null); }} />}
       {costStage && (
         <AddCostDialog
           stage={costStage}
@@ -222,7 +226,13 @@ export function StageTable({ projectId, stages, building, canEdit, projectStart,
           }}
         />
       )}
-      {deletingStage && (
+      {deletingStage && deletingStage.spent > 0 && (
+        <Modal title={t('Delete stage')} onClose={() => setDeletingStage(null)}>
+          <p className="m-0 text-sm"><Rich text="{0} has {1} of recorded costs, so it can’t be deleted: the money would be missing in the project. If the costs are wrong, delete them first." values={[<strong>{stageName(deletingStage)}</strong>, formatCurrency(deletingStage.spent)]} /></p>
+          <div className="mt-4 flex justify-end"><Button variant="primary" onClick={() => { setCostsOf(deletingStage); setDeletingStage(null); }}>{t('Show the costs')}</Button></div>
+        </Modal>
+      )}
+      {deletingStage && deletingStage.spent === 0 && (
         <ConfirmDialog
           title={t('Delete stage')}
           isPending={deleteStage.isPending}
@@ -233,12 +243,9 @@ export function StageTable({ projectId, stages, building, canEdit, projectStart,
           }}
         >
           <p><Rich text="Delete the stage {0}?" values={[<strong>{stageName(deletingStage)}</strong>]} /></p>
-          {(deletingStage.doneFloors > 0 || deletingStage.spent > 0) && (
+          {deletingStage.doneFloors > 0 && (
             <p className="rounded-md border border-danger-border bg-danger-light px-3 py-2 text-xs text-danger">
-              {t('This also deletes: {0}.', [
-                deletingStage.doneFloors > 0 && plural(deletingStage.doneFloors, '1 finished floor', '{0} finished floors'),
-                deletingStage.spent > 0 && t('{0} of recorded costs', formatCurrency(deletingStage.spent)),
-              ].filter(Boolean).join(', '))}
+              {t('This also deletes: {0}.', plural(deletingStage.doneFloors, '1 finished floor', '{0} finished floors'))}
             </p>
           )}
           <p className="text-xs text-muted">{t('Reports linked to this stage are kept and marked “General”. This cannot be undone.')}</p>
@@ -281,7 +288,7 @@ function statusLabel(stage: Stage): string {
   }
 }
 
-function StageRow({ stage, canEdit, isExpanded, bulkPending, onToggle, onFloorChange, onSetAll, onAddCost, onEdit, onDelete, deletePending, isFirst, isLast, onMove, isHighlighted, keepRow, isDragging, dropLine, onDragStart, onDragOver, onDrop, onDragEnd }: {
+function StageRow({ stage, canEdit, isExpanded, bulkPending, onToggle, onFloorChange, onSetAll, onAddCost, onShowCosts, onEdit, onDelete, deletePending, isFirst, isLast, onMove, isHighlighted, keepRow, isDragging, dropLine, onDragStart, onDragOver, onDrop, onDragEnd }: {
   stage: Stage;
   canEdit: boolean;
   isExpanded: boolean;
@@ -290,6 +297,7 @@ function StageRow({ stage, canEdit, isExpanded, bulkPending, onToggle, onFloorCh
   onFloorChange: (floor: StageFloor, isDone: boolean) => void;
   onSetAll: (isDone: boolean) => void;
   onAddCost: () => void;
+  onShowCosts: () => void;
   onEdit: () => void;
   onDelete: () => void;
   deletePending: boolean;
@@ -368,7 +376,9 @@ function StageRow({ stage, canEdit, isExpanded, bulkPending, onToggle, onFloorCh
         </td>
         <td className="max-md:order-1 max-md:self-center"><span className="flex min-w-36 items-center gap-1.5 font-semibold max-md:min-w-0 max-md:flex-wrap max-md:text-sm">{stageName(stage)}{stage.is_main && <span className="inline-flex rounded-full border border-blue-border bg-blue-light px-1.5 py-0.5 text-[10px] leading-none font-bold text-blue" title={t('Main stage: finished in order, floor by floor')}>{t('MAIN')}</span>}{stage.is_site && <span className="inline-flex rounded-full border border-line bg-surface-subtle px-1.5 py-0.5 text-[10px] leading-none font-bold text-muted" title={t('Site stage: work for the whole site, no floors')}>{t('SITE')}</span>}</span>{language === 'en' && <small className="mt-1 block text-start text-xs text-muted [direction:rtl]">{stage.nameAr}</small>}</td>
         <td className="min-w-30 max-md:order-4 max-md:min-w-0"><CardLabel>{t('Dates')}</CardLabel><span className="my-1 block whitespace-nowrap font-mono text-xs tabular-nums">{formatDate(stage.start_date)}</span><span className="my-1 block whitespace-nowrap font-mono text-xs tabular-nums">{formatDate(stage.end_date)}</span></td>
-        <td className="max-md:order-5"><CardLabel>{t('Spent')}</CardLabel>{formatCurrency(stage.spent)}</td>
+        <td className="max-md:order-5"><CardLabel>{t('Spent')}</CardLabel>{stage.spent > 0
+          ? <button type="button" className="cursor-pointer border-0 bg-transparent p-0 text-blue underline underline-offset-2 hover:text-primary max-md:min-h-8" title={t('Show the costs')} aria-label={t('Show the costs of {0}', stageName(stage))} onClick={onShowCosts}>{formatCurrency(stage.spent)}</button>
+          : formatCurrency(stage.spent)}</td>
         <td className="tabular-nums max-md:order-6"><CardLabel>{t('Weight')}</CardLabel>{stage.weight}</td>
         <td className="min-w-36 max-md:order-3 max-md:col-span-2">
           {stage.is_site ? (

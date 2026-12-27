@@ -186,7 +186,7 @@ export async function deleteStage(user: TokenPayload, projectId: string, stageId
     await getEditableProject(user, projectId);
     await getStageOrFail(projectId, stageId);
     const deleted = await withTransaction((client) => stageRepo.deleteStage(client, projectId, stageId));
-    if (!deleted) throw new AppError("Stage not found", 404);
+    if (!deleted) throw new AppError("This stage has recorded costs. Delete the costs first, or keep the stage.", 409);
 }
 
 
@@ -258,8 +258,12 @@ export async function addCost(user: TokenPayload, projectId: string, stageId: st
 export async function removeCost(user: TokenPayload, projectId: string, stageId: string, costId: string) {
     await getEditableProject(user, projectId);
     await getStageOrFail(projectId, stageId);
-    const deleted = await stageRepo.deleteCost(stageId, costId);
-    if (!deleted) throw new AppError("Cost not found", 404);
+    const cost = await stageRepo.findCost(stageId, costId);
+    if (!cost) throw new AppError("Cost not found", 404);
+    if (user.role !== "COMPANY_ADMIN" && cost.created_by !== user.userId) {
+        throw new AppError("Only the company admin can delete a cost that someone else recorded", 403);
+    }
+    await stageRepo.deleteCost(stageId, costId);
     const stage = (await stageRepo.findStage(projectId, stageId))!;
     return { stageSpent: stage.spent };
 }

@@ -1,5 +1,6 @@
 import { projectLine } from '../../utils/project';
-import { t } from '../../i18n';
+import { plural, t } from '../../i18n';
+import { getAtWork } from '../../api/attendance';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Archive, ArrowLeft, Pencil } from 'lucide-react';
@@ -82,9 +83,12 @@ function SiteOverview({ project, buildings, stages, summary }: SiteOverviewProps
   const progress = Math.round(summary.overallProgress);
   const spentPercent = summary.budget > 0 ? (summary.spent / summary.budget) * 100 : 0;
 
-  function removeProject() {
-    if (!window.confirm(t('Archive the project “{0}”? Nothing is deleted. You can bring it back from “All projects”.', project.name))) return;
+  async function removeProject() {
     setDeleteError('');
+    const atWork = await getAtWork(project.id).catch(() => 0);
+    const question = t('Archive the project “{0}”? Nothing is deleted. You can bring it back from “All projects”.', project.name);
+    const warning = atWork === 0 ? '' : `\n\n${plural(atWork, '1 employee is still at work here. They can still check out with the QR code, but nobody can check in.', '{0} employees are still at work here. They can still check out with the QR code, but nobody can check in.')}`;
+    if (!window.confirm(question + warning)) return;
     archiveProject.mutate(project.id, {
       onSuccess: () => navigate('/', { replace: true }),
       onError: (caught) => setDeleteError(getErrorMessage(caught)),
@@ -97,7 +101,7 @@ function SiteOverview({ project, buildings, stages, summary }: SiteOverviewProps
         eyebrow={t('PROJECT MANAGEMENT')}
         title={project.name}
         subtitle={projectLine(project)}
-        action={canEdit ? <div className="flex gap-2 max-sm:w-full max-sm:[&>button]:flex-1"> <Button onClick={() => openEditProject(project)}>{t('Edit project')}</Button><Button variant="danger" icon={<Archive size={16} aria-hidden />} onClick={removeProject} disabled={archiveProject.isPending}>{archiveProject.isPending ? t('Archiving…') : t('Archive project')}</Button></div> : undefined}
+        action={canEdit ? <div className="flex gap-2 max-sm:w-full max-sm:[&>button]:flex-1"> <Button onClick={() => openEditProject(project)}>{t('Edit project')}</Button><Button variant="danger" icon={<Archive size={16} aria-hidden />} onClick={() => void removeProject()} disabled={archiveProject.isPending}>{archiveProject.isPending ? t('Archiving…') : t('Archive project')}</Button></div> : undefined}
       />
       {deleteError && <p className="m-0 text-xs text-danger" role="alert">{deleteError}</p>}
       <div className="grid grid-cols-4 gap-4 max-[980px]:grid-cols-2 max-sm:gap-2.5">
@@ -110,8 +114,10 @@ function SiteOverview({ project, buildings, stages, summary }: SiteOverviewProps
         </article>
         <article className="min-h-32 min-w-0 rounded-md border border-line bg-surface p-4 max-sm:min-h-28 max-sm:p-3">
           <div className="text-[10px] leading-tight font-bold tracking-[.11em] text-muted">{t('FORECAST FINISH')}</div>
-          <div className="mt-2 whitespace-nowrap text-2xl leading-none font-bold tracking-[-.04em] text-primary max-[1250px]:text-2xl max-sm:text-xl">{forecast ? formatDate(forecast.forecastFinish, { day: '2-digit', month: 'short', year: '2-digit' }) : '—'}</div>
-          <p className="mt-2.5 mb-0 flex min-h-4 items-center gap-1.5 text-xs text-muted max-sm:text-xs max-sm:leading-snug">{forecast && <><span className={`${badge} ${goodOrWarn(forecast.slipDays <= 7)}`}>{forecast.slipDays > 0 ? t('{0} days late', forecast.slipDays) : t('On time')}</span>{' '}{t('Forecast cost')}{' '}{formatCurrency(forecast.forecastCost)}</>}</p>
+          <div className="mt-2 whitespace-nowrap text-2xl leading-none font-bold tracking-[-.04em] text-primary max-[1250px]:text-2xl max-sm:text-xl">{forecast?.forecastFinish ? formatDate(forecast.forecastFinish, { day: '2-digit', month: 'short', year: '2-digit' }) : '—'}</div>
+          <p className="mt-2.5 mb-0 flex min-h-4 items-center gap-1.5 text-xs text-muted max-sm:text-xs max-sm:leading-snug">{forecast && (forecast.slipDays === null || forecast.forecastCost === null
+            ? t('Shown when 10% is done. One floor says little about the whole project.')
+            : <><span className={`${badge} ${goodOrWarn(forecast.slipDays <= 7)}`}>{forecast.slipDays > 0 ? t('{0} days late', forecast.slipDays) : t('On time')}</span>{' '}{t('Forecast cost')}{' '}{formatCurrency(forecast.forecastCost)}</>)}</p>
         </article>
       </div>
       <Panel title={t('Buildings')} description={t('Each building has its own management: its own stages, dates, floors and schedule. Click a building to open it.')}>

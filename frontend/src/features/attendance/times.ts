@@ -6,11 +6,16 @@ export function clock(time: string, timeZone: string): string {
   return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone }).format(new Date(time));
 }
 
-/** "8 h 25 min" between checking in and out, or null without a check-out. */
+/** "8 h 25 min" of work without the breaks, or null while the last check-out is missing. */
 export function workedTime(record: AttendanceRecord): string | null {
   if (!record.check_out) return null;
-  const minutes = Math.floor((Date.parse(record.check_out) - Date.parse(record.check_in)) / 60_000);
-  return t('{0} h {1} min', Math.floor(minutes / 60), String(minutes % 60).padStart(2, '0'));
+  return t('{0} h {1} min', Math.floor(record.minutes / 60), String(record.minutes % 60).padStart(2, '0'));
+}
+
+/** "08:00–12:00, 13:00–17:00" for who left and came back, or an empty text. */
+export function breaks(record: AttendanceRecord): string {
+  if (record.periods.length < 2) return '';
+  return record.periods.map((period) => `${clock(period.check_in, record.time_zone)}–${period.check_out ? clock(period.check_out, record.time_zone) : '…'}`).join(', ');
 }
 
 /** 75 → "1 h 15 min" */

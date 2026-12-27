@@ -1,5 +1,5 @@
 import { known, plural, t } from '../../i18n';
-import { formatDate } from '../../utils/format';
+import { dateAt, formatDate, todayInput } from '../../utils/format';
 import { Rich } from '../../i18n/rich';
 import { stageName } from '../../utils/stages';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -71,7 +71,9 @@ const dayMs = 86400000;
 const toDay = (date: string) => Math.floor(Date.parse(date.slice(0, 10)) / dayMs);
 const fromDay = (day: number) => new Date(day * dayMs).toISOString().slice(0, 10);
 
-function SiteModel({ project, buildings, stages, models }: { project: Project; buildings: Building[]; stages: Stage[]; models: BuildingModel[] }) {
+function SiteModel({ project, buildings, stages: saved, models }: { project: Project; buildings: Building[]; stages: Stage[]; models: BuildingModel[] }) {
+  // The days on the calendar of the site: at 01:00 in Istanbul it is still yesterday in the times of the server.
+  const stages = useMemo(() => saved.map((stage) => ({ ...stage, floors: stage.floors.map((floor) => ({ ...floor, doneAt: floor.doneAt && dateAt(new Date(floor.doneAt), project.time_zone) })) })), [saved, project.time_zone]);
   const navigate = useNavigate();
   const canEdit = useCanEdit();
   const files = useModelFiles(project.id, models);
@@ -93,7 +95,7 @@ function SiteModel({ project, buildings, stages, models }: { project: Project; b
   const [designProblem, setDesignProblem] = useState('');
 
   // The timeline goes from the first finished floor (or the start of the project) to today.
-  const today = toDay(new Date().toISOString());
+  const today = toDay(todayInput(project.time_zone));
   const firstDay = useMemo(() => {
     const done = stages.flatMap((s) => s.floors).flatMap((f) => (f.isDone && f.doneAt ? [toDay(f.doneAt)] : []));
     return Math.min(toDay(project.start_date), today - 1, ...done.map((d) => d - 1));

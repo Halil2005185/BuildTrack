@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { dateIn, daysBefore } from "../utils/time";
-import { addCompany, addProject, call, callFile, Company, startApp } from "./helpers/app";
+import { addCompany, addPerson, addProject, call, callFile, Company, startApp } from "./helpers/app";
 
 await startApp();
 
@@ -72,20 +72,66 @@ test("spending more than the budget gives a critical alert", async () => {
     assert.ok(alerts.some((a: { severity: string; title: string }) => a.severity === "CRITICAL" && /budget/i.test(a.title)), JSON.stringify(alerts));
 });
 
+test("recorded money can't disappear with a stage or a building", async () => {
+    const site = await addProject(company, "Costly Tower");
+    const base = `/projects/${site}`;
+    const { stages: [first, second], buildings: [building] } = (await engineer("GET", `${base}/stages`)).body;
+    const costs = `${base}/stages/${first.id}/costs`;
+    const { cost } = (await engineer("POST", costs, { amount: 700 })).body;
+    assert.equal((await engineer("DELETE", `${base}/buildings/${building.id}`)).status, 409);
+    assert.equal((await engineer("DELETE", `${base}/stages/${first.id}`)).status, 409);
+    assert.equal((await engineer("GET", base)).body.project.spent, 700);
+    assert.ok((await engineer("DELETE", `${base}/stages/${second.id}`)).status < 300, "a stage without costs");
+
+    const colleague = await addPerson("ENGINEER", company.id);
+    assert.equal((await call(colleague.token, "DELETE", `${costs}/${cost.id}`)).status, 403, "someone else recorded it");
+    assert.equal((await engineer("DELETE", `${costs}/${cost.id}`)).status, 200);
+    const again = (await engineer("POST", costs, { amount: 5 })).body.cost;
+    assert.equal((await call(company.admin.token, "DELETE", `${costs}/${again.id}`)).status, 200);
+    assert.ok((await engineer("DELETE", `${base}/buildings/${building.id}`)).status < 300);
+});
+
 test("deleting a project removes everything in it", async () => {
     const id = await addProject(company, "Short Life");
     assert.ok((await engineer("DELETE", `/projects/${id}`)).status < 300);
     assert.equal((await engineer("GET", `/projects/${id}/stages`)).status, 404);
 });
 
-test("money spent before any work is finished makes the forecast higher, never lower than what is spent", async () => {
+test("there is no forecast and no alert about it before 10% is done", async () => {
     const early = await addProject(company, "Early Tower");
     await engineer("POST", `/projects/${early}/items`, { name: "All", quantity: 1, unit: "pcs", unitPrice: 1000 });
     const { stages: [first] } = (await engineer("GET", `/projects/${early}/stages`)).body;
     await engineer("POST", `/projects/${early}/stages/${first.id}/costs`, { amount: 1500, description: "Machines" });
-    const { forecast } = (await engineer("GET", `/projects/${early}/health`)).body;
+    const { forecast, alerts } = (await engineer("GET", `/projects/${early}/health`)).body;
     assert.equal(forecast.actualCost, 1500);
-    assert.equal(forecast.forecastCost, 2500);
+    assert.deepEqual([forecast.forecastCost, forecast.forecastFinish, forecast.slipDays], [null, null, null]);
+    const types = alerts.map((alert: { type: string }) => alert.type);
+    assert.ok(types.includes("OVER_BUDGET"), "what is really spent still counts");
+    assert.ok(!types.includes("FORECAST_OVER_BUDGET") && !types.includes("FINISH_SLIPPING"));
+
+    for (const type of ["CARPENTRY", "STEEL"]) {
+        const { stages: all } = (await engineer("GET", `/projects/${early}/stages`)).body;
+        await engineer("PATCH", `/projects/${early}/stages/${all.find((s: { type: string }) => s.type === type).id}/floors/0`, { isDone: true });
+    }
+    const { stages: all } = (await engineer("GET", `/projects/${early}/stages`)).body;
+    await engineer("PATCH", `/projects/${early}/stages/${all.find((s: { type: string }) => s.type === "CONCRETE").id}/floors`, { isDone: true });
+    const later = (await engineer("GET", `/projects/${early}/health`)).body.forecast;
+    assert.ok(later.overallProgress >= 10 && later.forecastCost > 1500, JSON.stringify(later));
+});
+
+test("a new start date moves the stages that have not started, when it is wanted", async () => {
+    const id = await addProject(company, "Moving Tower");
+    const dates = async () => Object.fromEntries((await engineer("GET", `/projects/${id}/stages`)).body.stages.map((s: { type: string; start_date: string; end_date: string }) => [s.type, [s.start_date, s.end_date]]));
+    const { stages: [first, second] } = (await engineer("GET", `/projects/${id}/stages`)).body;
+    await engineer("PATCH", `/projects/${id}/stages/${first.id}/floors/0`, { isDone: true });
+    await engineer("POST", `/projects/${id}/stages/${second.id}/costs`, { amount: 5 });
+    const before = await dates();
+    await engineer("PATCH", `/projects/${id}`, { startDate: "2026-01-11" });
+    assert.deepEqual(await dates(), before, "not asked for");
+    await engineer("PATCH", `/projects/${id}`, { startDate: "2026-01-21", moveStages: true });
+    const after = await dates();
+    assert.deepEqual([after.CARPENTRY, after.STEEL], [before.CARPENTRY, before.STEEL], "these have started");
+    assert.deepEqual(after.CONCRETE, before.CONCRETE.map((date: string) => daysBefore(date, -10)));
 });
 
 test("dates that don't exist and broken requests are the mistake of the request, not of the server", async () => {

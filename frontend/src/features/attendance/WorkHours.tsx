@@ -25,6 +25,7 @@ export function WorkHours({ projectId, workStart, workEnd }: { projectId: string
           <label className={fieldClass}><span>{t('Start')}</span><input type="time" required value={start} onChange={(event) => setStart(event.target.value)} /></label>
           <label className={fieldClass}><span>{t('End')}</span><input type="time" required value={end} onChange={(event) => setEnd(event.target.value)} /></label>
         </div>
+        {end < start && <p className="m-0 text-xs text-muted">{t('Night shift: the work ends on the next day.')}</p>}
         <Button type="submit" size="sm" className="self-start" disabled={isSaved || save.isPending}>{save.isPending ? t('Saving…') : isSaved ? t('Saved') : t('Save hours')}</Button>
         {save.isError && <p className="m-0 text-xs text-danger" role="alert">{getErrorMessage(save.error)}</p>}
       </form>

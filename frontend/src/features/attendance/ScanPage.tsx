@@ -7,8 +7,9 @@ import { viewPath } from '../../app/paths';
 import { Button } from '../../components/ui/Button';
 import { useRecordAttendance, useScannedCode } from '../../hooks/useAttendance';
 import { useIsEmployee } from '../../hooks/useCanEdit';
+import type { AttendanceRecord } from '../../types/attendance';
 import { useAuthStore } from '../../store/authStore';
-import { clock, delays, duration, workedTime } from './times';
+import { breaks, clock, delays, duration, workedTime } from './times';
 
 // The page a worker's phone opens after scanning the QR code: first scan = check in, second scan = check out.
 export function ScanPage() {
@@ -38,6 +39,8 @@ function Card({ title, eyebrow, children }: { title: string; eyebrow?: string; c
   );
 }
 
+const lastStart = (record: AttendanceRecord) => record.periods[record.periods.length - 1].check_in;
+
 function Scanned({ code }: { code: string }) {
   const name = useAuthStore((state) => state.user?.name);
   const scanned = useScannedCode(code);
@@ -54,8 +57,16 @@ function Scanned({ code }: { code: string }) {
   if (today?.check_out) {
     return (
       <Card eyebrow={projectName} title={t('Checked out')}>
-        <Done>{t('{0} to {1}', clock(today.check_in, today.time_zone), clock(today.check_out, today.time_zone))} · {workedTime(today)}</Done>
+        <Done>{breaks(today) ? <span dir="ltr">{breaks(today)}</span> : t('{0} to {1}', clock(today.check_in, today.time_zone), clock(today.check_out, today.time_zone))} · {workedTime(today)}</Done>
         {delays(today) && <p className="m-0 text-sm font-semibold text-danger">{delays(today)}</p>}
+        {/* Not right after checking out: it could be pressed by mistake. */}
+        {!saved && (
+          <>
+            <p className="m-0 text-sm text-muted">{t('Are you back? Then check in again. The time between is not counted as work.')}</p>
+            <Button variant="primary" className="min-h-14 w-full !text-lg" disabled={record.isPending} onClick={() => record.mutate('in')}>{record.isPending ? t('Saving…') : t('Check in again')}</Button>
+            {record.isError && <p className="m-0 text-sm text-danger" role="alert">{getErrorMessage(record.error)}</p>}
+          </>
+        )}
         {history}
       </Card>
     );
@@ -63,8 +74,8 @@ function Scanned({ code }: { code: string }) {
   if (saved && today) {
     return (
       <Card eyebrow={projectName} title={t('Checked in')}>
-        <Done>{t('Your work started at {0}.', clock(today.check_in, today.time_zone))}</Done>
-        {today.late_minutes > 0 && <p className="m-0 text-sm font-semibold text-danger">{t('You are {0} late.', duration(today.late_minutes))}</p>}
+        <Done>{t('Your work started at {0}.', clock(lastStart(today), today.time_zone))}</Done>
+        {today.late_minutes > 0 && today.periods.length === 1 && <p className="m-0 text-sm font-semibold text-danger">{t('You are {0} late.', duration(today.late_minutes))}</p>}
         <p className="m-0 text-sm text-muted">{t('Scan the code again when you leave.')}</p>
         {history}
       </Card>
@@ -74,7 +85,7 @@ function Scanned({ code }: { code: string }) {
   const action = today ? 'out' : 'in';
   return (
     <Card eyebrow={projectName} title={t('Hi {0}', name)}>
-      <p className="m-0 text-sm text-muted">{today ? t('You checked in at {0}. Are you leaving now?', clock(today.check_in, today.time_zone)) : t('Press the button to start your work day.')}</p>
+      <p className="m-0 text-sm text-muted">{today ? t('You checked in at {0}. Are you leaving now?', clock(lastStart(today), today.time_zone)) : t('Press the button to start your work day.')}</p>
       <Button variant="primary" className="min-h-14 w-full !text-lg" disabled={record.isPending} onClick={() => record.mutate(action)}>
         {record.isPending ? t('Saving…') : today ? t('Check out') : t('Check in')}
       </Button>

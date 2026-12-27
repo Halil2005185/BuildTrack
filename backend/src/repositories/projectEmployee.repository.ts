@@ -1,5 +1,6 @@
 import { pool, withTransaction } from "../config/db";
-import { contains, limitOf } from "../utils/page";
+import { limitOf } from "../utils/page";
+import { contains, found } from "../utils/search";
 import { Page } from "../validators/page.validator";
 
 export async function isOnProject(projectId: string, userId: string): Promise<boolean> {
@@ -11,7 +12,7 @@ export async function isOnProject(projectId: string, userId: string): Promise<bo
 const CANDIDATES = `FROM projects p
     JOIN users u ON u.company_id = p.company_id AND u.role = 'EMPLOYEE' AND u.is_active
     LEFT JOIN project_employees pe ON pe.project_id = p.id AND pe.user_id = u.id
-    WHERE p.id = $1 AND u.name ILIKE $2`;
+    WHERE p.id = $1 AND ${found("u.name", "$2")}`;
 
 /** One page of the employees, and if they are on this project. */
 export async function findCandidates(projectId: string, page: Page) {

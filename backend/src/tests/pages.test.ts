@@ -25,7 +25,7 @@ before(async () => {
     await setEmployees(company, project, workers);
     await call(company.admin.token, "PUT", `/projects/${project}/attendance/hours`, { workStart: "08:00", workEnd: "17:00" });
     const come = (from: number, to: number, checkIn: string, checkOut: string | null) =>
-        call(company.admin.token, "PUT", `/projects/${project}/attendance/records`, { day: "2026-03-02", workerIds: workers.slice(from, to).map((w) => w.id), checkIn, checkOut });
+        call(company.admin.token, "PUT", `/projects/${project}/attendance/records`, { day: "2026-03-02", workerIds: workers.slice(from, to).map((w) => w.id), periods: [{ checkIn, checkOut }] });
     assert.equal((await come(0, 5, "07:55", "17:00")).status, 204);
     assert.equal((await come(5, 8, "08:30", "17:00")).status, 204);
     assert.equal((await come(8, 9, "08:00", null)).status, 204);
@@ -60,6 +60,17 @@ test("a day comes in pages, but its numbers count everyone", async () => {
     const { ids } = await get(`${path}/ids?day=2026-03-02&show=absent`);
     assert.equal(ids.length, 16, "all pages");
     assert.equal((await call(workers[0].token, "GET", `${path}/ids`)).status, 403);
+});
+
+test("names are found however they are written", async () => {
+    const people = [await addPerson("EMPLOYEE", company.id, "İbrahim IŞIK"), await addPerson("EMPLOYEE", company.id, "أحمد خليفة")];
+    for (const [search, name] of [["ibrahim ışık", "İbrahim IŞIK"], ["IBRAHIM ISIK", "İbrahim IŞIK"], ["احمد خليفه", "أحمد خليفة"]]) {
+        const wanted = encodeURIComponent(search);
+        assert.deepEqual(names((await get(`/team?search=${wanted}`)).accounts), [name], `team: ${search}`);
+        assert.deepEqual(names((await get(`/payroll?month=2026-03&search=${wanted}`)).people), [name], `payroll: ${search}`);
+        assert.equal((await get(`/projects/${project}/employees/ids?search=${wanted}`)).ids.length, 1, `employees: ${search}`);
+    }
+    await pool.query("DELETE FROM users WHERE id = ANY($1::uuid[])", [people.map((person) => person.id)]);
 });
 
 test("a worker sees their own days in pages", async () => {

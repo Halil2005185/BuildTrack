@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AttendanceRecord } from '../types/attendance';
-import { clock, delays, duration, workedTime } from '../features/attendance/times';
+import { breaks, clock, delays, duration, workedTime } from '../features/attendance/times';
 import { buildingProgress, floorLabel, floorRange, siteSize } from './floors';
 import { formatCurrency, formatDate } from './format';
 import { ifcFileProblem } from './ifcFile';
@@ -44,7 +44,7 @@ describe('texts', () => {
 describe('attendance times', () => {
   const record = (changes: Partial<AttendanceRecord>): AttendanceRecord => ({
     id: '1', user_id: '1', worker_name: 'Khalil', day: '2026-12-25', check_in: '2026-12-25T08:00:00', check_out: null,
-    time_zone: 'Europe/Istanbul', by_hand: false, late_minutes: 0, early_minutes: 0, ...changes,
+    time_zone: 'Europe/Istanbul', by_hand: false, late_minutes: 0, early_minutes: 0, minutes: 0, periods: [], ...changes,
   });
   it('shows the clock of the site, not of this browser', () => {
     expect(clock('2026-12-25T06:00:00Z', 'Europe/Istanbul')).toBe('09:00');
@@ -53,9 +53,11 @@ describe('attendance times', () => {
   it('writes durations', () => {
     expect([5, 60, 75].map(duration)).toEqual(['5 min', '1 h', '1 h 15 min']);
   });
-  it('counts the worked time, also over midnight', () => {
-    expect(workedTime(record({ check_out: '2026-12-25T16:25:00' }))).toBe('8 h 25 min');
-    expect(workedTime(record({ check_in: '2026-12-25T22:00:00', check_out: '2026-12-26T06:05:00' }))).toBe('8 h 05 min');
+  it('shows the worked time, and the times of who left and came back', () => {
+    expect(workedTime(record({ check_out: '2026-12-25T16:25:00', minutes: 485 }))).toBe('8 h 05 min');
+    const morning = { check_in: '2026-12-25T05:00:00Z', check_out: '2026-12-25T09:00:00Z' };
+    expect(breaks(record({ periods: [morning] }))).toBe('');
+    expect(breaks(record({ periods: [morning, { check_in: '2026-12-25T10:00:00Z', check_out: null }] }))).toBe('08:00–12:00, 13:00–…');
     expect(workedTime(record({}))).toBeNull();
   });
   it('says who is late or left early', () => {

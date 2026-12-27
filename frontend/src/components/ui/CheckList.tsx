@@ -1,5 +1,6 @@
 import { t } from '../../i18n';
 import { useState } from 'react';
+import { matches } from '../../utils/search';
 
 interface CheckListProps {
   label: string;
@@ -12,8 +13,7 @@ interface CheckListProps {
 /** Tick some of many: with a search and "All" for long lists. */
 export function CheckList({ label, items, chosen, onChange, empty }: CheckListProps) {
   const [search, setSearch] = useState('');
-  const wanted = search.trim().toLowerCase();
-  const shown = items.filter((item) => item.name.toLowerCase().includes(wanted));
+  const shown = items.filter((item) => matches(search, item.name));
 
   function choose(ids: string[], on: boolean) {
     const next = new Set(chosen);

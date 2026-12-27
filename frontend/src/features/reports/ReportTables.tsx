@@ -17,7 +17,7 @@ export function ReportTables({ project, forecast, stages }: { project: Project; 
         [t('Actual cost (AC)'), forecast.actualCost, t('Money spent so far')],
         [t('Cost variance (EV − AC)'), costVariance, costVariance >= 0 ? t('Spending less than planned') : t('Spending more than planned')],
         [t('Schedule variance (EV − PV)'), scheduleVariance, scheduleVariance >= 0 ? t('Ahead of schedule') : t('Behind schedule')],
-        [t('Estimate at completion (EAC)'), forecast.forecastCost, t('BAC ÷ CPI')],
+        [t('Estimate at completion (EAC)'), forecast.forecastCost, forecast.forecastCost === null ? t('Too early: less than 10% is done') : t('BAC ÷ CPI')],
       ] as const)
     : [];
 
@@ -29,7 +29,7 @@ export function ReportTables({ project, forecast, stages }: { project: Project; 
             <thead><tr><th>{t('MEASURE')}</th><th>{t('VALUE')}</th><th>{t('MEANING')}</th></tr></thead>
             <tbody>
               {rows.length === 0 && <tr><td colSpan={3} className="text-muted">{t('Forecast is not available yet.')}</td></tr>}
-              {rows.map(([label, value, meaning]) => <tr key={label}><td>{label}</td><td>{formatCurrency(value)}</td><td className="text-muted">{meaning}</td></tr>)}
+              {rows.map(([label, value, meaning]) => <tr key={label}><td>{label}</td><td>{value === null ? '—' : formatCurrency(value)}</td><td className="text-muted">{meaning}</td></tr>)}
             </tbody>
           </table>
         </div>

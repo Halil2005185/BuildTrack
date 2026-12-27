@@ -38,7 +38,10 @@ export interface ArchivedProject {
 }
 
 // Buildings and their floors are managed on the Buildings page.
-export type UpdateProjectInput = Partial<CreateProjectInput>;
+export type UpdateProjectInput = Partial<CreateProjectInput> & {
+  /** With a new start date: also move the stages that have not started. */
+  moveStages?: boolean;
+};
 
 export interface Alert {
   severity: "CRITICAL" | "WARNING";
@@ -56,9 +59,10 @@ export interface Forecast {
   plannedValue: number;
   cpi: number;
   spi: number;
-  forecastCost: number;
-  forecastFinish: string;
-  slipDays: number;
+  /** null = less than 10% is done, too early to say. */
+  forecastCost: number | null;
+  forecastFinish: string | null;
+  slipDays: number | null;
   overallProgress: number;
   plannedProgress: number;
 }

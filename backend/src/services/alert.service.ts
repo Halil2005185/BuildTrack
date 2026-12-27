@@ -34,13 +34,12 @@ export function calcForecast(project: Project, summary: StagesResult["summary"])
 
     const cpi = ac > 0 ? ev / ac : 1;              
     const spi = pv > 0 ? ev / pv : 1;            
-    // Money is spent but nothing is finished: the speed is not known yet, so all of the work is still to be paid.
-    const eac = cpi > 0 ? bac / cpi : ac + bac;
+    // The speed of the first few floors says nothing about the whole project: no forecast yet.
+    const isKnown = summary.overallProgress >= ALERT_RULES.forecastFromPercent;
 
     const start = toDays(project.start_date);
     const duration = toDays(project.end_date) - start;
-    const forecastFinish = fromDays(Math.round(start + duration / Math.max(spi, 0.2)));
-    const slipDays = toDays(forecastFinish) - toDays(project.end_date);
+    const finish = fromDays(Math.round(start + duration / Math.max(spi, 0.2)));
 
     const r2 = (n: number) => +n.toFixed(2);
     return {
@@ -51,9 +50,10 @@ export function calcForecast(project: Project, summary: StagesResult["summary"])
         plannedValue: r2(pv),
         cpi: r2(cpi),
         spi: r2(spi),
-        forecastCost: r2(eac),
-        forecastFinish,
-        slipDays,
+        // null = too early to say
+        forecastCost: isKnown ? r2(bac / cpi) : null,
+        forecastFinish: isKnown ? finish : null,
+        slipDays: isKnown ? toDays(finish) - toDays(project.end_date) : null,
         overallProgress: summary.overallProgress,
         plannedProgress: summary.plannedProgress,
     };
@@ -113,25 +113,26 @@ export function buildAlerts(
         }
     }
 
-    if (project.spent > 0 && forecast.forecastCost > project.budget) {
+    const { forecastCost, slipDays } = forecast;
+    if (project.spent > 0 && forecastCost !== null && forecastCost > project.budget) {
         alerts.push({
             severity: "CRITICAL", type: "FORECAST_OVER_BUDGET",
-            title: `Forecast cost ${money(forecast.forecastCost)} exceeds the budget`,
-            detail: `At the current cost rate (CPI ${forecast.cpi}) the project ends ${money(forecast.forecastCost - project.budget)} over budget.`,
+            title: `Forecast cost ${money(forecastCost)} exceeds the budget`,
+            detail: `At the current cost rate (CPI ${forecast.cpi}) the project ends ${money(forecastCost - project.budget)} over budget.`,
         });
-    } else if (project.spent > 0 && forecast.forecastCost > forecast.estimatedCost * 1.01) {
+    } else if (project.spent > 0 && forecastCost !== null && forecastCost > forecast.estimatedCost * 1.01) {
         alerts.push({
             severity: "WARNING", type: "CONTINGENCY_IN_USE",
-            title: `Contingency in use: forecast ${money(forecast.forecastCost)}`,
+            title: `Contingency in use: forecast ${money(forecastCost)}`,
             detail: `Above the estimate (${money(forecast.estimatedCost)}) but still inside the ${project.contingency}% contingency.`,
         });
     }
 
-    if (forecast.slipDays > R.slipWarnDays) {
+    if (slipDays !== null && slipDays > R.slipWarnDays) {
         alerts.push({
-            severity: forecast.slipDays > R.slipCriticalDays ? "CRITICAL" : "WARNING",
+            severity: slipDays > R.slipCriticalDays ? "CRITICAL" : "WARNING",
             type: "FINISH_SLIPPING",
-            title: `Forecast finish slips ${forecast.slipDays} days`,
+            title: `Forecast finish slips ${slipDays} days`,
             detail: `Projected handover ${forecast.forecastFinish} vs planned ${project.end_date}.`,
         });
     }
