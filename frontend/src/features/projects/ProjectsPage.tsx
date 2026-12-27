@@ -1,3 +1,4 @@
+import { locale, plural, t } from '../../i18n';
 import { Plus } from 'lucide-react';
 import { useLayout } from '../../app/layoutContext';
 import { Button } from '../../components/ui/Button';
@@ -8,6 +9,7 @@ import { useIsCompanyAdmin, useIsEmployee } from '../../hooks/useCanEdit';
 import { useDashboard } from '../../hooks/useDashboard';
 import { useAuthStore } from '../../store/authStore';
 import { AiNotice } from '../ai/AiNotice';
+import { ArchivedProjects } from './ArchivedProjects';
 import { NoProjectState } from './NoProjectState';
 import { ProjectCard } from './ProjectCard';
 import { ReportsProjects } from './ReportsProjects';
@@ -25,12 +27,12 @@ function AllProjects() {
   const ai = useAiBalance(useIsCompanyAdmin());
 
   const createButton = openCreateProject && (
-    <Button variant="primary" icon={<Plus size={16} aria-hidden />} onClick={openCreateProject}>Create project</Button>
+    <Button variant="primary" icon={<Plus size={16} aria-hidden />} onClick={openCreateProject}>{t('Create project')}</Button>
   );
 
   let content;
   if (dashboard.isPending) {
-    content = <LoadingState label="Loading projects…" />;
+    content = <LoadingState label={t('Loading projects…')} />;
   } else if (dashboard.isError) {
     content = <ErrorState error={dashboard.error} onRetry={() => void dashboard.refetch()} />;
   } else if (dashboard.data.projects.length === 0) {
@@ -54,13 +56,14 @@ function AllProjects() {
   return (
     <div className="flex flex-col gap-5 max-sm:gap-3.5">
       <PageIntro
-        eyebrow={companyName ? companyName.toUpperCase() : 'PROJECTS'}
-        title="All projects"
-        subtitle={dashboard.isSuccess && count > 0 ? `${count} ${count === 1 ? 'project' : 'projects'}. Open one to manage its stages, costs, estimation and reports.` : undefined}
+        eyebrow={companyName ? companyName.toLocaleUpperCase(locale) : t('PROJECTS')}
+        title={t('All projects')}
+        subtitle={dashboard.isSuccess && count > 0 ? `${plural(count, '1 project', '{0} projects')}. ${t('Open one to manage its stages, costs, estimation and reports.')}` : undefined}
         action={createButton}
       />
       <AiNotice balance={ai.data} />
       {content}
+      {openCreateProject && <ArchivedProjects />}
     </div>
   );
 }

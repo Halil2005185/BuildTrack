@@ -1,3 +1,4 @@
+import { t } from '../../../i18n';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -369,7 +370,7 @@ export class Viewer {
       this.flyHome();
     }).catch((error: unknown) => {
       console.error(error);
-      if (placed.design === design) this.events.onDesignProblem(`The design of ${name} could not be shown. Try exporting it again as glTF Binary (.glb).`);
+      if (placed.design === design) this.events.onDesignProblem(t('The design of {0} could not be shown. Try exporting it again as glTF Binary (.glb).', name));
     });
   }
 

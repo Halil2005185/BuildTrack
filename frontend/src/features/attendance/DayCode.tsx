@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { useState } from 'react';
 import { Printer, QrCode } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -16,10 +17,10 @@ export function DayCode({ projectId, projectName, today, code }: { projectId: st
 
   if (!code) {
     return (
-      <Panel title="QR code of today">
-        <p className="mt-0 mb-4 text-sm leading-normal text-muted">Make the code and put it at the entrance. Workers scan it with their phone when they arrive and when they leave.</p>
+      <Panel title={t('QR code of today')}>
+        <p className="mt-0 mb-4 text-sm leading-normal text-muted">{t('Make the code and put it at the entrance. Workers scan it with their phone when they arrive and when they leave.')}</p>
         <Button variant="primary" icon={<QrCode size={16} aria-hidden />} disabled={createCode.isPending} onClick={() => createCode.mutate()}>
-          {createCode.isPending ? 'Creating…' : 'Create QR code'}
+          {createCode.isPending ? t('Creating…') : t('Create QR code')}
         </Button>
         {createCode.isError && <p className="mt-3 mb-0 text-xs text-danger" role="alert">{getErrorMessage(createCode.error)}</p>}
       </Panel>
@@ -27,27 +28,25 @@ export function DayCode({ projectId, projectName, today, code }: { projectId: st
   }
 
   return (
-    <Panel title="QR code of today">
+    <Panel title={t('QR code of today')}>
       <div className="print-area flex flex-col items-center gap-3 bg-white text-center">
-        <QRCodeSVG value={`${window.location.origin}/attendance/${code}`} title="QR code for the attendance of today" size={256} marginSize={2} className="h-auto w-full max-w-[280px]" />
+        <QRCodeSVG value={`${window.location.origin}/attendance/${code}`} title={t('QR code for the attendance of today')} size={256} marginSize={2} className="h-auto w-full max-w-[280px]" />
         <div>
           <p className="m-0 text-base font-bold">{projectName}</p>
           <p className="mt-0.5 mb-0 text-sm text-muted">{formatDate(today)}</p>
         </div>
       </div>
       {phonesCantOpen && (
-        <p className="mt-4 mb-0 rounded-md bg-warning-light p-3 text-xs leading-normal text-warning" role="note">
-          Phones can't open “localhost”. Start the site with “npm run dev:phone” and open its Network address here.
-        </p>
+        <p className="mt-4 mb-0 rounded-md bg-warning-light p-3 text-xs leading-normal text-warning" role="note">{t('Phones can\'t open “localhost”. Start the site with “npm run dev:phone” and open its Network address here.')}</p>
       )}
       <div className="mt-4 flex flex-wrap justify-center gap-2">
-        <Button size="sm" icon={<Printer size={14} aria-hidden />} onClick={() => window.print()}>Print</Button>
-        <Button size="sm" onClick={() => setReplacing(true)}>Replace code</Button>
+        <Button size="sm" icon={<Printer size={14} aria-hidden />} onClick={() => window.print()}>{t('Print')}</Button>
+        <Button size="sm" onClick={() => setReplacing(true)}>{t('Replace code')}</Button>
       </div>
       {replacing && (
-        <ConfirmDialog title="Replace the QR code" confirmLabel="Replace" pendingLabel="Replacing…" isPending={createCode.isPending} onClose={() => setReplacing(false)}
+        <ConfirmDialog title={t('Replace the QR code')} confirmLabel={t('Replace')} pendingLabel={t('Replacing…')} isPending={createCode.isPending} onClose={() => setReplacing(false)}
           onConfirm={async () => { await createCode.mutateAsync(); setReplacing(false); }}>
-          <p>The code that is printed or shown now stops working. The times already recorded are kept.</p>
+          <p>{t('The code that is printed or shown now stops working. The times already recorded are kept.')}</p>
         </ConfirmDialog>
       )}
     </Panel>

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isCurrency } from "../utils/money";
 
 const companyName = z.string().trim().min(2, "Company name must be at least 2 characters").max(150);
 
@@ -20,6 +21,10 @@ export const updateCompanySchema = z
         isActive: z.boolean().optional(),
     })
     .refine((d) => d.name !== undefined || d.isActive !== undefined, { message: "Nothing to update" });
+
+export const currencySchema = z.object({
+    currency: z.string().refine(isCurrency, "Unknown currency"),
+});
 
 export type CreateCompanyInput = z.infer<typeof createCompanySchema>;
 export type UpdateCompanyInput = z.infer<typeof updateCompanySchema>;

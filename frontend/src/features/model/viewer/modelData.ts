@@ -1,3 +1,4 @@
+import { t } from '../../../i18n';
 import type { ModelPart, ModelSummary } from '../../../types/model';
 
 export interface ModelLevel {
@@ -39,7 +40,7 @@ interface FileHeader extends Omit<ModelData, 'meshes'> {
 export function parseModel(file: ArrayBuffer): ModelData {
   const headerLength = new DataView(file).getUint32(0, true);
   const header = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, headerLength))) as FileHeader;
-  if (header.version !== 1) throw new Error('This 3D model was made by another version. Upload the IFC file again.');
+  if (header.version !== 1) throw new Error(t('This 3D model was made by another version. Upload the IFC file again.'));
   const start = 4 + headerLength;
 
   return {

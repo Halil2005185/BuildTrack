@@ -1,5 +1,6 @@
 import { AppError } from "../utils/AppError";
 import { TokenPayload } from "../utils/jwt";
+import { checkNotFuture, dateIn } from "../utils/time";
 import { Report } from "../types/report.types";
 import { getProject, canWriteReports } from "./project.service";
 import * as reportRepo from "../repositories/report.repository";
@@ -21,14 +22,14 @@ async function checkStage(projectId: string, stageId?: string | null) {
 }
 
 async function getOwnReport(user: TokenPayload, projectId: string, reportId: string) {
-    await getProject(user, projectId);   
+    const project = await getProject(user, projectId);
     const report = await reportRepo.findReport(projectId, reportId);
     if (!report) throw new AppError("Report not found", 404);
 
     if (user.role !== "COMPANY_ADMIN" && report.author_id !== user.userId) {
         throw new AppError("Only the author can change this report", 403);
     }
-    return report;
+    return { ...report, time_zone: project.time_zone };
 }
 
 
@@ -45,16 +46,18 @@ export async function createReport(user: TokenPayload, projectId: string, data: 
     }
 
     await checkStage(projectId, data.stageId);
+    checkNotFuture(project.time_zone, data.reportDate);
 
-    const id = await reportRepo.insertReport(projectId, user.userId, data);
+    const id = await reportRepo.insertReport(projectId, user.userId, { ...data, reportDate: data.reportDate ?? dateIn(project.time_zone) });
     return enrichReport((await reportRepo.findReport(projectId, id))!);
 }
 
 export async function updateReport(
     user: TokenPayload, projectId: string, reportId: string, data: UpdateReportInput
 ) {
-    await getOwnReport(user, projectId, reportId);
+    const { time_zone } = await getOwnReport(user, projectId, reportId);
     await checkStage(projectId, data.stageId);
+    checkNotFuture(time_zone, data.reportDate);
 
     await reportRepo.updateReport(reportId, data);
     return enrichReport((await reportRepo.findReport(projectId, reportId))!);

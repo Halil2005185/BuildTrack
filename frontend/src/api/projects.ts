@@ -1,6 +1,6 @@
 import { api } from "./client";
 import type {
-    Project, CreateProjectInput, UpdateProjectInput, Alert, Forecast,
+    ArchivedProject, Project, CreateProjectInput, UpdateProjectInput, Alert, Forecast,
 } from "../types/project";
 
 // GET /projects
@@ -28,7 +28,17 @@ export async function updateProject(id: string, data: UpdateProjectInput): Promi
 }
 
 // DELETE /projects/:id
-export async function deleteProject(id: string): Promise<void> {
+export async function getArchivedProjects(): Promise<ArchivedProject[]> {
+    const res = await api.get<{ projects: ArchivedProject[] }>("/projects/archived");
+    return res.data.projects;
+}
+
+export async function restoreProject(id: string): Promise<void> {
+    await api.post(`/projects/${id}/restore`);
+}
+
+// Moves it to the archive: nothing is lost
+export async function archiveProject(id: string): Promise<void> {
     await api.delete(`/projects/${id}`);
 }
 

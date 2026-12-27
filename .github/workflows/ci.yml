@@ -58,6 +58,6 @@ jobs:
       - run: npm test
       - name: Create the database tables
         run: |
-          for file in schema stages cost_items costs_stage reports updated_at_trigger building_models building_designs attendance ai site_tools; do
+          for file in schema stages cost_items costs_stage reports updated_at_trigger building_models building_designs attendance ai site_tools work_rules; do
             psql -v ON_ERROR_STOP=1 -f "src/sql/$file.sql"
           done

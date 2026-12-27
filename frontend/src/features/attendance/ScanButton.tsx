@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Camera } from 'lucide-react';
@@ -19,9 +20,9 @@ export function ScanButton() {
       const text = await readQrCode(photo);
       const code = text?.match(/\/attendance\/([A-Za-z0-9_-]+)\/?$/)?.[1];
       if (code) navigate(`/attendance/${code}`);
-      else setError(text ? 'This is not the attendance code of the site.' : 'No QR code found. Hold the phone closer and keep the whole code in the photo.');
+      else setError(text ? t('This is not the attendance code of the site.') : t('No QR code found. Hold the phone closer and keep the whole code in the photo.'));
     } catch {
-      setError('This photo could not be read. Try again.');
+      setError(t('This photo could not be read. Try again.'));
     } finally {
       setReading(false);
     }
@@ -29,10 +30,10 @@ export function ScanButton() {
 
   return (
     <div>
-      <input ref={input} type="file" accept="image/*" capture="environment" className="hidden" aria-label="Photo of the QR code"
+      <input ref={input} type="file" accept="image/*" capture="environment" className="hidden" aria-label={t('Photo of the QR code')}
         onChange={(event) => { const photo = event.target.files?.[0]; event.target.value = ''; if (photo) void read(photo); }} />
       <Button variant="primary" className="min-h-12 max-sm:w-full" icon={<Camera size={18} aria-hidden />} disabled={reading} onClick={() => input.current?.click()}>
-        {reading ? 'Reading…' : 'Scan QR code'}
+        {reading ? t('Reading…') : t('Scan QR code')}
       </Button>
       {error && <p className="mt-2 mb-0 text-sm text-danger" role="alert">{error}</p>}
     </div>

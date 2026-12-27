@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { useState, type FormEvent } from 'react';
 import { getErrorMessage } from '../../api/client';
 import type { ProjectEmployee } from '../../api/projectEmployees';
@@ -11,8 +12,8 @@ export function EmployeesDialog({ projectId, onClose }: { projectId: string; onC
   const employees = useProjectEmployees(projectId);
   if (employees.isSuccess && !employees.isFetching) return <Choose projectId={projectId} employees={employees.data} onClose={onClose} />;
   return (
-    <Modal title="Employees of this project" onClose={onClose}>
-      {employees.isError ? <ErrorState error={employees.error} onRetry={() => void employees.refetch()} /> : <LoadingState label="Loading employees…" />}
+    <Modal title={t('Employees of this project')} onClose={onClose}>
+      {employees.isError ? <ErrorState error={employees.error} onRetry={() => void employees.refetch()} /> : <LoadingState label={t('Loading employees…')} />}
     </Modal>
   );
 }
@@ -32,9 +33,9 @@ function Choose({ projectId, employees, onClose }: { projectId: string; employee
   }
 
   return (
-    <Modal title="Employees of this project" onClose={onClose} onSubmit={submit} submitLabel={save.isPending ? 'Saving…' : 'Save'} submitDisabled={save.isPending || employees.length === 0}>
-      <p className="mt-0 mb-3 text-sm text-muted">Only the employees you select see this project and can check in. The attendance already recorded is kept.</p>
-      <CheckList label="Employees" items={employees} chosen={chosen} onChange={setChosen} empty="Your company has no employees yet. The company admin adds them in “Team”." />
+    <Modal title={t('Employees of this project')} onClose={onClose} onSubmit={submit} submitLabel={save.isPending ? t('Saving…') : t('Save')} submitDisabled={save.isPending || employees.length === 0}>
+      <p className="mt-0 mb-3 text-sm text-muted">{t('Only the employees you select see this project and can check in. The attendance already recorded is kept.')}</p>
+      <CheckList label={t('Employees')} items={employees} chosen={chosen} onChange={setChosen} empty={t('Your company has no employees yet. The company admin adds them in “Team”.')} />
       {save.isError && <p className="mt-3 mb-0 text-xs text-danger" role="alert">{getErrorMessage(save.error)}</p>}
     </Modal>
   );

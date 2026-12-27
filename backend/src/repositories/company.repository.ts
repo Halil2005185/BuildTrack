@@ -11,8 +11,8 @@ export interface Company {
 
 const COMPANY_SELECT = `
     SELECT c.id, c.name, c.is_active, c.created_at,
-        (SELECT COUNT(*)::int FROM users u WHERE u.company_id = c.id) AS account_count,
-        (SELECT COUNT(*)::int FROM projects p WHERE p.company_id = c.id) AS project_count
+        (SELECT COUNT(*)::int FROM users u WHERE u.company_id = c.id AND u.deleted_at IS NULL) AS account_count,
+        (SELECT COUNT(*)::int FROM projects p WHERE p.company_id = c.id AND p.archived_at IS NULL) AS project_count
     FROM companies c
 `;
 
@@ -50,6 +50,10 @@ export async function createCompanyWithAdmin(data: {
 
 export async function updateCompany(id: string, data: { name: string; isActive: boolean }) {
     await pool.query(`UPDATE companies SET name = $1, is_active = $2 WHERE id = $3`, [data.name, data.isActive, id]);
+}
+
+export async function setCurrency(id: string, currency: string) {
+    await pool.query(`UPDATE companies SET currency = $1 WHERE id = $2`, [currency, id]);
 }
 
 // Deletes the company with all its accounts, projects and their data.

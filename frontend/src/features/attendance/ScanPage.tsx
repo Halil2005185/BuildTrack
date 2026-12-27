@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CircleCheck } from 'lucide-react';
@@ -17,8 +18,8 @@ export function ScanPage() {
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-6 px-5 py-10">
       <div className="text-lg leading-none font-extrabold tracking-[-.035em] text-primary">SITEBOARD</div>
       {isEmployee ? <Scanned code={code} /> : (
-        <Card title="Only for employees">
-          <p className="m-0 text-sm text-muted">Attendance is recorded with an employee account. <Link to="/" className="font-semibold text-blue">Go to the projects</Link></p>
+        <Card title={t('Only for employees')}>
+          <p className="m-0 text-sm text-muted">{t('Attendance is recorded with an employee account.')}{' '}<Link to="/" className="font-semibold text-blue">{t('Go to the projects')}</Link></p>
         </Card>
       )}
     </main>
@@ -42,18 +43,18 @@ function Scanned({ code }: { code: string }) {
   const scanned = useScannedCode(code);
   const record = useRecordAttendance(code);
 
-  if (scanned.isPending) return <Card title="Attendance"><p className="m-0 text-sm text-muted" role="status">Reading the code…</p></Card>;
-  if (scanned.isError) return <Card title="Could not read the code"><p className="m-0 text-sm text-danger" role="alert">{getErrorMessage(scanned.error)}</p></Card>;
+  if (scanned.isPending) return <Card title={t('Attendance')}><p className="m-0 text-sm text-muted" role="status">{t('Reading the code…')}</p></Card>;
+  if (scanned.isError) return <Card title={t('Could not read the code')}><p className="m-0 text-sm text-danger" role="alert">{getErrorMessage(scanned.error)}</p></Card>;
 
   // After pressing the button, show what was saved.
   const saved = record.data;
   const { projectId, projectName, record: today } = saved ?? scanned.data;
-  const history = <Link to={viewPath('attendance', projectId)} className="text-sm font-semibold text-blue">My attendance</Link>;
+  const history = <Link to={viewPath('attendance', projectId)} className="text-sm font-semibold text-blue">{t('My attendance')}</Link>;
 
   if (today?.check_out) {
     return (
-      <Card eyebrow={projectName} title="Checked out">
-        <Done>{clock(today.check_in)} to {clock(today.check_out)} · {workedTime(today)}</Done>
+      <Card eyebrow={projectName} title={t('Checked out')}>
+        <Done>{t('{0} to {1}', clock(today.check_in, today.time_zone), clock(today.check_out, today.time_zone))} · {workedTime(today)}</Done>
         {delays(today) && <p className="m-0 text-sm font-semibold text-danger">{delays(today)}</p>}
         {history}
       </Card>
@@ -61,10 +62,10 @@ function Scanned({ code }: { code: string }) {
   }
   if (saved && today) {
     return (
-      <Card eyebrow={projectName} title="Checked in">
-        <Done>Your work started at {clock(today.check_in)}.</Done>
-        {today.late_minutes > 0 && <p className="m-0 text-sm font-semibold text-danger">You are {duration(today.late_minutes)} late.</p>}
-        <p className="m-0 text-sm text-muted">Scan the code again when you leave.</p>
+      <Card eyebrow={projectName} title={t('Checked in')}>
+        <Done>{t('Your work started at {0}.', clock(today.check_in, today.time_zone))}</Done>
+        {today.late_minutes > 0 && <p className="m-0 text-sm font-semibold text-danger">{t('You are {0} late.', duration(today.late_minutes))}</p>}
+        <p className="m-0 text-sm text-muted">{t('Scan the code again when you leave.')}</p>
         {history}
       </Card>
     );
@@ -72,10 +73,10 @@ function Scanned({ code }: { code: string }) {
 
   const action = today ? 'out' : 'in';
   return (
-    <Card eyebrow={projectName} title={`Hi ${name}`}>
-      <p className="m-0 text-sm text-muted">{today ? `You checked in at ${clock(today.check_in)}. Are you leaving now?` : 'Press the button to start your work day.'}</p>
+    <Card eyebrow={projectName} title={t('Hi {0}', name)}>
+      <p className="m-0 text-sm text-muted">{today ? t('You checked in at {0}. Are you leaving now?', clock(today.check_in, today.time_zone)) : t('Press the button to start your work day.')}</p>
       <Button variant="primary" className="min-h-14 w-full !text-lg" disabled={record.isPending} onClick={() => record.mutate(action)}>
-        {record.isPending ? 'Saving…' : today ? 'Check out' : 'Check in'}
+        {record.isPending ? t('Saving…') : today ? t('Check out') : t('Check in')}
       </Button>
       {record.isError && <p className="m-0 text-sm text-danger" role="alert">{getErrorMessage(record.error)}</p>}
     </Card>

@@ -26,3 +26,8 @@ export async function updateCompany(id: string, data: UpdateCompanyInput): Promi
 export async function deleteCompany(id: string): Promise<void> {
     await api.delete(`/admin/companies/${id}`);
 }
+
+// PATCH /company: the company admin's own company
+export async function setCurrency(currency: string): Promise<void> {
+    await api.patch("/company", { currency });
+}

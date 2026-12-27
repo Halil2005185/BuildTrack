@@ -1,42 +1,42 @@
 import { pool } from "../config/db";
 import { PayRateInput } from "../validators/payroll.validator";
+import { Payroll, PayrollRules } from "../types/payroll.types";
 
-export interface WorkedRow {
-    user_id: string | null;      // null = the account was deleted
+export interface WorkRecord {
+    user_id: string | null;      // null = the account was deleted, before deleted accounts were kept
     name: string;
-    days: number;
-    minutes: number;             // only of the days with a check-out
-    no_check_out: number;        // days where the check-out is missing (today is not over yet)
-    pay_type: "HOUR" | "DAY" | null;
-    rate: number | null;
+    day: string;
+    check_in: Date;
+    check_out: Date | null;
+    forgotten: boolean;          // no check-out, and too long ago to be still at work
 }
 
-/** All employees of the company, and everyone else who worked in this month. Someone on two sites on one day worked one day. */
-export async function findWorked(companyId: string, month: string): Promise<WorkedRow[]> {
-    const { rows } = await pool.query<WorkedRow>(
-        `WITH worked AS (
-            SELECT a.user_id, CASE WHEN a.user_id IS NULL THEN a.worker_name END AS deleted_name,
-                COUNT(DISTINCT a.day)::int AS days,
-                COALESCE(SUM(FLOOR(EXTRACT(EPOCH FROM a.check_out - a.check_in) / 60)), 0)::int AS minutes,
-                COUNT(DISTINCT a.day) FILTER (WHERE a.check_out IS NULL AND a.day < CURRENT_DATE)::int AS no_check_out
-            FROM attendance a JOIN projects p ON p.id = a.project_id
-            WHERE p.company_id = $1 AND a.day >= $2::date AND a.day < $2::date + INTERVAL '1 month'
-            GROUP BY 1, 2
-        ), people AS (
-            SELECT id, name FROM users WHERE company_id = $1 AND role = 'EMPLOYEE' AND is_active
-            UNION
-            SELECT u.id, u.name FROM users u JOIN worked w ON w.user_id = u.id
-        )
-        SELECT p.id AS user_id, p.name, COALESCE(w.days, 0) AS days, COALESCE(w.minutes, 0) AS minutes,
-            COALESCE(w.no_check_out, 0) AS no_check_out, r.pay_type, r.rate::float AS rate
-        FROM people p
-        LEFT JOIN worked w ON w.user_id = p.id
+const inMonth = (column: string, month: string) => `${column} >= ${month}::date AND ${column} < ${month}::date + INTERVAL '1 month'`;
+
+/** Also of archived projects. The oldest first. */
+export async function findWork(companyId: string, month: string, longestShiftHours: number): Promise<WorkRecord[]> {
+    const { rows } = await pool.query<WorkRecord>(
+        `SELECT a.user_id, COALESCE(u.name, a.worker_name) AS name, a.day::text AS day, a.check_in, a.check_out,
+            (a.check_out IS NULL AND a.check_in < NOW() - make_interval(hours => $3)) AS forgotten
+        FROM attendance a
+        JOIN projects p ON p.id = a.project_id
+        LEFT JOIN users u ON u.id = a.user_id
+        WHERE p.company_id = $1 AND ${inMonth("a.day", "$2")}
+        ORDER BY a.check_in`,
+        [companyId, `${month}-01`, longestShiftHours]
+    );
+    return rows;
+}
+
+/** Everyone of the company, with the pay that counts in this month. */
+export async function findPeople(companyId: string, month: string) {
+    const { rows } = await pool.query<{ id: string; name: string; is_worker: boolean; pay_type: "HOUR" | "DAY" | null; rate: number | null }>(
+        `SELECT u.id, u.name, (u.role = 'EMPLOYEE' AND u.is_active) AS is_worker, r.pay_type, r.rate::float AS rate
+        FROM users u
         LEFT JOIN LATERAL (
-            SELECT pay_type, rate FROM pay_rates WHERE user_id = p.id AND month <= $2::date ORDER BY month DESC LIMIT 1
+            SELECT pay_type, rate FROM pay_rates WHERE user_id = u.id AND month <= $2::date ORDER BY month DESC LIMIT 1
         ) r ON TRUE
-        UNION ALL
-        SELECT NULL, deleted_name, days, minutes, no_check_out, NULL, NULL FROM worked WHERE user_id IS NULL
-        ORDER BY name`,
+        WHERE u.company_id = $1`,
         [companyId, `${month}-01`]
     );
     return rows;
@@ -51,4 +51,43 @@ export async function saveRates(companyId: string, { month, userIds, payType, ra
         [companyId, userIds, `${month}-01`, payType, rate]
     );
     return rowCount ?? 0;
+}
+
+// ----- Rules -----
+
+export async function findRules(companyId: string): Promise<PayrollRules> {
+    const { rows } = await pool.query<PayrollRules>(
+        `SELECT half_day_below AS "halfDayBelow", no_pay_below AS "noPayBelow" FROM companies WHERE id = $1`,
+        [companyId]
+    );
+    return rows[0];
+}
+
+export async function saveRules(companyId: string, { halfDayBelow, noPayBelow }: PayrollRules) {
+    await pool.query(`UPDATE companies SET half_day_below = $2, no_pay_below = $3 WHERE id = $1`, [companyId, halfDayBelow, noPayBelow]);
+}
+
+// ----- Closed months -----
+
+export async function findClosing(companyId: string, month: string) {
+    const { rows } = await pool.query<{ payroll: Payroll; closed_by_name: string; closed_at: Date }>(
+        `SELECT payroll, closed_by_name, closed_at FROM payroll_closings WHERE company_id = $1 AND month = $2`,
+        [companyId, `${month}-01`]
+    );
+    return rows[0] ?? null;
+}
+
+export async function insertClosing(companyId: string, month: string, payroll: Payroll, userId: string): Promise<boolean> {
+    const { rowCount } = await pool.query(
+        `INSERT INTO payroll_closings (company_id, month, payroll, closed_by_name)
+        SELECT $1, $2, $3, name FROM users WHERE id = $4
+        ON CONFLICT DO NOTHING`,
+        [companyId, `${month}-01`, JSON.stringify(payroll), userId]
+    );
+    return !!rowCount;
+}
+
+export async function deleteClosing(companyId: string, month: string): Promise<boolean> {
+    const { rowCount } = await pool.query(`DELETE FROM payroll_closings WHERE company_id = $1 AND month = $2`, [companyId, `${month}-01`]);
+    return !!rowCount;
 }

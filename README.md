@@ -67,6 +67,7 @@ Company
 - **A new code for each day and project**, shown on a screen or printed. Workers scan it to check in and check out.
 - **The name appears on the engineer's screen** within a few seconds, so nobody can check in for someone else unnoticed.
 - **Late, left early or missing:** calculated from the work hours of the project.
+- **On the clock of the site:** every project has a time zone, so late arrivals are right wherever the server is.
 - **By hand:** when the code was forgotten, the times of one employee or of all of them are written together. These rows are marked.
 - Search by name, filters and every past day.
 - **Employees per project:** an employee only sees, and only checks in on, the projects they were put on. The engineer chooses them on the attendance page, the company admin also in the account.
@@ -75,6 +76,9 @@ Company
 
 - **Calculated from the attendance** of all projects, month by month. Only the company admin sees it.
 - **Per day or per hour:** chosen for each employee, or for many together. Per hour pays the time between check-in and check-out.
+- **Half days:** by default a day under 4 hours is half a day and under 1 hour is not paid. Each company sets its own limits.
+- **Close the month** after paying: its numbers are saved and don't change anymore, and the page says when the attendance was changed later.
+- **Nobody is paid twice:** a worker can't check in at a second site before leaving the first, and times written by hand can't overlap.
 - **A new pay counts from its month on** and never changes the months before.
 - Warns about people without a pay and days without check-out, and makes an **Excel file**.
 
@@ -83,7 +87,7 @@ Company
 ### Progress, costs and reports
 
 - **Buildings and floors:** a project has one or more buildings, each with its own floors and basements.
-- **Stages:** every building starts with 11 standard stages (formwork, rebar, concrete, walls, electrical, ...), named in English and Arabic. Stages can be added, edited, deleted and reordered by drag and drop.
+- **Stages:** every building starts with 11 standard stages (formwork, rebar, concrete, walls, electrical, ...), named in English and Arabic. Stages can be added, edited, deleted and reordered by drag and drop, and each has a weight in the progress.
 - **Site works:** work shared by the whole site, such as roads and fences.
 - **Cost estimation:** a bill of quantities plus a contingency gives the project budget.
 - **Cost tracking:** costs recorded on each stage, compared with the budget.
@@ -95,8 +99,11 @@ Company
 
 ### Companies and help
 
+- **Archive:** a project is archived instead of deleted, and can be brought back. A deleted account can't log in anymore, but its name and pay stay in the payroll.
+- **Currency:** each company chooses its own for all costs, budgets and pay.
 - **Multi-tenant:** each company has its own projects and accounts and can't see another company's data. Stopping an account or a company takes effect immediately.
 - **Help chat:** a help button on every page with ready answers for the page and the role of the user. They work without AI; they are in `frontend/src/features/help/helpTopics.ts`.
+- **Three languages:** English, Turkish and Arabic (from right to left), chosen on the login page or next to "Log out". The texts are in `frontend/src/i18n/tr.json` and `ar.json`; English is written in the code with `t('...')`. A test fails when a text has no translation.
 - **AI assistant (optional):** with an API key, the chat answers questions in the user's language, also about the project: "who was late today?". Every project has its own chat, and the assistant knows its name, owner, dates and state. It only reads, it gets only the data this user can open, and it refuses other subjects. Without a key, or when the AI fails, the ready answers are used.
 - **Speak instead of typing:** the microphone in the chat writes what you say, in English, Turkish or Arabic. The browser does it (Chrome, Safari, sometimes Edge); in other browsers there is no microphone button, so it needs no key; the browser may send the sound to its maker (Google, Apple) for this.
 - **Prepaid AI messages:** the platform admin adds a package (for example 1,000 messages for $10) after a company has paid, and sees the payments, the estimated cost and the profit. The company admin sets how many messages each person may use per month, and can give more or reset the count to 0 when they are used up (press the number in **Team**). When a package is used up only the AI stops, not the site.
@@ -188,7 +195,7 @@ The roles in the code are `ADMIN`, `COMPANY_ADMIN`, `ENGINEER`, `EMPLOYEE` and `
 
 ### Database and tools
 
-- **PostgreSQL** (developed on 18, needs 15 or newer): 19 tables, foreign keys, triggers for `updated_at`
+- **PostgreSQL** (developed on 18, needs 15 or newer): 20 tables, foreign keys, triggers for `updated_at`
 - **Git and GitHub**, with GitHub Actions running the lint, tests, build and type checks on every push to `main`
 - **VS Code** as the editor
 - **AI assistants** for discussion and help during development
@@ -239,7 +246,7 @@ BuildTrack/
 | Projects | `projects` · `buildings` · `stages` · `stage_floors` · `stage_costs` · `cost_items` · `reports` |
 | 3D files | `building_models` · `building_designs` |
 | Reports and plans | `report_photos` · `project_plans` |
-| Attendance and payroll | `attendance_codes` · `attendance` · `project_employees` · `pay_rates` |
+| Attendance and payroll | `attendance_codes` · `attendance` · `project_employees` · `pay_rates` · `payroll_closings` |
 | AI assistant | `ai_packages` · `ai_usage` |
 
 ### How the numbers are calculated
@@ -247,6 +254,7 @@ BuildTrack/
 | Value | Calculation |
 |---|---|
 | Stage progress | Finished floors ÷ all floors of the stage |
+| Project progress | Average of the stages, by their weight and the floors of their building |
 | Budget | Estimated cost + contingency |
 | Earned value (EV) | Estimated cost × actual progress |
 | Planned value (PV) | Estimated cost × progress planned by today |
@@ -286,9 +294,10 @@ psql -U postgres -d buildtrack -f backend/src/sql/building_designs.sql
 psql -U postgres -d buildtrack -f backend/src/sql/attendance.sql
 psql -U postgres -d buildtrack -f backend/src/sql/ai.sql
 psql -U postgres -d buildtrack -f backend/src/sql/site_tools.sql
+psql -U postgres -d buildtrack -f backend/src/sql/work_rules.sql
 ```
 
-**Updating an older database?** The last five files are safe to run on it, also more than once. The `*_migration*.sql` files are only for databases from before those changes. After `site_tools.sql`, employees keep the projects where they already have attendance; put the others on their projects.
+**Updating an older database?** The last six files are safe to run on it, also more than once. The `*_migration*.sql` files are only for databases from before those changes. After `site_tools.sql`, employees keep the projects where they already have attendance; put the others on their projects.
 
 **2. Backend:** copy `backend/.env.example` to `backend/.env` and fill in `PGPASSWORD` and `JWT_SECRET` (a long random text).
 
@@ -373,6 +382,7 @@ All paths start with `/api`. Everything except `/health` and `/auth/login` needs
 | `/projects/:projectId/attendance` | QR code of the day, work hours and records |
 | `/attendance/:code` | Check in and out with a scanned code |
 | `/plans/:key` | One PDF plan, with a key that works for 5 minutes |
+| `/company` | Settings of the own company (company admin) |
 | `/payroll` | Payroll of the company (company admin) |
 | `/chat` | AI assistant |
 
@@ -380,7 +390,8 @@ All paths start with `/api`. Everything except `/health` and `/auth/login` needs
 
 - The AI assistant can be wrong. Its cost is an estimate from the used tokens; the real bill is at the provider.
 - AI packages are paid outside the app and added by hand.
-- The payroll has no breaks, overtime or taxes, and shows amounts without a currency.
+- The payroll has no breaks, overtime or taxes.
+- A company has one currency, and changing it doesn't convert the amounts.
 - Photos, plans and 3D files are kept in the database. A big installation should move them to a file storage.
 - The attendance code stays the same for the whole day. Someone has to watch the screen to notice a code that was sent to a friend.
 - Scanning inside the app takes a photo. Live video needs the site to run on https.

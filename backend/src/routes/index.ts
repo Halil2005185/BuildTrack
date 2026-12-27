@@ -9,6 +9,7 @@ import { scanRoutes } from "./attendance.routes";
 import chatRoutes from "./chat.routes";
 import adminRoutes from "./admin.routes";
 import payrollRoutes from "./payroll.routes";
+import companyRoutes from "./company.routes";
 import { open as openPlan } from "../controllers/plan.controller";
 import { requireAuth, requireRole } from "../middlewares/auth";   
 
@@ -28,6 +29,7 @@ router.use("/dashboard", dashboardRoutes);
 router.use("/attendance", scanRoutes);
 router.use("/chat", chatRoutes);
 router.use("/team", requireAuth, requireRole("COMPANY_ADMIN"), accountRoutes);   // company admin: own company
+router.use("/company", requireAuth, requireRole("COMPANY_ADMIN"), companyRoutes);
 router.use("/payroll", payrollRoutes);
 router.get("/plans/:key", openPlan);
 router.use("/admin", adminRoutes);                                              // platform admin          

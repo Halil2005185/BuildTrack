@@ -80,6 +80,10 @@ textarea:focus-visible {
     background: var(--color-brand);
   }
 }
+/* Spaces between Arabic letters would tear the words apart. */
+[dir='rtl'] * {
+  letter-spacing: 0 !important;
+}
 @page {
   margin: 15mm;
 }

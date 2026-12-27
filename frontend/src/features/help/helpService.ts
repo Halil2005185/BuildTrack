@@ -1,5 +1,6 @@
 import type { AppView } from '../../components/layout/Sidebar';
 import type { UserRole } from '../../store/authStore';
+import { language, locale, t } from '../../i18n';
 import { helpTopics, type HelpTopic } from './helpTopics';
 
 // The ready answers: found in helpTopics, without AI and without the server.
@@ -44,9 +45,9 @@ const SKIP = new Set(
 // "Uploading the files!" → ["upload", "file"]
 function words(text: string): string[] {
   return text
-    .toLowerCase()
+    .toLocaleLowerCase(locale)
     .replace(/[’']/g, '')
-    .split(/[^a-z0-9]+/)
+    .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => word && !SKIP.has(word))
     .map((word) => (word.length > 4 ? word.replace(/(ing|ed|es|s)$/, '') : word.replace(/s$/, '')))
     .map((word) => (word.length > 4 ? word.replace(/e$/, '') : word));
@@ -55,7 +56,8 @@ function words(text: string): string[] {
 const index = helpTopics.map((topic) => ({
   topic,
   title: new Set(words(topic.question)),
-  other: new Set(words(topic.keywords)),
+  // The keywords are English. In another language, the words of the answer are searched too.
+  other: new Set(words([topic.keywords, ...(language === 'en' ? [] : [topic.text, ...(topic.steps ?? []), topic.note])].join(' '))),
 }));
 
 const has = (list: Set<string>, word: string) =>
@@ -97,7 +99,7 @@ export function answerTopic(topic: HelpTopic, context: HelpContext, related: Hel
 /** A ready answer as plain text, with who can do it. */
 export function topicText(topic: HelpTopic): string {
   const roles = rolesOf(topic);
-  const only = roles ? `(Only: ${roles.join(', ')})` : '';
+  const only = roles ? t('Only {0} can do this.', roles.join(', ')) : '';
   return [topic.text, ...(topic.steps ?? []).map((step, i) => `${i + 1}. ${step}`), topic.note, only].filter(Boolean).join('\n');
 }
 
@@ -107,27 +109,23 @@ export function guideText(role: UserRole): string {
 }
 
 export function askHelp(question: string, context: HelpContext): HelpReply {
-  if (/[\u0600-\u06ff]/.test(question)) {
-    return { text: 'I only understand English for now. Pick a question, or type a few English words.', suggestions: suggestTopics(context) };
-  }
   if (words(question).length === 0) {
-    return { text: 'Ask me how to do something in SITEBOARD, or pick a question.', suggestions: suggestTopics(context) };
+    return { text: t('Ask me how to do something in SITEBOARD, or pick a question.'), suggestions: suggestTopics(context) };
   }
   const [best, ...others] = findTopics(question, context);
   if (!best) {
-    return { text: 'I don’t have an answer for that. Try other words, or pick a question.', suggestions: suggestTopics(context) };
+    return { text: t('I don’t have an answer for that. Try other words, or pick a question.'), suggestions: suggestTopics(context) };
   }
   return answerTopic(best, context, others.slice(0, 2));
 }
 
 const roleNames: Partial<Record<UserRole, string>> = {
-  COMPANY_ADMIN: 'company admins', ENGINEER: 'engineers', EMPLOYEE: 'employees', OWNER: 'project owners',
+  COMPANY_ADMIN: t('company admins'), ENGINEER: t('engineers'), EMPLOYEE: t('employees'), OWNER: t('project owners'),
 };
 
 /** "Only company admins and engineers can do this.", or null when this user can do it. */
 export function whoCanDoIt(topic: HelpTopic, role: UserRole): string | null {
   if (canDo(topic, role)) return null;
   const names = rolesOf(topic)!.map((r) => roleNames[r] ?? r);
-  const last = names.pop();
-  return `Only ${names.length ? `${names.join(', ')} and ` : ''}${last} can do this.`;
+  return t('Only {0} can do this.', new Intl.ListFormat(language).format(names));
 }

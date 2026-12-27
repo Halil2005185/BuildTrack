@@ -79,9 +79,9 @@ export async function syncBuildingFloors(db: Db, buildingId: string) {
 export async function insertDefaultStages(db: Db, projectId: string, buildingId: string, stages: NewStage[]) {
     for (const s of stages) {
         await db.query(
-            `INSERT INTO stages (project_id, building_id, type, name_en, name_ar, is_main, stage_order, start_date, end_date)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-            [projectId, buildingId, s.type, s.nameEn, s.nameAr, s.isMain, s.order, s.startDate, s.endDate]
+            `INSERT INTO stages (project_id, building_id, type, name_en, name_ar, is_main, stage_order, start_date, end_date, weight)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+            [projectId, buildingId, s.type, s.nameEn, s.nameAr, s.isMain, s.order, s.startDate, s.endDate, s.weight]
         );
     }
 }

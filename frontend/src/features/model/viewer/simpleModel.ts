@@ -1,3 +1,4 @@
+import { t } from '../../../i18n';
 import type { ModelPart } from '../../../types/model';
 import type { ModelData, ModelLevel, ModelMeshData } from './modelData';
 
@@ -63,7 +64,7 @@ export function simpleModel(floors: number, basements: number): ModelData {
     const level = levels.length;
     const y = floor * HEIGHT;
     const roof = floor === floors;
-    levels.push({ name: roof ? 'Roof' : '', y, floor: roof ? null : floor, roof });
+    levels.push({ name: roof ? t('Roof') : '', y, floor: roof ? null : floor, roof });
     box(level, 'structure', SLAB, -X - 0.15, X + 0.15, y - 0.3, y - 0.02, -Z - 0.15, Z + 0.15);
     if (roof) {
       for (const [x0, x1, z0, z1] of [[-X, X, -Z, -Z + WALL], [-X, X, Z - WALL, Z], [-X, -X + WALL, -Z, Z], [X - WALL, X, -Z, Z]]) {

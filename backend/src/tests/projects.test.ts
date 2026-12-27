@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { addCompany, addProject, call, Company, startApp } from "./helpers/app";
+import { dateIn, daysBefore } from "../utils/time";
+import { addCompany, addProject, call, callFile, Company, startApp } from "./helpers/app";
 
 await startApp();
 
@@ -75,4 +76,81 @@ test("deleting a project removes everything in it", async () => {
     const id = await addProject(company, "Short Life");
     assert.ok((await engineer("DELETE", `/projects/${id}`)).status < 300);
     assert.equal((await engineer("GET", `/projects/${id}/stages`)).status, 404);
+});
+
+test("money spent before any work is finished makes the forecast higher, never lower than what is spent", async () => {
+    const early = await addProject(company, "Early Tower");
+    await engineer("POST", `/projects/${early}/items`, { name: "All", quantity: 1, unit: "pcs", unitPrice: 1000 });
+    const { stages: [first] } = (await engineer("GET", `/projects/${early}/stages`)).body;
+    await engineer("POST", `/projects/${early}/stages/${first.id}/costs`, { amount: 1500, description: "Machines" });
+    const { forecast } = (await engineer("GET", `/projects/${early}/health`)).body;
+    assert.equal(forecast.actualCost, 1500);
+    assert.equal(forecast.forecastCost, 2500);
+});
+
+test("dates that don't exist and broken requests are the mistake of the request, not of the server", async () => {
+    const good = { name: "Villa", location: "Izmir", client: "Client", startDate: "2026-01-01", endDate: "2026-06-01" };
+    for (const wrong of [{ startDate: "2026-02-31" }, { endDate: "2026-13-01" }, { endDate: "2026-02-29" }]) {
+        const { status, body } = await engineer("POST", "/projects", { ...good, ...wrong });
+        assert.deepEqual([status, body.errors[0].message], [400, "This date does not exist"], JSON.stringify(wrong));
+    }
+    assert.equal((await engineer("POST", "/projects", { ...good, endDate: "2028-02-29" })).status, 201, "a leap year");
+    assert.equal((await engineer("GET", `/projects/${project}/attendance?day=2026-02-30`)).status, 400);
+    assert.equal((await callFile(company.engineer.token, "POST", "/projects", { type: "application/json", data: "{ broken" })).status, 400);
+    assert.equal((await engineer("GET", "/projects/%E0%A4%A")).status, 400);
+});
+
+test("a report or a cost can't be in the future of the site", async () => {
+    const reports = `/projects/${project}/reports`;
+    const today = dateIn("Europe/Istanbul");
+    const write = (reportDate?: string) => engineer("POST", reports, { title: "Slab poured", content: "Done", reportDate });
+    assert.equal((await write("2035-01-01")).status, 400);
+    assert.equal((await write(daysBefore(today, -1))).status, 400, "tomorrow");
+    const { report } = (await write()).body;
+    assert.equal(report.report_date, today);
+    assert.equal((await engineer("PATCH", `${reports}/${report.id}`, { reportDate: "2035-01-01" })).status, 400);
+    const first = (await stages())[0];
+    assert.equal((await engineer("POST", `/projects/${project}/stages/${first.id}/costs`, { amount: 5, description: "Nails", costDate: "2035-01-01" })).status, 400);
+});
+
+test("the amounts are in the currency of the company", async () => {
+    const set = (token: string, currency: string) => call(token, "PATCH", "/company", { currency });
+    assert.equal((await set(company.engineer.token, "TRY")).status, 403);
+    assert.equal((await set(company.admin.token, "GOLD")).status, 400);
+    assert.equal((await set(company.admin.token, "TRY")).status, 204);
+    assert.equal((await call(company.engineer.token, "GET", "/auth/me")).body.user.company_currency, "TRY");
+    const rich = await addProject(company, "Lira House");
+    const [first] = (await engineer("GET", `/projects/${rich}/stages`)).body.stages;
+    await engineer("POST", `/projects/${rich}/stages/${first.id}/costs`, { amount: 1234, description: "Machines" });
+    const { alerts } = (await engineer("GET", `/projects/${rich}/health`)).body;
+    assert.match(alerts.find((alert: { type: string }) => alert.type === "NO_ESTIMATE").detail, /^₺1,234/);
+    await set(company.admin.token, "USD");
+});
+
+test("a stage counts with its weight and the size of its building", async () => {
+    const site = await addProject(company, "Weights");   // Tower A: 3 floors, 11 stages with 100 together
+    const progress = async () => (await engineer("GET", `/projects/${site}/stages`)).body.summary.overallProgress;
+    const list = async (): Promise<(Stage & { weight: number })[]> => (await engineer("GET", `/projects/${site}/stages`)).body.stages;
+    assert.equal((await list()).reduce((sum, s) => sum + s.weight, 0), 100);
+    const formwork = (await list()).find((s) => s.type === "CARPENTRY")!;
+    await engineer("PATCH", `/projects/${site}/stages/${formwork.id}/floors/0`, { isDone: true });
+    assert.equal(await progress(), 4, "one of 3 floors of a stage with weight 12");
+
+    await engineer("PATCH", `/projects/${site}/stages/${formwork.id}`, { weight: 62 });
+    assert.equal(await progress(), 13.8, "62 of 150, a third of it");
+    await engineer("PATCH", `/projects/${site}/stages/${formwork.id}`, { nameAr: "x" });
+    assert.equal((await list()).find((s) => s.id === formwork.id)!.weight, 62, "another change keeps it");
+    await engineer("PATCH", `/projects/${site}/stages/${formwork.id}`, { weight: 12 });
+    assert.equal((await engineer("PATCH", `/projects/${site}/stages/${formwork.id}`, { weight: -1 })).status, 400);
+
+    await engineer("POST", `/projects/${site}/buildings`, { name: "Tower B", floors: 9, basements: 0 });
+    assert.equal(await progress(), 1, "the other building is 3 times as big");
+    await engineer("POST", `/projects/${site}/stages`, { nameEn: "Fence", weight: 100, startDate: "2026-01-01", endDate: "2026-02-01" });
+    const fence = (await list()).find((s) => s.building_id === null)!;
+    await engineer("PATCH", `/projects/${site}/stages/${fence.id}/floors/0`, { isDone: true });
+    assert.equal(await progress(), 50.5, "as much as all the stages of all buildings");
+
+    const card = (await engineer("GET", "/dashboard")).body.projects.find((p: { id: string }) => p.id === site);
+    assert.equal(card.progress, 50.5, "every page has the same number");
+    assert.equal((await engineer("GET", `/projects/${site}/health`)).body.forecast.overallProgress, 50.5);
 });

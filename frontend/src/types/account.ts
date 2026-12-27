@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { UserRole } from "../store/authStore";
 
 // Roles inside a company (the platform admin role is not one of them).
@@ -37,15 +38,15 @@ export interface UpdateAccountInput {
 }
 
 export const roleLabels: Record<CompanyRole, string> = {
-  COMPANY_ADMIN: "Company admin",
-  ENGINEER: "Engineer",
-  EMPLOYEE: "Employee",
-  OWNER: "Owner (client)",
+  COMPANY_ADMIN: t('Company admin'),
+  ENGINEER: t('Engineer'),
+  EMPLOYEE: t('Employee'),
+  OWNER: t('Owner (client)'),
 };
 
 export const roleDescriptions: Record<CompanyRole, string> = {
-  COMPANY_ADMIN: "Manages the company's accounts and all its projects.",
-  ENGINEER: "Creates and manages all of the company's projects.",
-  EMPLOYEE: "Site worker: records their attendance, reads the reports and opens the plans, only of the projects they are on.",
-  OWNER: "Client: views the projects they own and can write reports on them.",
+  COMPANY_ADMIN: t('Manages the company\'s accounts and all its projects.'),
+  ENGINEER: t('Creates and manages all of the company\'s projects.'),
+  EMPLOYEE: t('Site worker: records their attendance, reads the reports and opens the plans, only of the projects they are on.'),
+  OWNER: t('Client: views the projects they own and can write reports on them.'),
 };

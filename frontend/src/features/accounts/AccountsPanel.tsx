@@ -1,3 +1,5 @@
+import { Rich } from '../../i18n/rich';
+import { plural, t } from '../../i18n';
 import { useState, type FormEvent } from 'react';
 import { KeyRound, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { getErrorMessage } from '../../api/client';
@@ -39,50 +41,50 @@ export function AccountsPanel({ companyId }: { companyId?: string }) {
 
   return (
     <Panel
-      title="Accounts"
-      description="Everyone here logs in with their email and password, and only sees this company's data."
-      action={<Button variant="primary" size="sm" icon={<Plus size={14} aria-hidden />} onClick={() => setAddOpen(true)}>Add account</Button>}
+      title={t('Accounts')}
+      description={t('Everyone here logs in with their email and password, and only sees this company\'s data.')}
+      action={<Button variant="primary" size="sm" icon={<Plus size={14} aria-hidden />} onClick={() => setAddOpen(true)}>{t('Add account')}</Button>}
     >
       {error && <p className="mt-0 mb-3 text-xs text-danger" role="alert">{error}</p>}
-      {accounts.isPending && <LoadingState label="Loading accounts…" />}
+      {accounts.isPending && <LoadingState label={t('Loading accounts…')} />}
       {accounts.isError && <ErrorState error={accounts.error} onRetry={() => void accounts.refetch()} />}
       {accounts.isSuccess && (
         <div className="w-full overflow-x-auto">
-          <table className="w-full min-w-[840px] border-collapse text-sm text-primary [&_td]:border-b [&_td]:border-line [&_td]:px-2 [&_td]:py-3 [&_th]:border-b [&_th]:border-line [&_th]:px-2 [&_th]:py-2.5 [&_th]:text-left [&_th]:text-[10px] [&_th]:font-bold [&_th]:tracking-[.09em] [&_th]:text-muted">
+          <table className="w-full min-w-[840px] border-collapse text-sm text-primary [&_td]:border-b [&_td]:border-line [&_td]:px-2 [&_td]:py-3 [&_th]:border-b [&_th]:border-line [&_th]:px-2 [&_th]:py-2.5 [&_th]:text-start [&_th]:text-[10px] [&_th]:font-bold [&_th]:tracking-[.09em] [&_th]:text-muted">
             <thead>
-              <tr><th>NAME</th><th>EMAIL</th><th>ROLE</th><th>STATUS</th><th>AI THIS MONTH</th><th>ADDED</th><th /></tr>
+              <tr><th>{t('NAME')}</th><th>{t('EMAIL')}</th><th>{t('ROLE')}</th><th>{t('STATUS')}</th><th>{t('AI THIS MONTH')}</th><th>{t('ADDED')}</th><th /></tr>
             </thead>
             <tbody>
               {accounts.data.map((account) => {
                 const isMe = account.id === myId;
                 return (
                   <tr key={account.id} className={account.is_active ? '' : 'text-muted'}>
-                    <td className="font-semibold">{account.name}{isMe && <span className="ml-1.5 text-xs font-normal text-muted">(you)</span>}</td>
+                    <td className="font-semibold">{account.name}{isMe && <span className="ms-1.5 text-xs font-normal text-muted">{t('(you)')}</span>}</td>
                     <td className="text-muted">{account.email}</td>
-                    <td className="whitespace-nowrap">{roleLabels[account.role]}{account.role === 'EMPLOYEE' && <span className={`block text-xs ${account.project_ids.length ? 'text-muted' : 'text-warning'}`}>{account.project_ids.length === 0 ? 'No project' : account.project_ids.length === 1 ? '1 project' : `${account.project_ids.length} projects`}</span>}</td>
+                    <td className="whitespace-nowrap">{roleLabels[account.role]}{account.role === 'EMPLOYEE' && <span className={`block text-xs ${account.project_ids.length ? 'text-muted' : 'text-warning'}`}>{account.project_ids.length === 0 ? t('No project') : plural(account.project_ids.length, '1 project', '{0} projects')}</span>}</td>
                     <td>
                       {account.is_active
-                        ? <span className="inline-flex rounded-full border border-success-border bg-success-light px-2 py-0.5 text-[10px] font-semibold text-success">Active</span>
-                        : <span className="inline-flex rounded-full border border-danger-border bg-danger-light px-2 py-0.5 text-[10px] font-semibold text-danger">Stopped</span>}
+                        ? <span className="inline-flex rounded-full border border-success-border bg-success-light px-2 py-0.5 text-[10px] font-semibold text-success">{t('Active')}</span>
+                        : <span className="inline-flex rounded-full border border-danger-border bg-danger-light px-2 py-0.5 text-[10px] font-semibold text-danger">{t('Stopped')}</span>}
                     </td>
                     <td className="whitespace-nowrap">
-                      <button type="button" onClick={() => setAiFor(account)} aria-label={`AI messages of ${account.name}`} title="Change how many AI messages this person may use"
+                      <button type="button" onClick={() => setAiFor(account)} aria-label={t('AI messages of {0}', account.name)} title={t('Change how many AI messages this person may use')}
                         className={`inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-md border px-2 font-mono text-xs tabular-nums ${aiUsedUp(account) ? 'border-danger-border bg-danger-light !text-danger' : 'border-line bg-surface !text-primary hover:bg-surface-subtle'}`}>
-                        {account.ai_monthly_messages === 0 ? 'Off' : `${account.ai_used} / ${account.ai_monthly_messages}`}
-                        {aiUsedUp(account) ? <span className="font-sans font-semibold">Give more</span> : <Pencil size={12} aria-hidden />}
+                        {account.ai_monthly_messages === 0 ? t('Off') : `${account.ai_used} / ${account.ai_monthly_messages}`}
+                        {aiUsedUp(account) ? <span className="font-sans font-semibold">{t('Give more')}</span> : <Pencil size={12} aria-hidden />}
                       </button>
                     </td>
                     <td className="whitespace-nowrap font-mono text-xs tabular-nums">{formatDate(account.created_at)}</td>
                     <td>
                       <div className="flex justify-end gap-1.5">
-                        <Button size="sm" aria-label={`Edit ${account.name}`} title="Edit name, role, projects and AI messages" onClick={() => setEditing(account)}><Pencil size={14} aria-hidden /></Button>
-                        <Button size="sm" aria-label={`Reset password of ${account.name}`} title="Reset password" onClick={() => setResetFor(account)}><KeyRound size={14} aria-hidden /></Button>
+                        <Button size="sm" aria-label={t('Edit {0}', account.name)} title={t('Edit name, role, projects and AI messages')} onClick={() => setEditing(account)}><Pencil size={14} aria-hidden /></Button>
+                        <Button size="sm" aria-label={t('Reset password of {0}', account.name)} title={t('Reset password')} onClick={() => setResetFor(account)}><KeyRound size={14} aria-hidden /></Button>
                         {!isMe && (
                           account.is_active
-                            ? <Button size="sm" disabled={updateAccount.isPending} onClick={() => setActive(account, false)}>Stop</Button>
-                            : <Button size="sm" disabled={updateAccount.isPending} onClick={() => setActive(account, true)}>Restart</Button>
+                            ? <Button size="sm" disabled={updateAccount.isPending} onClick={() => setActive(account, false)}>{t('Stop')}</Button>
+                            : <Button size="sm" disabled={updateAccount.isPending} onClick={() => setActive(account, true)}>{t('Restart')}</Button>
                         )}
-                        {!isMe && <Button size="sm" variant="danger" aria-label={`Delete ${account.name}`} title="Delete account" onClick={() => setDeleting(account)}><Trash2 size={14} aria-hidden /></Button>}
+                        {!isMe && <Button size="sm" variant="danger" aria-label={t('Delete {0}', account.name)} title={t('Delete account')} onClick={() => setDeleting(account)}><Trash2 size={14} aria-hidden /></Button>}
                       </div>
                     </td>
                   </tr>
@@ -99,7 +101,7 @@ export function AccountsPanel({ companyId }: { companyId?: string }) {
       {resetFor && <ResetPasswordDialog companyId={companyId} account={resetFor} onClose={() => setResetFor(null)} />}
       {deleting && (
         <ConfirmDialog
-          title="Delete account"
+          title={t('Delete account')}
           isPending={deleteAccount.isPending}
           onClose={() => setDeleting(null)}
           onConfirm={async () => {
@@ -107,8 +109,8 @@ export function AccountsPanel({ companyId }: { companyId?: string }) {
             setDeleting(null);
           }}
         >
-          <p>Delete the account of <strong>{deleting.name}</strong> ({deleting.email})?</p>
-          <p className="text-xs text-muted">They can't log in anymore. Projects they created stay with the company, and the floors, costs, reports and attendance they recorded are kept. Their pay is deleted, so finish their payroll first. To block someone for a while, use “Stop” instead. This cannot be undone.</p>
+          <p><Rich text="Delete the account of {0} ({1})?" values={[<strong>{deleting.name}</strong>, deleting.email]} /></p>
+          <p className="text-xs text-muted">{t('They can\'t log in anymore. Projects they created stay with the company, and the floors, costs, reports and attendance they recorded are kept, and they stay in the payroll of the months they worked. To block someone for a while, use “Stop” instead. This cannot be undone.')}</p>
         </ConfirmDialog>
       )}
     </Panel>
@@ -118,7 +120,7 @@ export function AccountsPanel({ companyId }: { companyId?: string }) {
 function RoleSelect({ value, onChange, disabled }: { value: CompanyRole; onChange: (role: CompanyRole) => void; disabled?: boolean }) {
   return (
     <label className={fieldClass}>
-      <span>Role</span>
+      <span>{t('Role')}</span>
       <select value={value} disabled={disabled} onChange={(e) => onChange(e.target.value as CompanyRole)}>
         {roles.map((role) => <option key={role} value={role}>{roleLabels[role]}</option>)}
       </select>
@@ -132,9 +134,9 @@ function ProjectsField({ chosen, onChange }: { chosen: ReadonlySet<string>; onCh
   const projects = useProjects();
   return (
     <div>
-      <p className="mt-0 mb-1.5 text-xs font-semibold text-muted">Projects this employee sees</p>
-      {projects.isPending ? <LoadingState label="Loading projects…" /> : projects.isError ? <ErrorState error={projects.error} onRetry={() => void projects.refetch()} /> : (
-        <CheckList label="Projects" items={projects.data} chosen={chosen} onChange={onChange} empty="No projects yet. You can choose them later." />
+      <p className="mt-0 mb-1.5 text-xs font-semibold text-muted">{t('Projects this employee sees')}</p>
+      {projects.isPending ? <LoadingState label={t('Loading projects…')} /> : projects.isError ? <ErrorState error={projects.error} onRetry={() => void projects.refetch()} /> : (
+        <CheckList label={t('Projects')} items={projects.data} chosen={chosen} onChange={onChange} empty={t('No projects yet. You can choose them later.')} />
       )}
     </div>
   );
@@ -143,9 +145,9 @@ function ProjectsField({ chosen, onChange }: { chosen: ReadonlySet<string>; onCh
 function AiLimitField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
     <label className={fieldClass}>
-      <span>AI messages per month</span>
+      <span>{t('AI messages per month')}</span>
       <input required type="number" inputMode="numeric" min={0} max={100000} step={1} value={value} onChange={(e) => onChange(e.target.value)} />
-      <small className="font-normal text-muted">They are taken from the company's package. 0 turns the AI off for this person.</small>
+      <small className="font-normal text-muted">{t('They are taken from the company\'s package. 0 turns the AI off for this person.')}</small>
     </label>
   );
 }
@@ -186,18 +188,18 @@ function AiMessagesDialog({ companyId, account, onClose }: { companyId?: string;
   }
 
   return (
-    <Modal title={`AI messages · ${account.name}`} onClose={onClose} onSubmit={submit} submitLabel={updateAccount.isPending ? 'Saving…' : 'Save'} submitDisabled={busy}>
+    <Modal title={t('AI messages · {0}', account.name)} onClose={onClose} onSubmit={submit} submitLabel={updateAccount.isPending ? t('Saving…') : t('Save')} submitDisabled={busy}>
       <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3.5">
-        <p className="m-0 text-sm text-primary">Used this month: <strong className="tabular-nums">{account.ai_used}</strong> of {account.ai_monthly_messages}</p>
-        {account.ai_used > 0 && <Button type="button" size="sm" icon={<RotateCcw size={14} aria-hidden />} disabled={busy} onClick={() => void reset()}>{resetUsage.isPending ? 'Resetting…' : 'Reset to 0'}</Button>}
-        <p className="m-0 w-full text-xs text-muted">It goes back to 0 by itself on the first day of every month. A reset gives no messages back to the company's package.</p>
+        <p className="m-0 text-sm text-primary"><Rich text="Used this month: {0} of {1}" values={[<strong className="tabular-nums">{account.ai_used}</strong>, account.ai_monthly_messages]} /></p>
+        {account.ai_used > 0 && <Button type="button" size="sm" icon={<RotateCcw size={14} aria-hidden />} disabled={busy} onClick={() => void reset()}>{resetUsage.isPending ? t('Resetting…') : t('Reset to 0')}</Button>}
+        <p className="m-0 w-full text-xs text-muted">{t('It goes back to 0 by itself on the first day of every month. A reset gives no messages back to the company\'s package.')}</p>
       </div>
       <div className="mb-3.5 flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold text-muted">Give more</span>
+        <span className="text-xs font-semibold text-muted">{t('Give more')}</span>
         {[10, 30, 50].map((more) => <Button key={more} type="button" size="sm" onClick={() => add(more)}>+{more}</Button>)}
       </div>
       <AiLimitField value={limit} onChange={(value) => { setLimit(value); setError(''); }} />
-      <p className="mt-3 mb-0 text-xs text-muted" role="status">{Number(limit) === 0 ? 'The AI will be off for this person.' : `${left} left for this month after saving. The new limit also counts for the next months.`}</p>
+      <p className="mt-3 mb-0 text-xs text-muted" role="status">{Number(limit) === 0 ? t('The AI will be off for this person.') : t('{0} left for this month after saving. The new limit also counts for the next months.', left)}</p>
       {error && <p className="text-xs text-danger" role="alert">{error}</p>}
     </Modal>
   );
@@ -218,7 +220,7 @@ function AddAccountDialog({ companyId, onClose }: { companyId?: string; onClose:
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (password.length < 8) {
-      setError('Password must be at least 8 characters.');
+      setError(t('Password must be at least 8 characters.'));
       return;
     }
     try {
@@ -231,20 +233,20 @@ function AddAccountDialog({ companyId, onClose }: { companyId?: string; onClose:
 
   if (created) {
     return (
-      <Modal title="Account created" onClose={onClose}>
-        <p className="mt-0 mb-3.5 text-sm text-primary"><strong>{name.trim()}</strong> ({roleLabels[role]}) can now log in with:</p>
+      <Modal title={t('Account created')} onClose={onClose}>
+        <p className="mt-0 mb-3.5 text-sm text-primary"><Rich text="{0} ({1}) can now log in with:" values={[<strong>{name.trim()}</strong>, roleLabels[role]]} /></p>
         <CredentialsBox email={email.trim().toLowerCase()} password={password} />
-        <div className="mt-4 flex justify-end"><Button variant="primary" onClick={onClose}>Done</Button></div>
+        <div className="mt-4 flex justify-end"><Button variant="primary" onClick={onClose}>{t('Done')}</Button></div>
       </Modal>
     );
   }
 
   return (
-    <Modal title="Add account" onClose={onClose} onSubmit={submit} submitLabel={createAccount.isPending ? 'Creating…' : 'Create account'} submitDisabled={createAccount.isPending}>
+    <Modal title={t('Add account')} onClose={onClose} onSubmit={submit} submitLabel={createAccount.isPending ? t('Creating…') : t('Create account')} submitDisabled={createAccount.isPending}>
       <div className="flex flex-col gap-3.5">
-        <label className={fieldClass}><span>Full name</span><input autoFocus required minLength={2} maxLength={100} value={name} onChange={(e) => { setName(e.target.value); setError(''); }} placeholder="e.g. Ahmad Saleh" /></label>
-        <label className={fieldClass}><span>Email (used to log in)</span><input required type="email" autoComplete="off" value={email} onChange={(e) => { setEmail(e.target.value); setError(''); }} placeholder="name@example.com" /></label>
-        <PasswordField label="Password" value={password} onChange={(value) => { setPassword(value); setError(''); }} />
+        <label className={fieldClass}><span>{t('Full name')}</span><input autoFocus required minLength={2} maxLength={100} value={name} onChange={(e) => { setName(e.target.value); setError(''); }} placeholder={t('e.g. Ahmad Saleh')} /></label>
+        <label className={fieldClass}><span>{t('Email (used to log in)')}</span><input required type="email" autoComplete="off" value={email} onChange={(e) => { setEmail(e.target.value); setError(''); }} placeholder="name@example.com" /></label>
+        <PasswordField label={t('Password')} value={password} onChange={(value) => { setPassword(value); setError(''); }} />
         <RoleSelect value={role} onChange={setRole} />
         {choosesProjects && <ProjectsField chosen={projects} onChange={setProjects} />}
         <AiLimitField value={aiMessages} onChange={(value) => { setAiMessages(value); setError(''); }} />
@@ -274,11 +276,11 @@ function EditAccountDialog({ companyId, account, isMe, onClose }: { companyId?: 
   }
 
   return (
-    <Modal title={`Edit account · ${account.name}`} onClose={onClose} onSubmit={submit} submitLabel={updateAccount.isPending ? 'Saving…' : 'Save changes'} submitDisabled={updateAccount.isPending}>
+    <Modal title={t('Edit account · {0}', account.name)} onClose={onClose} onSubmit={submit} submitLabel={updateAccount.isPending ? t('Saving…') : t('Save changes')} submitDisabled={updateAccount.isPending}>
       <div className="flex flex-col gap-3.5">
-        <label className={fieldClass}><span>Full name</span><input autoFocus required minLength={2} maxLength={100} value={name} onChange={(e) => { setName(e.target.value); setError(''); }} /></label>
+        <label className={fieldClass}><span>{t('Full name')}</span><input autoFocus required minLength={2} maxLength={100} value={name} onChange={(e) => { setName(e.target.value); setError(''); }} /></label>
         <RoleSelect value={role} onChange={(value) => { setRole(value); setError(''); }} disabled={isMe} />
-        {isMe && <p className="m-0 text-xs text-muted">You can't change your own role.</p>}
+        {isMe && <p className="m-0 text-xs text-muted">{t('You can\'t change your own role.')}</p>}
         {choosesProjects && <ProjectsField chosen={projects} onChange={setProjects} />}
         <AiLimitField value={aiMessages} onChange={(value) => { setAiMessages(value); setError(''); }} />
       </div>
@@ -296,7 +298,7 @@ function ResetPasswordDialog({ companyId, account, onClose }: { companyId?: stri
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (password.length < 8) {
-      setError('Password must be at least 8 characters.');
+      setError(t('Password must be at least 8 characters.'));
       return;
     }
     try {
@@ -309,18 +311,18 @@ function ResetPasswordDialog({ companyId, account, onClose }: { companyId?: stri
 
   if (done) {
     return (
-      <Modal title="Password changed" onClose={onClose}>
-        <p className="mt-0 mb-3.5 text-sm text-primary">New login details for <strong>{account.name}</strong>:</p>
+      <Modal title={t('Password changed')} onClose={onClose}>
+        <p className="mt-0 mb-3.5 text-sm text-primary"><Rich text="New login details for {0}:" values={[<strong>{account.name}</strong>]} /></p>
         <CredentialsBox email={account.email} password={password} />
-        <div className="mt-4 flex justify-end"><Button variant="primary" onClick={onClose}>Done</Button></div>
+        <div className="mt-4 flex justify-end"><Button variant="primary" onClick={onClose}>{t('Done')}</Button></div>
       </Modal>
     );
   }
 
   return (
-    <Modal title={`Reset password · ${account.name}`} onClose={onClose} onSubmit={submit} submitLabel={resetPassword.isPending ? 'Saving…' : 'Change password'} submitDisabled={resetPassword.isPending}>
-      <p className="mt-0 mb-3.5 text-xs text-muted">The old password stops working right away.</p>
-      <PasswordField label="New password" value={password} onChange={(value) => { setPassword(value); setError(''); }} />
+    <Modal title={t('Reset password · {0}', account.name)} onClose={onClose} onSubmit={submit} submitLabel={resetPassword.isPending ? t('Saving…') : t('Change password')} submitDisabled={resetPassword.isPending}>
+      <p className="mt-0 mb-3.5 text-xs text-muted">{t('The old password stops working right away.')}</p>
+      <PasswordField label={t('New password')} value={password} onChange={(value) => { setPassword(value); setError(''); }} />
       {error && <p className="text-xs text-danger" role="alert">{error}</p>}
     </Modal>
   );

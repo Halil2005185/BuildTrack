@@ -1,9 +1,12 @@
 import { AppError } from "../utils/AppError";
 import { TokenPayload } from "../utils/jwt";
+import { checkNotFuture, dateIn } from "../utils/time";
 import { withTransaction } from "../config/db";
+import { Project } from "../types/project.types";
 import { StageRow } from "../types/stage.types";
 import { RuleStage, levelName, lockReason, planSetAll, whyCannotCheck, whyCannotUncheck } from "./floorRules";
 import { getProject, canEdit } from "./project.service";
+import { donePercent, weightedPercent } from "./progress";
 import * as stageRepo from "../repositories/stage.repository";
 import * as buildingRepo from "../repositories/building.repository";
 import { CreateStageInput, UpdateStageInput, CreateCostInput } from "../validators/stage.validator";
@@ -16,15 +19,10 @@ function toDays(date: string): number {
     return Date.UTC(y, m - 1, d) / 86400000;
 }
 
-function todayDays(): number {
-    const now = new Date();
-    return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000;
-}
-
-function plannedPercent(startDate: string, endDate: string): number {
+function plannedPercent(startDate: string, endDate: string, timeZone: string): number {
     const start = toDays(startDate);
     const end = toDays(endDate);
-    const today = todayDays();
+    const today = toDays(dateIn(timeZone));
     if (today <= start) return 0;
     if (today >= end) return 100;
     return Math.round(((today - start) / (end - start)) * 100);
@@ -47,13 +45,13 @@ function rulesFor(all: StageRow[], stage: StageRow): RuleStage[] {
 }
 
 // `all` = every stage of the project, needed to work out which floors are locked.
-function enrichStage(stage: StageRow, all: StageRow[]) {
+function enrichStage(stage: StageRow, all: StageRow[], timeZone: string) {
     const rules = rulesFor(all, stage);
     const rule = rules.find((r) => r.id === stage.id)!;
     const totalFloors = stage.floors.length;
     const doneFloors = stage.floors.filter((f) => f.isDone).length;
     const progress = totalFloors ? Math.round((doneFloors / totalFloors) * 100) : 0;
-    const planned = plannedPercent(stage.start_date, stage.end_date);
+    const planned = plannedPercent(stage.start_date, stage.end_date, timeZone);
 
     let status: "COMPLETE" | "BEHIND" | "ON_TRACK" | "NOT_STARTED";
     if (progress === 100) status = "COMPLETE";
@@ -85,11 +83,12 @@ async function getEditableProject(user: TokenPayload, projectId: string) {
 }
 
 // One stage, with lock info (which needs the project's other stages).
-async function loadStage(projectId: string, stageId: string) {
+async function loadStage(project: Project, stageId: string) {
+    const projectId = project.id;
     const rows = await stageRepo.findStagesByProject(projectId);
     const stage = rows.find((r) => r.id === stageId);
     if (!stage) throw new AppError("Stage not found", 404);
-    return enrichStage(stage, rows);
+    return enrichStage(stage, rows, project.time_zone);
 }
 
 async function getStageOrFail(projectId: string, stageId: string) {
@@ -102,11 +101,8 @@ async function getStageOrFail(projectId: string, stageId: string) {
 export async function listStages(user: TokenPayload, projectId: string) {
     const project = await getProject(user, projectId);
     const rows = await stageRepo.findStagesByProject(projectId);
-    const stages = rows.map((row) => enrichStage(row, rows));
+    const stages = rows.map((row) => enrichStage(row, rows, project.time_zone));
     const buildings = await buildingRepo.findBuildings(projectId);
-
-    const avg = (key: "progress" | "planned") =>
-        stages.length ? +(stages.reduce((sum, s) => sum + s[key], 0) / stages.length).toFixed(1) : 0;
 
     return {
         stages,
@@ -114,8 +110,8 @@ export async function listStages(user: TokenPayload, projectId: string) {
         summary: {
             floors: project.floors,
             buildings: project.buildings,
-            overallProgress: avg("progress"),
-            plannedProgress: avg("planned"),
+            overallProgress: weightedPercent(rows, project.floors, (i) => donePercent(rows[i])),
+            plannedProgress: weightedPercent(rows, project.floors, (i) => stages[i].planned),
             spent: project.spent,
             budget: project.budget,
         },
@@ -131,7 +127,7 @@ async function assertNameFree(projectId: string, buildingId: string | null, name
 
 // A stage of a building (buildingId), or a site stage (no buildingId).
 export async function createStage(user: TokenPayload, projectId: string, data: CreateStageInput) {
-    await getEditableProject(user, projectId);
+    const project = await getEditableProject(user, projectId);
     const buildingId = data.buildingId ?? null;
     if (buildingId && !(await buildingRepo.findBuilding(projectId, buildingId))) {
         throw new AppError("Building not found", 404);
@@ -139,11 +135,11 @@ export async function createStage(user: TokenPayload, projectId: string, data: C
     await assertNameFree(projectId, buildingId, data.nameEn);
 
     const stageId = await withTransaction((client) => stageRepo.insertStage(client, projectId, buildingId, data));
-    return loadStage(projectId, stageId);
+    return loadStage(project, stageId);
 }
 
 export async function updateStage(user: TokenPayload, projectId: string, stageId: string, data: UpdateStageInput) {
-    await getEditableProject(user, projectId);
+    const project = await getEditableProject(user, projectId);
     const stage = await getStageOrFail(projectId, stageId);
 
     const startDate = data.startDate ?? stage.start_date;
@@ -159,10 +155,11 @@ export async function updateStage(user: TokenPayload, projectId: string, stageId
         nameEn,
         nameAr: data.nameAr ?? stage.name_ar,
         isMain: data.isMain ?? stage.is_main,
+        weight: data.weight ?? stage.weight,
         startDate,
         endDate,
     });
-    return loadStage(projectId, stageId);
+    return loadStage(project, stageId);
 }
 
 // Drag and drop: saves the new order of one building's stages (or of the site stages).
@@ -197,7 +194,7 @@ export async function deleteStage(user: TokenPayload, projectId: string, stageId
 export async function setFloor(
     user: TokenPayload, projectId: string, stageId: string, floorNumber: number, isDone: boolean
 ) {
-    await getEditableProject(user, projectId);
+    const project = await getEditableProject(user, projectId);
 
     await withTransaction(async (client) => {
         await stageRepo.lockProjectStages(client, projectId);
@@ -221,12 +218,12 @@ export async function setFloor(
 
         await stageRepo.setFloorsStatus(client, stageId, [{ buildingId, floor: floorNumber }], isDone, user.userId);
     });
-    return loadStage(projectId, stageId);
+    return loadStage(project, stageId);
 }
 
 // Mark all finished / Clear: changes every floor the rules allow, and reports how many were skipped.
 export async function setAllFloors(user: TokenPayload, projectId: string, stageId: string, isDone: boolean) {
-    await getEditableProject(user, projectId);
+    const project = await getEditableProject(user, projectId);
 
     const result = await withTransaction(async (client) => {
         await stageRepo.lockProjectStages(client, projectId);
@@ -238,7 +235,7 @@ export async function setAllFloors(user: TokenPayload, projectId: string, stageI
         await stageRepo.setFloorsStatus(client, stageId, plan.floors, isDone, user.userId);
         return { changed: plan.floors.length, skipped: plan.skipped };
     });
-    return { stage: await loadStage(projectId, stageId), ...result };
+    return { stage: await loadStage(project, stageId), ...result };
 }
 
 
@@ -250,9 +247,10 @@ export async function listCosts(user: TokenPayload, projectId: string, stageId: 
 }
 
 export async function addCost(user: TokenPayload, projectId: string, stageId: string, data: CreateCostInput) {
-    await getEditableProject(user, projectId);
+    const project = await getEditableProject(user, projectId);
+    checkNotFuture(project.time_zone, data.costDate);
     await getStageOrFail(projectId, stageId);
-    const cost = await stageRepo.insertCost(stageId, data, user.userId);
+    const cost = await stageRepo.insertCost(stageId, { ...data, costDate: data.costDate ?? dateIn(project.time_zone) }, user.userId);
     const stage = (await stageRepo.findStage(projectId, stageId))!;
     return { cost, stageSpent: stage.spent };
 }

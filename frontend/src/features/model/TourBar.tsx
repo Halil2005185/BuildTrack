@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react';
 import type { TourStop } from './tour';
@@ -41,16 +42,16 @@ export function TourBar({ stops, at, loading, onGo, onClose }: TourBarProps) {
     <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 bg-gradient-to-t from-primary/85 to-transparent px-6 pt-24 pb-5 text-white pointer-events-none max-sm:flex-col max-sm:items-stretch max-sm:gap-2 max-sm:px-4 max-sm:pb-3">
       <div className="min-w-0" aria-live="polite">
         <h2 className="m-0 text-3xl font-bold tracking-[-.02em] max-sm:text-2xl">{stop.title}</h2>
-        <p className="mt-1 mb-0 text-sm text-white/85">{loading ? 'Loading the design…' : stop.text}</p>
+        <p className="mt-1 mb-0 text-sm text-white/85">{loading ? t('Loading the design…') : stop.text}</p>
       </div>
       <div className="pointer-events-auto flex items-center gap-1 max-sm:justify-between">
-        <button type="button" className={round} aria-label="Previous stop" disabled={at === 0} onClick={() => onGo(at - 1)}><ChevronLeft size={22} aria-hidden /></button>
-        <button ref={playButton} type="button" className={round} aria-label={playing ? 'Pause' : 'Play'} onClick={() => setPlaying(!playing)}>
+        <button type="button" className={round} aria-label={t('Previous stop')} disabled={at === 0} onClick={() => onGo(at - 1)}><ChevronLeft size={22} className="rtl:-scale-x-100" aria-hidden /></button>
+        <button ref={playButton} type="button" className={round} aria-label={playing ? t('Pause') : t('Play')} onClick={() => setPlaying(!playing)}>
           {playing ? <Pause size={20} aria-hidden /> : <Play size={20} aria-hidden />}
         </button>
-        <button type="button" className={round} aria-label="Next stop" disabled={last} onClick={() => onGo(at + 1)}><ChevronRight size={22} aria-hidden /></button>
+        <button type="button" className={round} aria-label={t('Next stop')} disabled={last} onClick={() => onGo(at + 1)}><ChevronRight size={22} className="rtl:-scale-x-100" aria-hidden /></button>
         <span className="px-2 font-mono text-xs tabular-nums">{at + 1} / {stops.length}</span>
-        <button type="button" className={round} aria-label="Close the tour" onClick={onClose}><X size={22} aria-hidden /></button>
+        <button type="button" className={round} aria-label={t('Close the tour')} onClick={onClose}><X size={22} aria-hidden /></button>
       </div>
     </div>
   );

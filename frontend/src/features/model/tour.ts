@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import type { Building } from '../../types/stage';
 import { floorLabel, floorRange, siteSize } from '../../utils/floors';
 import { findRooms, type RoomView } from './viewer/findRooms';
@@ -67,7 +68,7 @@ function insideOf(building: Building, data: ModelData | undefined, count: number
       title: floorLabel(floor), text: building.name, buildingId: building.id, level: index, seconds: 7,
     })),
     ...rooms.map((room): TourStop => ({
-      title: `Inside ${floorLabel(withRooms.floor)}`, text: building.name, buildingId: building.id, level: withRooms.index, room, seconds: 11,
+      title: t('Inside {0}', floorLabel(withRooms.floor)), text: building.name, buildingId: building.id, level: withRooms.index, room, seconds: 11,
     })),
   ];
 }

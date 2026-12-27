@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AttendanceRecord } from '../types/attendance';
-import { delays, duration, workedTime } from '../features/attendance/times';
+import { clock, delays, duration, workedTime } from '../features/attendance/times';
 import { buildingProgress, floorLabel, floorRange, siteSize } from './floors';
 import { formatCurrency, formatDate } from './format';
 import { ifcFileProblem } from './ifcFile';
@@ -15,10 +15,14 @@ describe('floors', () => {
     expect(siteSize({ buildings: 1, floors: 12 })).toBe('12 floors');
     expect(siteSize({ buildings: 3, floors: 34 })).toBe('3 buildings · 34 floors');
   });
-  it('counts only the floors of this building', () => {
+  it('counts only the floors of this building, with the weight of each stage', () => {
     const floor = (buildingId: string | null, isDone: boolean) => ({ buildingId, isDone });
-    const stages = [{ floors: [floor('a', true), floor('a', false), floor('b', true)] }, { floors: [floor(null, true)] }];
-    expect(buildingProgress('a', stages)).toBe(50);
+    const stages = [
+      { weight: 30, floors: [floor('a', true), floor('a', false)] }, { weight: 10, floors: [floor('a', false), floor('a', false)] },
+      { weight: 50, floors: [floor('b', true)] }, { weight: 5, floors: [floor(null, true)] },
+    ];
+    expect(buildingProgress('a', stages)).toBe(38);
+    expect(buildingProgress(null, stages)).toBe(100);
     expect(buildingProgress('empty', stages)).toBe(0);
   });
 });
@@ -40,7 +44,11 @@ describe('texts', () => {
 describe('attendance times', () => {
   const record = (changes: Partial<AttendanceRecord>): AttendanceRecord => ({
     id: '1', user_id: '1', worker_name: 'Khalil', day: '2026-12-25', check_in: '2026-12-25T08:00:00', check_out: null,
-    by_hand: false, late_minutes: 0, early_minutes: 0, ...changes,
+    time_zone: 'Europe/Istanbul', by_hand: false, late_minutes: 0, early_minutes: 0, ...changes,
+  });
+  it('shows the clock of the site, not of this browser', () => {
+    expect(clock('2026-12-25T06:00:00Z', 'Europe/Istanbul')).toBe('09:00');
+    expect(clock('2026-12-25T06:00:00Z', 'Asia/Dubai')).toBe('10:00');
   });
   it('writes durations', () => {
     expect([5, 60, 75].map(duration)).toEqual(['5 min', '1 h', '1 h 15 min']);

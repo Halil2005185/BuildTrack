@@ -8,6 +8,7 @@ export interface Project {
   start_date: string;
   end_date: string;
   contingency: number;
+  time_zone: string;   // "Europe/Istanbul": the clock of the site
   owner_id: string | null;
   created_by: string;
   created_at: string;
@@ -16,7 +17,6 @@ export interface Project {
   estimated_cost: number;
   budget: number;
   spent: number;
-  progress: number;
 }
 
 export interface CreateProjectInput {
@@ -26,7 +26,15 @@ export interface CreateProjectInput {
   startDate: string;
   endDate: string;
   contingency?: number;
+  timeZone?: string;
   ownerEmail?: string;
+}
+
+export interface ArchivedProject {
+  id: string;
+  name: string;
+  location: string;
+  archived_at: string;
 }
 
 // Buildings and their floors are managed on the Buildings page.

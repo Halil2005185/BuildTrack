@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { useParams } from 'react-router-dom';
 import { useLayout } from '../../app/layoutContext';
 import { PageIntro } from '../../components/ui/PageIntro';
@@ -26,7 +27,7 @@ export function AttendancePage() {
 
   return (
     <div className="flex flex-col gap-5 max-sm:gap-3.5">
-      <PageIntro eyebrow="ATTENDANCE" title={project.data?.name ?? 'Attendance'} subtitle={project.data?.location || undefined} />
+      <PageIntro eyebrow={t('ATTENDANCE')} title={project.data?.name ?? t('Attendance')} subtitle={project.data?.location || undefined} />
       {content}
     </div>
   );
@@ -34,24 +35,24 @@ export function AttendancePage() {
 
 function MyDays({ projectId }: { projectId: string }) {
   const mine = useMyAttendance(projectId);
-  if (mine.isPending) return <LoadingState label="Loading your attendance…" />;
+  if (mine.isPending) return <LoadingState label={t('Loading your attendance…')} />;
   if (mine.isError) return <ErrorState error={mine.error} onRetry={() => void mine.refetch()} />;
   return (
-    <Panel title="My attendance" description="Scan the QR code at the site entrance when you arrive and when you leave.">
+    <Panel title={t('My attendance')} description={t('Scan the QR code at the site entrance when you arrive and when you leave.')}>
       <div className="mb-4"><ScanButton /></div>
       {mine.data.length === 0 ? (
-        <p className="my-6 text-sm text-muted">You have not checked in on this project yet.</p>
+        <p className="my-6 text-sm text-muted">{t('You have not checked in on this project yet.')}</p>
       ) : (
         <div className="w-full overflow-x-auto">
           <table className={tableClass}>
-            <thead><tr><th>DAY</th><th>CHECK-IN</th><th>CHECK-OUT</th><th>WORKED</th></tr></thead>
+            <thead><tr><th>{t('DAY')}</th><th>{t('CHECK-IN')}</th><th>{t('CHECK-OUT')}</th><th>{t('WORKED')}</th></tr></thead>
             <tbody>
               {mine.data.map((record) => (
                 <tr key={record.id}>
                   <td className="font-semibold">{formatDate(record.day)}{delays(record) && <span className="block text-xs font-normal text-danger">{delays(record)}</span>}</td>
-                  <td className="font-mono tabular-nums">{clock(record.check_in)}</td>
-                  <td className="font-mono tabular-nums">{record.check_out ? clock(record.check_out) : '—'}</td>
-                  <td className="whitespace-nowrap tabular-nums">{workedTime(record) ?? (record.day === todayInput() ? 'At work' : <span className="text-warning">No check-out</span>)}</td>
+                  <td className="font-mono tabular-nums">{clock(record.check_in, record.time_zone)}</td>
+                  <td className="font-mono tabular-nums">{record.check_out ? clock(record.check_out, record.time_zone) : '—'}</td>
+                  <td className="whitespace-nowrap tabular-nums">{workedTime(record) ?? (record.day === todayInput(record.time_zone) ? t('At work') : <span className="text-warning">{t('No check-out')}</span>)}</td>
                 </tr>
               ))}
             </tbody>

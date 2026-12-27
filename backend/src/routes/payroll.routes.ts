@@ -8,5 +8,8 @@ const router = Router();
 router.use(requireAuth, requireRole("COMPANY_ADMIN"));
 router.get("/", payrollController.get);
 router.put("/rates", payrollController.setRates);
+router.put("/rules", payrollController.setRules);
+router.post("/close", payrollController.close);
+router.post("/open", payrollController.open);
 
 export default router;

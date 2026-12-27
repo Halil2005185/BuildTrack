@@ -7,7 +7,7 @@ type Db = pg.Pool | pg.PoolClient;
 const STAGE_SELECT = `
     SELECT
     s.id, s.building_id, b.name AS building_name,
-    s.type, s.name_en, s.name_ar, s.is_main, s.is_site, s.stage_order,
+    s.type, s.name_en, s.name_ar, s.is_main, s.is_site, s.stage_order, s.weight::float8 AS weight,
     s.start_date::text AS start_date,
     s.end_date::text   AS end_date,
     COALESCE((SELECT SUM(c.amount) FROM stage_costs c WHERE c.stage_id = s.id), 0)::float8 AS spent,
@@ -41,11 +41,11 @@ export async function findStage(projectId: string, stageId: string): Promise<Sta
 
 export async function updateStage(
     stageId: string,
-    data: { nameEn: string; nameAr: string; isMain: boolean; startDate: string; endDate: string }
+    data: { nameEn: string; nameAr: string; isMain: boolean; weight: number; startDate: string; endDate: string }
 ) {
     await pool.query(
-        `UPDATE stages SET name_en = $1, name_ar = $2, is_main = $3, start_date = $4, end_date = $5 WHERE id = $6`,
-        [data.nameEn, data.nameAr, data.isMain, data.startDate, data.endDate, stageId]
+        `UPDATE stages SET name_en = $1, name_ar = $2, is_main = $3, start_date = $4, end_date = $5, weight = $6 WHERE id = $7`,
+        [data.nameEn, data.nameAr, data.isMain, data.startDate, data.endDate, data.weight, stageId]
     );
 }
 
@@ -74,19 +74,19 @@ export async function insertStage(
     db: Db,
     projectId: string,
     buildingId: string | null,
-    data: { nameEn: string; nameAr: string; isMain: boolean; startDate: string; endDate: string }
+    data: { nameEn: string; nameAr: string; isMain: boolean; weight: number; startDate: string; endDate: string }
 ): Promise<string> {
     const isSite = buildingId === null;
     const { rows } = await db.query<{ id: string }>(
-        `INSERT INTO stages (project_id, building_id, type, name_en, name_ar, is_main, is_site, stage_order, start_date, end_date)
+        `INSERT INTO stages (project_id, building_id, type, name_en, name_ar, is_main, is_site, stage_order, start_date, end_date, weight)
         VALUES (
             $1, $2, NULL, $3, $4, $5, $6,
             (SELECT COALESCE(MAX(stage_order), 0) + 1 FROM stages
              WHERE project_id = $1 AND building_id IS NOT DISTINCT FROM $2::uuid),
-            $7, $8
+            $7, $8, $9
         )
         RETURNING id`,
-        [projectId, buildingId, data.nameEn, data.nameAr, data.isMain, isSite, data.startDate, data.endDate]
+        [projectId, buildingId, data.nameEn, data.nameAr, data.isMain, isSite, data.startDate, data.endDate, data.weight]
     );
     const stageId = rows[0].id;
 

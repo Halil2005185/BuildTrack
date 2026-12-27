@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { useState, type FormEvent } from 'react';
 import { getErrorMessage } from '../../api/client';
 import { Button } from '../../components/ui/Button';
@@ -18,13 +19,13 @@ export function WorkHours({ projectId, workStart, workEnd }: { projectId: string
   }
 
   return (
-    <Panel title="Work hours" description={workStart ? 'Whoever checks in after the start is marked as late.' : 'Save the hours to see who is late.'}>
+    <Panel title={t('Work hours')} description={workStart ? t('Whoever checks in after the start is marked as late.') : t('Save the hours to see who is late.')}>
       <form onSubmit={submit} className="flex flex-col gap-3">
         <div className="grid grid-cols-2 gap-3">
-          <label className={fieldClass}><span>Start</span><input type="time" required value={start} onChange={(event) => setStart(event.target.value)} /></label>
-          <label className={fieldClass}><span>End</span><input type="time" required value={end} onChange={(event) => setEnd(event.target.value)} /></label>
+          <label className={fieldClass}><span>{t('Start')}</span><input type="time" required value={start} onChange={(event) => setStart(event.target.value)} /></label>
+          <label className={fieldClass}><span>{t('End')}</span><input type="time" required value={end} onChange={(event) => setEnd(event.target.value)} /></label>
         </div>
-        <Button type="submit" size="sm" className="self-start" disabled={isSaved || save.isPending}>{save.isPending ? 'Saving…' : isSaved ? 'Saved' : 'Save hours'}</Button>
+        <Button type="submit" size="sm" className="self-start" disabled={isSaved || save.isPending}>{save.isPending ? t('Saving…') : isSaved ? t('Saved') : t('Save hours')}</Button>
         {save.isError && <p className="m-0 text-xs text-danger" role="alert">{getErrorMessage(save.error)}</p>}
       </form>
     </Panel>

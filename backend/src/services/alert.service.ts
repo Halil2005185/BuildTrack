@@ -1,4 +1,6 @@
 import { TokenPayload } from "../utils/jwt";
+import { money as moneyIn } from "../utils/money";
+import { dateIn } from "../utils/time";
 import { ALERT_RULES } from "../constants/alerts";
 import { Project } from "../types/project.types";
 import { getProject } from "./project.service";
@@ -22,11 +24,6 @@ const toDays = (date: string) => {
     return Date.UTC(y, m - 1, d) / DAY;
 };
 const fromDays = (days: number) => new Date(days * DAY).toISOString().slice(0, 10);
-const todayString = () => {
-    const n = new Date();
-    return fromDays(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) / DAY);
-};
-const money = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
 
 
 export function calcForecast(project: Project, summary: StagesResult["summary"]) {
@@ -37,7 +34,8 @@ export function calcForecast(project: Project, summary: StagesResult["summary"])
 
     const cpi = ac > 0 ? ev / ac : 1;              
     const spi = pv > 0 ? ev / pv : 1;            
-    const eac = cpi > 0 ? bac / cpi : bac;        
+    // Money is spent but nothing is finished: the speed is not known yet, so all of the work is still to be paid.
+    const eac = cpi > 0 ? bac / cpi : ac + bac;
 
     const start = toDays(project.start_date);
     const duration = toDays(project.end_date) - start;
@@ -68,8 +66,9 @@ export function buildAlerts(
     forecast: ReturnType<typeof calcForecast>
 ): Alert[] {
     const R = ALERT_RULES;
+    const money = (n: number) => moneyIn(n, project.currency);
     const alerts: Alert[] = [];
-    const today = todayString();
+    const today = dateIn(project.time_zone);
     const usedPercent = project.budget > 0 ? (project.spent / project.budget) * 100 : 0;
 
     if (project.budget === 0 && project.spent > 0) {

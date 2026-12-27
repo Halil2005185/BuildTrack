@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Pencil } from 'lucide-react';
@@ -20,9 +21,9 @@ export function CompanyPage() {
   const [renaming, setRenaming] = useState(false);
   const [error, setError] = useState('');
 
-  const back = <Link className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-primary" to="/admin"><ArrowLeft size={14} aria-hidden />All companies</Link>;
+  const back = <Link className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-primary" to="/admin"><ArrowLeft size={14} className="rtl:-scale-x-100" aria-hidden />{t('All companies')}</Link>;
 
-  if (company.isPending) return <div className="flex flex-col gap-5">{back}<LoadingState label="Loading company…" /></div>;
+  if (company.isPending) return <div className="flex flex-col gap-5">{back}<LoadingState label={t('Loading company…')} /></div>;
   if (company.isError) return <div className="flex flex-col gap-5">{back}<ErrorState error={company.error} onRetry={() => void company.refetch()} /></div>;
 
   const data = company.data;
@@ -38,15 +39,15 @@ export function CompanyPage() {
     <div className="flex flex-col gap-5 max-sm:gap-3.5">
       {back}
       <PageIntro
-        eyebrow="PLATFORM ADMIN · COMPANY"
+        eyebrow={t('PLATFORM ADMIN · COMPANY')}
         title={data.name}
-        subtitle={`${data.account_count} account(s) · ${data.project_count} project(s) · ${data.is_active ? 'Active' : 'Stopped: nobody in this company can log in'}`}
+        subtitle={t('{0} account(s) · {1} project(s) · {2}', data.account_count, data.project_count, data.is_active ? t('Active') : t('Stopped: nobody in this company can log in'))}
         action={
           <div className="flex gap-2">
-            <Button icon={<Pencil size={14} aria-hidden />} onClick={() => setRenaming(true)}>Rename</Button>
+            <Button icon={<Pencil size={14} aria-hidden />} onClick={() => setRenaming(true)}>{t('Rename')}</Button>
             {data.is_active
-              ? <Button variant="danger" disabled={updateCompany.isPending} onClick={() => setActive(false)}>Stop company</Button>
-              : <Button variant="primary" disabled={updateCompany.isPending} onClick={() => setActive(true)}>Restart company</Button>}
+              ? <Button variant="danger" disabled={updateCompany.isPending} onClick={() => setActive(false)}>{t('Stop company')}</Button>
+              : <Button variant="primary" disabled={updateCompany.isPending} onClick={() => setActive(true)}>{t('Restart company')}</Button>}
           </div>
         }
       />
@@ -74,8 +75,8 @@ function RenameDialog({ company, onClose }: { company: Company; onClose: () => v
   }
 
   return (
-    <Modal title="Rename company" onClose={onClose} onSubmit={submit} submitLabel={updateCompany.isPending ? 'Saving…' : 'Save'} submitDisabled={updateCompany.isPending}>
-      <label className={fieldClass}><span>Company name</span><input autoFocus required minLength={2} maxLength={150} value={name} onChange={(e) => { setName(e.target.value); setError(''); }} /></label>
+    <Modal title={t('Rename company')} onClose={onClose} onSubmit={submit} submitLabel={updateCompany.isPending ? t('Saving…') : t('Save')} submitDisabled={updateCompany.isPending}>
+      <label className={fieldClass}><span>{t('Company name')}</span><input autoFocus required minLength={2} maxLength={150} value={name} onChange={(e) => { setName(e.target.value); setError(''); }} /></label>
       {error && <p className="text-xs text-danger" role="alert">{error}</p>}
     </Modal>
   );

@@ -35,7 +35,7 @@ describe('help chat with AI', () => {
     vi.mocked(chatApi.askChat).mockResolvedValue('Four floors are done.');
     const chat = await ask('how many floors are done');
     expect(await chat.findByText('Four floors are done.')).toBeTruthy();
-    expect(chat.getByText(/12 messages left/)).toBeTruthy();
+    expect(chat.getByText(/Messages left: 12/)).toBeTruthy();
   });
 
   it('gives a ready answer and the reason when the messages are used up', async () => {

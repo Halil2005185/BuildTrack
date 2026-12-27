@@ -45,7 +45,7 @@ test("pay per hour counts the time, pay per day counts the days", async () => {
     await worked(khalil, "2026-04-01", "08:00", "12:00");   // another month
     await setPay(khalil, "2026-03", "HOUR", 10);
     let row = await payOf(khalil, "2026-03");
-    assert.deepEqual([row.days, row.minutes, row.amount], [2, 750, 125]);
+    assert.deepEqual([row.days, row.minutes, row.amount], [2, 750, 125]);   // 4 hours are a whole day, see the rules
 
     await setPay(khalil, "2026-03", "DAY", 99.99);
     row = await payOf(khalil, "2026-03");
@@ -61,11 +61,92 @@ test("two sites on one day are one day of work, with the hours of both", async (
     assert.deepEqual([row.days, row.minutes, row.amount], [1, 480, 100]);
 });
 
-test("a day without check-out is shown, and has no paid hours", async () => {
+test("a day without check-out is shown, and not paid until the time is written", async () => {
     await worked(khalil, "2026-03-02", "08:00", null);
     await setPay(khalil, "2026-03", "HOUR", 10);
     const row = await payOf(khalil, "2026-03");
-    assert.deepEqual([row.days, row.no_check_out, row.amount], [1, 1, 0]);
+    assert.deepEqual([row.days, row.no_check_out, row.amount], [0, 1, 0]);
+});
+
+test("a short day is half a day, and a few minutes are not paid", async () => {
+    await worked(khalil, "2026-03-02", "08:00", "08:05");
+    await worked(khalil, "2026-03-03", "08:00", "11:59");
+    await worked(khalil, "2026-03-04", "08:00", "12:00");
+    await setPay(khalil, "2026-03", "DAY", 101);
+    let row = await payOf(khalil, "2026-03");
+    assert.deepEqual([row.days, row.half_days, row.short_days, row.amount], [1.5, 1, 1, 151.5]);
+
+    const rules = (person: Person, noPayBelow: number, halfDayBelow: number) => call(person.token, "PUT", "/payroll/rules", { noPayBelow, halfDayBelow });
+    assert.equal((await rules(company.engineer, 0, 0)).status, 403);
+    assert.equal((await rules(company.admin, 300, 240)).status, 400);
+    assert.equal((await rules(company.admin, 0, 0)).status, 204);
+    row = await payOf(khalil, "2026-03");
+    assert.deepEqual([row.days, row.amount], [3, 303]);
+    await rules(company.admin, 60, 240);
+});
+
+test("the same hours on two sites are paid once", async () => {
+    const second = await addProject(company, "Overlap Site");
+    await worked(khalil, "2026-03-02", "08:00", "12:00");
+    await worked(khalil, "2026-03-02", "10:00", "14:00", second);   // from before this was refused
+    await setPay(khalil, "2026-03", "HOUR", 10);
+    const row = await payOf(khalil, "2026-03");
+    assert.deepEqual([row.minutes, row.amount], [360, 60]);
+});
+
+test("an archived project and a deleted account stay in the payroll", async () => {
+    const omar = await addPerson("EMPLOYEE", company.id, "Omar");
+    const old = await addProject(company, "Old Site");
+    await worked(omar, "2026-03-02", "08:00", "16:00", old);
+    await setPay(omar, "2026-03", "DAY", 100);
+
+    assert.equal((await call(company.engineer.token, "DELETE", `/projects/${old}`)).status, 204);
+    assert.equal((await call(company.engineer.token, "GET", `/projects/${old}`)).status, 404);
+    assert.equal(JSON.stringify((await call(company.admin.token, "GET", "/dashboard")).body).includes("Old Site"), false);
+    assert.equal((await payOf(omar, "2026-03")).amount, 100);
+
+    await call(company.admin.token, "DELETE", `/team/${omar.id}`);
+    const row = await payOf(omar, "2026-03");
+    assert.deepEqual([row.name, row.amount], ["Omar", 100]);
+    assert.equal((await call(company.admin.token, "GET", "/team")).body.accounts.some((a: { id: string }) => a.id === omar.id), false);
+    assert.equal((await call(omar.token, "GET", "/projects")).status, 401);
+    assert.equal((await call(company.admin.token, "POST", "/team", { name: "New Omar", email: omar.email, password: "long-password", role: "EMPLOYEE" })).status, 201, "the email is free again");
+
+    const archived = async (person: Person) => (await call(person.token, "GET", "/projects/archived")).body.projects?.map((p: { name: string }) => p.name);
+    assert.ok((await archived(company.engineer)).includes("Old Site"));
+    assert.equal(await archived(company.employee), undefined);
+    assert.equal((await call(other.engineer.token, "POST", `/projects/${old}/restore`)).status, 404);
+    assert.equal((await call(company.engineer.token, "POST", `/projects/${old}/restore`)).status, 204);
+    assert.equal((await call(company.engineer.token, "GET", `/projects/${old}`)).status, 200);
+});
+
+test("a closed month keeps its numbers", async () => {
+    const change = (what: "close" | "open", person = company.admin, month = "2026-03") => call(person.token, "POST", `/payroll/${what}`, { month });
+    const read = async () => (await call(company.admin.token, "GET", "/payroll?month=2026-03")).body;
+    await worked(khalil, "2026-03-02", "08:00", "16:00");
+    await setPay(khalil, "2026-03", "DAY", 100);
+    assert.equal((await read()).closed, null);
+    assert.equal((await change("close", company.engineer)).status, 403);
+    assert.equal((await change("close", company.admin, "2090-01")).status, 400);
+    assert.equal((await change("close")).status, 204);
+    assert.equal((await change("close")).status, 409);
+    assert.deepEqual([(await read()).closed.by, (await read()).closed.changed], ["COMPANY_ADMIN", false]);
+
+    await worked(khalil, "2026-03-03", "08:00", "16:00");
+    assert.equal((await payOf(khalil, "2026-03")).amount, 100);
+    assert.equal((await read()).closed.changed, true);
+    assert.equal((await setPay(khalil, "2026-03", "DAY", 500)).status, 409);
+    assert.equal((await call(other.admin.token, "GET", "/payroll?month=2026-03")).body.closed, null);
+    assert.equal((await change("open", other.admin)).status, 404);
+
+    assert.equal((await change("open")).status, 204);
+    assert.equal((await payOf(khalil, "2026-03")).amount, 200);
+});
+
+test("changing a project keeps its contingency", async () => {
+    await call(company.engineer.token, "PATCH", `/projects/${project}`, { contingency: 25 });
+    await call(company.engineer.token, "PATCH", `/projects/${project}`, { location: "Izmir" });
+    assert.equal((await call(company.engineer.token, "GET", `/projects/${project}`)).body.project.contingency, 25);
 });
 
 test("a raise doesn't change the months before it", async () => {
