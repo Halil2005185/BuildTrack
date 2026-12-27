@@ -21,6 +21,7 @@ router.use("/:projectId/stages", canOpen, stageRoutes);
 router.use("/:projectId/reports", reportRoutes);
 router.use("/:projectId/attendance", projectAttendanceRoutes);
 router.get("/:projectId/employees", requireRole(...MANAGERS), projectEmployeeController.list);
+router.get("/:projectId/employees/ids", requireRole(...MANAGERS), projectEmployeeController.listIds);
 router.put("/:projectId/employees", requireRole(...MANAGERS), projectEmployeeController.set);
 router.use("/:projectId/buildings", canOpen, buildingRoutes);
 router.use("/:projectId/models", canOpen, modelRoutes);

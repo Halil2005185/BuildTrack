@@ -1,5 +1,7 @@
 import { query } from "../config/db";
 import { User, UserRole, UserWithPassword } from "../types/user.types";
+import { contains, limitOf } from "../utils/page";
+import { AccountsQuery } from "../validators/page.validator";
 
 // Every user query joins the company, to know its name and if it is stopped.
 const USER_SELECT = `
@@ -41,12 +43,19 @@ export async function findSessionUser(id: string) {
 
 // ----- Accounts of a company -----
 
-export async function findCompanyAccounts(companyId: string): Promise<User[]> {
-    const { rows } = await query<User>(
-        `${USER_SELECT} WHERE u.company_id = $1 AND u.deleted_at IS NULL ORDER BY u.created_at`,
-        [companyId]
-    );
-    return rows;
+export async function findCompanyAccounts(companyId: string, wanted: AccountsQuery): Promise<{ accounts: User[]; total: number }> {
+    const where = `u.company_id = $1 AND u.deleted_at IS NULL
+        AND (u.name ILIKE $2 OR u.email ILIKE $2)
+        AND ($3::text IS NULL OR u.role::text = $3)
+        AND ($4::boolean IS NULL OR u.is_active = $4)
+        AND ($5::uuid IS NULL OR EXISTS (SELECT 1 FROM project_employees pe WHERE pe.user_id = u.id AND pe.project_id = $5))`;
+    const params = [companyId, contains(wanted.search), wanted.role ?? null, wanted.status ? wanted.status === "active" : null, wanted.project ?? null];
+    const { limit, offset } = limitOf(wanted);
+    const [{ rows: accounts }, { rows: [{ total }] }] = await Promise.all([
+        query<User>(`${USER_SELECT} WHERE ${where} ORDER BY u.created_at, u.id LIMIT $6 OFFSET $7`, [...params, limit, offset]),
+        query<{ total: number }>(`SELECT COUNT(*)::int AS total FROM users u WHERE ${where}`, params),
+    ]);
+    return { accounts, total };
 }
 
 export async function findCompanyAccount(companyId: string, accountId: string): Promise<User | null> {

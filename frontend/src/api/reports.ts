@@ -1,10 +1,18 @@
 import { api } from "./client";
-import type { Report, CreateReportInput, UpdateReportInput } from "../types/report";
+import type { PageQuery } from "../types/page";
+import type { Report, ReportsPage, CreateReportInput, UpdateReportInput } from "../types/report";
 
 const base = (projectId: string) => `/projects/${projectId}/reports`;
 
-export async function getReports(projectId: string): Promise<Report[]> {
-    const res = await api.get<{ reports: Report[] }>(base(projectId));
+// One page: ?page=&size=&search=&from=&to=&stage=&author=
+export async function getReports(projectId: string, query: PageQuery): Promise<ReportsPage> {
+    const res = await api.get<ReportsPage>(base(projectId), { params: query });
+    return res.data;
+}
+
+// All of them between two dates, for the PDF
+export async function getReportsBetween(projectId: string, from: string, to: string): Promise<Report[]> {
+    const res = await api.get<{ reports: Report[] }>(`${base(projectId)}/between`, { params: { from, to } });
     return res.data.reports;
 }
 

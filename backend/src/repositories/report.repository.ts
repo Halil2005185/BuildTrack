@@ -1,5 +1,7 @@
 import { pool } from "../config/db";
 import { Report } from "../types/report.types";
+import { contains, limitOf } from "../utils/page";
+import { ReportsQuery } from "../validators/report.validator";
 
 const REPORT_SELECT = `
   SELECT
@@ -17,14 +19,42 @@ const REPORT_SELECT = `
     LEFT JOIN buildings b ON b.id = s.building_id
 `;
 
-export async function findReportsByProject(projectId: string): Promise<Report[]> {
+const NEWEST_FIRST = "ORDER BY r.report_date DESC, r.created_at DESC, r.id";
+
+export async function findReports(projectId: string, query: ReportsQuery): Promise<{ reports: Report[]; total: number }> {
+    const where = `WHERE r.project_id = $1
+        AND (r.title ILIKE $2 OR r.content ILIKE $2)
+        AND ($3::date IS NULL OR r.report_date >= $3) AND ($4::date IS NULL OR r.report_date <= $4)
+        AND ($5::boolean IS NOT TRUE OR r.stage_id IS NULL) AND ($6::uuid IS NULL OR r.stage_id = $6)
+        AND ($7::uuid IS NULL OR r.author_id = $7)`;
+    const general = query.stage === "general";
+    const params = [projectId, contains(query.search), query.from ?? null, query.to ?? null, general, general ? null : query.stage ?? null, query.author ?? null];
+    const { limit, offset } = limitOf(query);
+    const [{ rows: reports }, { rows: [{ total }] }] = await Promise.all([
+        pool.query<Report>(`${REPORT_SELECT} ${where} ${NEWEST_FIRST} LIMIT $8 OFFSET $9`, [...params, limit, offset]),
+        pool.query<{ total: number }>(`SELECT COUNT(*)::int AS total FROM reports r ${where}`, params),
+    ]);
+    return { reports, total };
+}
+
+export async function findReportsBetween(projectId: string, from: string, to: string): Promise<Report[]> {
     const { rows } = await pool.query<Report>(
-        `${REPORT_SELECT}
-        WHERE r.project_id = $1
-        ORDER BY r.report_date DESC, r.created_at DESC`,
-        [projectId]
-    );
+        `${REPORT_SELECT} WHERE r.project_id = $1 AND r.report_date BETWEEN $2 AND $3 ${NEWEST_FIRST}`, [projectId, from, to]);
     return rows;
+}
+
+/** What the reports can be filtered by: only who wrote one, and the stages that have one. */
+export async function findReportFilters(projectId: string) {
+    const [authors, stages] = await Promise.all([
+        pool.query<{ id: string; name: string }>(
+            `SELECT u.id, u.name FROM users u WHERE u.id IN (SELECT author_id FROM reports WHERE project_id = $1) ORDER BY u.name`, [projectId]),
+        pool.query<{ id: string; building: string; name_en: string; name_ar: string }>(
+            `SELECT s.id, COALESCE(b.name, 'Site') AS building, s.name_en, s.name_ar
+            FROM stages s LEFT JOIN buildings b ON b.id = s.building_id
+            WHERE s.id IN (SELECT stage_id FROM reports WHERE project_id = $1)
+            ORDER BY b.name NULLS LAST, s.stage_order`, [projectId]),
+    ]);
+    return { authors: authors.rows, stages: stages.rows };
 }
 
 export async function findReport(projectId: string, reportId: string): Promise<Report | null> {

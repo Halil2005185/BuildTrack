@@ -15,7 +15,7 @@ if (!DATABASE.startsWith("buildtrack_test_")) throw new Error(`The tests must no
 export { pool };
 
 // The order of the README.
-const SQL_FILES = ["schema", "stages", "cost_items", "costs_stage", "reports", "updated_at_trigger", "building_models", "building_designs", "attendance", "ai", "site_tools", "work_rules"];
+const SQL_FILES = ["schema", "stages", "cost_items", "costs_stage", "reports", "updated_at_trigger", "building_models", "building_designs", "attendance", "ai", "site_tools", "work_rules", "indexes"];
 
 let address = "";
 

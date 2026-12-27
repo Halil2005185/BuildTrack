@@ -9,7 +9,7 @@ import { canOpenView, viewPath } from '../../app/paths';
 import { Button } from '../../components/ui/Button';
 import { ErrorState, LoadingState } from '../../components/ui/QueryState';
 import { useProject, useProjectHealth } from '../../hooks/useProjects';
-import { useReports } from '../../hooks/useReports';
+import { useReportsBetween } from '../../hooks/useReports';
 import { useStages } from '../../hooks/useStages';
 import { useAuthStore } from '../../store/authStore';
 import { siteSize } from '../../utils/floors';
@@ -35,13 +35,13 @@ function Pages({ projectId }: { projectId: string }) {
   const project = useProject(projectId);
   const stages = useStages(projectId);
   const health = useProjectHealth(projectId);
-  const reports = useReports(projectId);
   const loading = useIsFetching({ queryKey: ['projects', projectId] }) > 0;
   const today = todayInput(project.data?.time_zone);
   const [chosenFrom, setFrom] = useState('');
   const [chosenTo, setTo] = useState('');
   const to = chosenTo || today;
   const from = chosenFrom || daysBefore(today, 30);
+  const reports = useReportsBetween(projectId, from, to);
   const [costs, setCosts] = useState(false);
   const [photos, setPhotos] = useState(true);
   const name = project.data?.name;
@@ -60,7 +60,7 @@ function Pages({ projectId }: { projectId: string }) {
 
   const { summary, stages: list } = stages.data;
   const forecast = health.data?.forecast;
-  const shown = reports.data.filter((report) => report.report_date >= from && report.report_date <= to).sort((a, b) => a.report_date.localeCompare(b.report_date));
+  const shown = [...reports.data].sort((a, b) => a.report_date.localeCompare(b.report_date));
   const groups = [...new Set(list.map((stage) => stage.building_name))].map((building) => ({ building, stages: list.filter((stage) => stage.building_name === building) }));
 
   async function print() {

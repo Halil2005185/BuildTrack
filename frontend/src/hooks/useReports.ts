@@ -1,13 +1,23 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "./queryKeys";
 import * as reportsApi from "../api/reports";
+import type { PageQuery } from "../types/page";
 import type { CreateReportInput, NewPhoto, UpdateReportInput } from "../types/report";
 
-export function useReports(projectId: string | undefined) {
+export function useReports(projectId: string, query: PageQuery) {
     return useQuery({
-        queryKey: queryKeys.reports(projectId ?? ""),
-        queryFn: () => reportsApi.getReports(projectId!),
-        enabled: !!projectId,
+        queryKey: [...queryKeys.reports(projectId), query],
+        queryFn: () => reportsApi.getReports(projectId, query),
+        placeholderData: keepPreviousData,
+    });
+}
+
+/** All of them between two dates, for the PDF. */
+export function useReportsBetween(projectId: string, from: string, to: string) {
+    return useQuery({
+        queryKey: [...queryKeys.reports(projectId), from, to],
+        queryFn: () => reportsApi.getReportsBetween(projectId, from, to),
+        placeholderData: keepPreviousData,
     });
 }
 

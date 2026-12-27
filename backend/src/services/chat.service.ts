@@ -46,7 +46,7 @@ export async function getChatStatus(user: TokenPayload) {
     const off = { enabled: false, name: null, left: null };
     if (!ai || !user.companyId) return off;
     const balance = (await aiRepo.findBalances(user.companyId)).get(user.companyId);
-    const [person] = await aiRepo.findPersonLimits({ userId: user.userId });
+    const [person] = await aiRepo.findPersonLimits([user.userId]);
     if (!balance?.bought || !person) return off;
     return { enabled: true, name: ai.name, left: Math.max(0, Math.min(balance.left, person.ai_monthly_messages - person.ai_used)) };
 }

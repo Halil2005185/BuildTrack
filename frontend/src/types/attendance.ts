@@ -20,9 +20,20 @@ export interface AttendanceDay {
   /** "08:00", or null when the work hours are not set. */
   workStart: string | null;
   workEnd: string | null;
-  /** All employees who can come. */
-  workers: { id: string; name: string }[];
-  records: AttendanceRecord[];
+  /** One page: who came, then the employees of the project who did not. */
+  rows: AttendanceRow[];
+  total: number;              // who match the search and the filter
+  choosable: number;          // of them, who still have an account
+  /** The numbers of the whole day. */
+  counts: { all: number; came: number; late: number };
+  /** The newest scan of today. */
+  lastScan: AttendanceRecord | null;
+}
+
+export interface AttendanceRow {
+  userId: string | null;      // null if that account was deleted
+  name: string;
+  record: AttendanceRecord | null;   // null = did not come
 }
 
 export interface ByHandInput {

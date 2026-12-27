@@ -62,11 +62,10 @@ export async function addPackage(companyId: string, messages: number, price: num
 // Since the start of the month, or since the company admin started the count again (GREATEST skips an empty date).
 const USED_THIS_MONTH = `(SELECT COUNT(*)::int FROM ai_usage a WHERE a.user_id = u.id AND a.created_at >= GREATEST(date_trunc('month', NOW()), u.ai_reset_at))`;
 
-export async function findPersonLimits(where: { companyId: string } | { userId: string }) {
-    const [column, value] = "userId" in where ? ["id", where.userId] : ["company_id", where.companyId];
+export async function findPersonLimits(userIds: string[]) {
     const { rows } = await pool.query<{ id: string; ai_monthly_messages: number; ai_used: number }>(
-        `SELECT u.id, u.ai_monthly_messages, ${USED_THIS_MONTH} AS ai_used FROM users u WHERE u.${column} = $1`,
-        [value]
+        `SELECT u.id, u.ai_monthly_messages, ${USED_THIS_MONTH} AS ai_used FROM users u WHERE u.id = ANY($1::uuid[])`,
+        [userIds]
     );
     return rows;
 }

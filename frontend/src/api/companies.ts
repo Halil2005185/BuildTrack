@@ -1,11 +1,13 @@
 import { api } from "./client";
+import type { PageQuery } from "../types/page";
 import type { Company, CreateCompanyInput, UpdateCompanyInput } from "../types/company";
 
 // Platform admin only.
 
-export async function getCompanies(): Promise<Company[]> {
-    const res = await api.get<{ companies: Company[] }>("/admin/companies");
-    return res.data.companies;
+// One page: ?page=&size=&search=&status=. low = the names of all companies with few AI messages left.
+export async function getCompanies(query: PageQuery) {
+    const res = await api.get<{ companies: Company[]; total: number; low: string[] }>("/admin/companies", { params: query });
+    return res.data;
 }
 
 export async function getCompany(id: string): Promise<Company> {

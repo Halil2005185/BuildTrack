@@ -173,19 +173,19 @@ function EstimationContent({ projectId }: { projectId: string }) {
         {itemList.length > 0 ? (
           <div className="w-full overflow-x-auto max-sm:-mr-px">
             <table className="min-w-[730px] w-full border-collapse text-xs text-primary [&_th]:border-b [&_td]:border-b [&_th]:border-line [&_td]:border-line [&_th]:px-2 [&_th]:py-2 [&_td]:px-2 [&_td]:py-2 [&_th]:text-start [&_th]:text-[10px] [&_th]:leading-tight [&_th]:font-bold [&_th]:tracking-[.09em] [&_th]:text-muted [&_.text-right]:text-end [&_td]:py-2.5 [&_tfoot_th]:py-2.5 [&_tfoot_td]:py-2.5 [&_tfoot_th]:text-xs [&_tfoot_th]:tracking-normal [&_tfoot_td]:text-xs [&_tfoot_td]:tracking-normal [&_tfoot_tr:last-child]:font-bold [&_tfoot_tr:last-child]:text-brand [&_tfoot_tr:last-child_th]:text-brand [&_tfoot_tr:last-child_td]:text-brand">
-              <thead><tr><th>#</th><th>{t('ITEM')}</th><th className="text-end">{t('QTY')}</th><th>{t('UNIT')}</th><th className="text-end">{t('UNIT COST')}</th><th className="text-end">{t('TOTAL')}</th><th aria-label={t('Actions')} /></tr></thead>
+              <thead><tr><th>#</th><th>{t('ITEM')}</th><th>{t('QTY')}</th><th>{t('UNIT')}</th><th>{t('UNIT COST')}</th><th>{t('TOTAL')}</th><th aria-label={t('Actions')} /></tr></thead>
               <tbody>
                 {itemList.map((item, index) => (
                   <tr key={item.id}>
-                    <td className="text-muted">{index + 1}</td><td>{item.name}</td><td className="text-end">{item.quantity}</td><td>{item.unit}</td><td className="text-end">{formatCurrency(item.unit_price)}</td><td className="text-end">{formatCurrency(item.total)}</td>
+                    <td className="text-muted">{index + 1}</td><td>{item.name}</td><td>{item.quantity}</td><td>{item.unit}</td><td>{formatCurrency(item.unit_price)}</td><td>{formatCurrency(item.total)}</td>
                     <td className="flex items-center justify-end gap-2.5 whitespace-nowrap">{canEdit && <><Button size="sm" onClick={() => editItem(item)}>{t('Edit')}</Button><button className="cursor-pointer border-0 bg-transparent px-0.5 py-1 text-xs text-muted hover:text-danger hover:underline disabled:cursor-not-allowed disabled:opacity-50" disabled={deleteItem.isPending} onClick={() => removeItem(item)}>{t('Delete')}</button></>}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
-                <tr><th colSpan={5} className="text-start">{t('Estimated cost')}</th><th className="text-end">{formatCurrency(summary.estimatedCost)}</th><td /></tr>
-                <tr><td colSpan={5}>{t('Contingency')}{' '}{summary.contingencyRate}%</td><td className="text-end">{formatCurrency(summary.contingencyAmount)}</td><td /></tr>
-                <tr className="font-bold text-brand"><th colSpan={5} className="text-start">{t('Project budget')}</th><th className="text-end">{formatCurrency(summary.budget)}</th><td /></tr>
+                <tr><th colSpan={5} className="text-start">{t('Estimated cost')}</th><th>{formatCurrency(summary.estimatedCost)}</th><td /></tr>
+                <tr><td colSpan={5}>{t('Contingency')}{' '}{summary.contingencyRate}%</td><td>{formatCurrency(summary.contingencyAmount)}</td><td /></tr>
+                <tr className="font-bold text-brand"><th colSpan={5} className="text-start">{t('Project budget')}</th><th>{formatCurrency(summary.budget)}</th><td /></tr>
               </tfoot>
             </table>
           </div>

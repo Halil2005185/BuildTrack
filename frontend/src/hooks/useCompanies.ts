@@ -1,10 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "./queryKeys";
 import * as companiesApi from "../api/companies";
+import type { PageQuery } from "../types/page";
 import type { CreateCompanyInput, UpdateCompanyInput } from "../types/company";
 
-export function useCompanies() {
-    return useQuery({ queryKey: queryKeys.companies, queryFn: companiesApi.getCompanies });
+export function useCompanies(query: PageQuery) {
+    return useQuery({ queryKey: [...queryKeys.companies, "list", query], queryFn: () => companiesApi.getCompanies(query), placeholderData: keepPreviousData });
 }
 
 export function useCompany(id: string) {

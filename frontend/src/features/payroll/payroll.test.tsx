@@ -17,7 +17,9 @@ const rows: PayrollRow[] = [
   { user_id: 'c', name: 'Omar', days: 2, minutes: 960, half_days: 0, short_days: 0, no_check_out: 0, pay_type: null, rate: null, amount: null },
   { user_id: null, name: 'Gone', days: 1, minutes: 480, half_days: 0, short_days: 0, no_check_out: 0, pay_type: null, rate: null, amount: null },
 ];
-const payroll = (closed: Payroll['closed'] = null): Payroll => ({ people: rows, rules: { halfDayBelow: 240, noPayBelow: 60 }, closed });
+const payroll = (closed: Payroll['closed'] = null): Payroll => ({
+  people: rows, total: 4, choosable: 3, summary: { people: 4, amount: 1135, notSet: 2, noCheckOut: 1, shortDays: 0 }, rules: { halfDayBelow: 240, noPayBelow: 60 }, closed,
+});
 
 it('shows the total, and what is missing', async () => {
   logInAs('COMPANY_ADMIN');
@@ -42,6 +44,17 @@ it('sets the pay of several employees together', async () => {
   await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(vi.mocked(payrollApi.setPayRates).mock.lastCall?.[0]).toEqual({ month: thisMonth(), userIds: ['b', 'c'], payType: 'DAY', rate: 75.5 }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
+it('selects everyone on all pages', async () => {
+  logInAs('COMPANY_ADMIN');
+  vi.mocked(payrollApi.getPayroll).mockResolvedValue({ ...payroll(), total: 5000, choosable: 4999 });
+  vi.mocked(payrollApi.getPayrollIds).mockResolvedValue(Array.from({ length: 4999 }, (_, i) => (i < 3 ? 'abc'[i] : `id${i}`)));
+  show(<PayrollPage />);
+  await userEvent.click(await screen.findByLabelText('Select everyone'));
+  expect(await screen.findByText('4999 selected')).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: 'Set the pay' }));
+  expect(within(screen.getByRole('dialog')).getByText('Ali, Sami, Omar and 4996 more')).toBeTruthy();
 });
 
 it('closes a month after asking, and then nothing can be changed', async () => {

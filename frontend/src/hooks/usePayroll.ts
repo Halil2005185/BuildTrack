@@ -1,11 +1,12 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "./queryKeys";
 import * as payrollApi from "../api/payroll";
+import type { PageQuery } from "../types/page";
 
-export function usePayroll(month: string, enabled: boolean) {
+export function usePayroll(month: string, query: PageQuery, enabled: boolean) {
     return useQuery({
-        queryKey: [...queryKeys.payroll, month],
-        queryFn: () => payrollApi.getPayroll(month),
+        queryKey: [...queryKeys.payroll, month, query],
+        queryFn: () => payrollApi.getPayroll(month, query),
         placeholderData: keepPreviousData,
         enabled,
         staleTime: 0,   // the attendance may have changed

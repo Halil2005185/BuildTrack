@@ -16,7 +16,7 @@ export function workedTime(record: AttendanceRecord): string | null {
 /** 75 → "1 h 15 min" */
 export function duration(minutes: number): string {
   if (minutes < 60) return t('{0} min', minutes);
-  return minutes % 60 ? t('{0} h {1} min', Math.floor(minutes / 60), minutes % 60) : `${minutes / 60} h`;
+  return minutes % 60 ? t('{0} h {1} min', Math.floor(minutes / 60), minutes % 60) : t('{0} h', minutes / 60);
 }
 
 /** "15 min late, left 1 h early", or an empty text. */

@@ -1,4 +1,5 @@
 import { api } from "./client";
+import type { PageQuery } from "../types/page";
 import type { Account, CreateAccountInput, UpdateAccountInput } from "../types/account";
 
 // companyId given  -> platform admin managing that company
@@ -7,9 +8,10 @@ function base(companyId?: string) {
     return companyId ? `/admin/companies/${companyId}/accounts` : "/team";
 }
 
-export async function getAccounts(companyId?: string): Promise<Account[]> {
-    const res = await api.get<{ accounts: Account[] }>(base(companyId));
-    return res.data.accounts;
+// One page: ?page=&size=&search=&role=&status=&project=
+export async function getAccounts(query: PageQuery, companyId?: string) {
+    const res = await api.get<{ accounts: Account[]; total: number }>(base(companyId), { params: query });
+    return res.data;
 }
 
 export async function createAccount(data: CreateAccountInput, companyId?: string): Promise<Account> {

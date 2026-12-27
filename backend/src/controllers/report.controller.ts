@@ -2,13 +2,20 @@ import { Request, Response } from "express";
 import asyncHandler from "express-async-handler";
 import * as reportService from "../services/report.service";
 import {
-    photoParams, projectIdParam, reportParams, createReportSchema, updateReportSchema,
+    photoParams, projectIdParam, reportParams, reportsQuery, reportDatesQuery, createReportSchema, updateReportSchema,
 } from "../validators/report.validator";
 
-// GET /reports
+// GET /reports?page=&size=&search=&from=&to=&stage=&author=
 export const list = asyncHandler(async (req: Request, res: Response) => {
     const { projectId } = projectIdParam.parse(req.params);
-    res.json({ reports: await reportService.listReports(req.user!, projectId) });
+    res.json(await reportService.listReports(req.user!, projectId, reportsQuery.parse(req.query)));
+});
+
+// GET /reports/between?from=&to=: all of them, for the PDF
+export const listBetween = asyncHandler(async (req: Request, res: Response) => {
+    const { projectId } = projectIdParam.parse(req.params);
+    const { from, to } = reportDatesQuery.parse(req.query);
+    res.json({ reports: await reportService.listReportsBetween(req.user!, projectId, from, to) });
 });
 
 // POST /reports

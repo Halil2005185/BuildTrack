@@ -1,5 +1,6 @@
 import type pg from "pg";
 import { pool, withTransaction } from "../config/db";
+import { contains, limitOf } from "../utils/page";
 import { AttendanceCode, AttendanceRow, WorkHours } from "../types/attendance.types";
 
 const RECORD = `id, user_id, worker_name, day::text AS day, check_in, check_out,
@@ -56,6 +57,73 @@ export async function saveWorkHours(projectId: string, day: string, hours: WorkH
         await client.query(`UPDATE projects SET work_start = $2, work_end = $3 WHERE id = $1`, params);
         await client.query(`UPDATE attendance SET work_start = $2, work_end = $3 WHERE project_id = $1 AND day = $4`, [...params, day]);
     });
+}
+
+// ----- One page of a day -----
+
+// $1 project, $2 day, $3 time zone, $4 search. Everyone who came, and the employees of the project who did not.
+const PEOPLE_OF_DAY = `
+    WITH people AS (
+        SELECT a.id, a.user_id, a.worker_name AS name, a.check_in,
+            COALESCE(clock.day = a.day AND clock.minute > a.work_start, FALSE) AS late
+        FROM attendance a
+        CROSS JOIN LATERAL (
+            SELECT (a.check_in AT TIME ZONE $3)::date AS day, date_trunc('minute', a.check_in AT TIME ZONE $3)::time AS minute
+        ) clock
+        WHERE a.project_id = $1 AND a.day = $2
+        UNION ALL
+        SELECT NULL, u.id, u.name, NULL, FALSE
+        FROM project_employees pe
+        JOIN users u ON u.id = pe.user_id AND u.role = 'EMPLOYEE' AND u.is_active
+        WHERE pe.project_id = $1 AND NOT EXISTS (SELECT 1 FROM attendance a WHERE a.project_id = $1 AND a.day = $2 AND a.user_id = u.id)
+    )`;
+// $5 show
+const MATCHES = `name ILIKE $4 AND ($5 = 'all' OR ($5 = 'came' AND id IS NOT NULL) OR ($5 = 'late' AND late) OR ($5 = 'absent' AND id IS NULL))`;
+
+export interface DayFilter {
+    projectId: string;
+    day: string;
+    timeZone: string;
+    search: string;
+    show: string;
+}
+
+const filterParams = ({ projectId, day, timeZone, search, show }: DayFilter) => [projectId, day, timeZone, contains(search), show];
+
+/** Who came first is on top, then the others by name. */
+export async function findDayPeople(filter: DayFilter, page: { page: number; size: number }) {
+    const { limit, offset } = limitOf(page);
+    const { rows } = await pool.query<{ id: string | null; user_id: string | null; name: string }>(
+        `${PEOPLE_OF_DAY} SELECT id, user_id, name FROM people WHERE ${MATCHES} ORDER BY check_in NULLS LAST, name, user_id LIMIT $6 OFFSET $7`,
+        [...filterParams(filter), limit, offset]
+    );
+    return rows;
+}
+
+/** The numbers of the whole day; matching = with the search and the filter, choosable = those of them who still have an account. */
+export async function countDayPeople(filter: DayFilter) {
+    const { rows } = await pool.query<{ all: number; came: number; late: number; matching: number; choosable: number }>(
+        `${PEOPLE_OF_DAY} SELECT COUNT(*)::int AS all, COUNT(id)::int AS came, COUNT(*) FILTER (WHERE late)::int AS late,
+            COUNT(*) FILTER (WHERE ${MATCHES})::int AS matching, COUNT(user_id) FILTER (WHERE ${MATCHES})::int AS choosable
+        FROM people`, filterParams(filter));
+    return rows[0];
+}
+
+export async function findDayPeopleIds(filter: DayFilter): Promise<string[]> {
+    const { rows } = await pool.query<{ user_id: string }>(`${PEOPLE_OF_DAY} SELECT user_id FROM people WHERE user_id IS NOT NULL AND ${MATCHES}`, filterParams(filter));
+    return rows.map((row) => row.user_id);
+}
+
+export async function findRecordsById(ids: string[]): Promise<AttendanceRow[]> {
+    const { rows } = await pool.query<AttendanceRow>(`SELECT ${RECORD} FROM attendance WHERE id = ANY($1::uuid[])`, [ids]);
+    return rows;
+}
+
+/** The newest check-in or check-out with the QR code. */
+export async function findLastScan(projectId: string, day: string): Promise<AttendanceRow | null> {
+    const { rows } = await pool.query<AttendanceRow>(
+        `SELECT ${RECORD} FROM attendance WHERE project_id = $1 AND day = $2 AND NOT by_hand ORDER BY GREATEST(check_in, check_out) DESC LIMIT 1`, [projectId, day]);
+    return rows[0] ?? null;
 }
 
 // ----- Records -----
@@ -134,12 +202,14 @@ export async function findDayRecords(projectId: string, day: string): Promise<At
     return rows;
 }
 
-export async function findWorkerRecords(projectId: string, userId: string): Promise<AttendanceRow[]> {
-    const { rows } = await pool.query<AttendanceRow>(
-        `SELECT ${RECORD} FROM attendance WHERE project_id = $1 AND user_id = $2 ORDER BY day DESC LIMIT 60`,
-        [projectId, userId]
-    );
-    return rows;
+export async function findWorkerRecords(projectId: string, userId: string, page: { page: number; size: number }): Promise<{ records: AttendanceRow[]; total: number }> {
+    const { limit, offset } = limitOf(page);
+    const [{ rows: records }, { rows: [{ total }] }] = await Promise.all([
+        pool.query<AttendanceRow>(
+            `SELECT ${RECORD} FROM attendance WHERE project_id = $1 AND user_id = $2 ORDER BY day DESC LIMIT $3 OFFSET $4`, [projectId, userId, limit, offset]),
+        pool.query<{ total: number }>(`SELECT COUNT(*)::int AS total FROM attendance WHERE project_id = $1 AND user_id = $2`, [projectId, userId]),
+    ]);
+    return { records, total };
 }
 
 export async function findRecord(projectId: string, userId: string, day: string): Promise<AttendanceRow | null> {

@@ -4,10 +4,11 @@ import * as projectsApi from "../api/projects";
 import type { CreateProjectInput, UpdateProjectInput } from "../types/project";
 
 
-export function useProjects() {
+export function useProjects(enabled = true) {
     return useQuery({
         queryKey: queryKeys.projects,
         queryFn: projectsApi.getProjects,
+        enabled,
     });
 }
 

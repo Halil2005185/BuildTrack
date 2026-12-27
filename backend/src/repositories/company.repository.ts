@@ -1,4 +1,6 @@
 import { pool, withTransaction } from "../config/db";
+import { contains, limitOf } from "../utils/page";
+import { Page } from "../validators/page.validator";
 
 export interface Company {
     id: string;
@@ -16,9 +18,21 @@ const COMPANY_SELECT = `
     FROM companies c
 `;
 
-export async function findCompanies(): Promise<Company[]> {
-    const { rows } = await pool.query<Company>(`${COMPANY_SELECT} ORDER BY c.created_at DESC`);
-    return rows;
+/** ids: only these companies, or null for all. */
+export async function findCompanies(page: Page, active: boolean | null, ids: string[] | null): Promise<{ companies: Company[]; total: number }> {
+    const where = `WHERE c.name ILIKE $1 AND ($2::boolean IS NULL OR c.is_active = $2) AND ($3::uuid[] IS NULL OR c.id = ANY($3))`;
+    const params = [contains(page.search), active, ids];
+    const { limit, offset } = limitOf(page);
+    const [{ rows: companies }, { rows: [{ total }] }] = await Promise.all([
+        pool.query<Company>(`${COMPANY_SELECT} ${where} ORDER BY c.created_at DESC, c.id LIMIT $4 OFFSET $5`, [...params, limit, offset]),
+        pool.query<{ total: number }>(`SELECT COUNT(*)::int AS total FROM companies c ${where}`, params),
+    ]);
+    return { companies, total };
+}
+
+export async function findCompanyNames(ids: string[]): Promise<string[]> {
+    const { rows } = await pool.query<{ name: string }>(`SELECT name FROM companies WHERE id = ANY($1::uuid[]) ORDER BY name`, [ids]);
+    return rows.map((row) => row.name);
 }
 
 export async function findCompany(id: string): Promise<Company | null> {

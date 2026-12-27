@@ -103,6 +103,7 @@ Company
 - **Currency:** each company chooses its own for all costs, budgets and pay.
 - **Multi-tenant:** each company has its own projects and accounts and can't see another company's data. Stopping an account or a company takes effect immediately.
 - **Help chat:** a help button on every page with ready answers for the page and the role of the user. They work without AI; they are in `frontend/src/features/help/helpTopics.ts`.
+- **Long lists in pages:** companies, accounts, attendance, payroll and reports are sent 10, 20 or 50 at a time, and the database does the search and the filters. Totals, the Excel file and "select everyone" still count all of them.
 - **Three languages:** English, Turkish and Arabic (from right to left), chosen on the login page or next to "Log out". The texts are in `frontend/src/i18n/tr.json` and `ar.json`; English is written in the code with `t('...')`. A test fails when a text has no translation.
 - **AI assistant (optional):** with an API key, the chat answers questions in the user's language, also about the project: "who was late today?". Every project has its own chat, and the assistant knows its name, owner, dates and state. It only reads, it gets only the data this user can open, and it refuses other subjects. Without a key, or when the AI fails, the ready answers are used.
 - **Speak instead of typing:** the microphone in the chat writes what you say, in English, Turkish or Arabic. The browser does it (Chrome, Safari, sometimes Edge); in other browsers there is no microphone button, so it needs no key; the browser may send the sound to its maker (Google, Apple) for this.
@@ -295,9 +296,10 @@ psql -U postgres -d buildtrack -f backend/src/sql/attendance.sql
 psql -U postgres -d buildtrack -f backend/src/sql/ai.sql
 psql -U postgres -d buildtrack -f backend/src/sql/site_tools.sql
 psql -U postgres -d buildtrack -f backend/src/sql/work_rules.sql
+psql -U postgres -d buildtrack -f backend/src/sql/indexes.sql
 ```
 
-**Updating an older database?** The last six files are safe to run on it, also more than once. The `*_migration*.sql` files are only for databases from before those changes. After `site_tools.sql`, employees keep the projects where they already have attendance; put the others on their projects.
+**Updating an older database?** The last seven files are safe to run on it, also more than once. The `*_migration*.sql` files are only for databases from before those changes. After `site_tools.sql`, employees keep the projects where they already have attendance; put the others on their projects.
 
 **2. Backend:** copy `backend/.env.example` to `backend/.env` and fill in `PGPASSWORD` and `JWT_SECRET` (a long random text).
 
@@ -307,6 +309,16 @@ npm install
 npm run create-admin -- admin@example.com "Admin"   # prints the password once
 npm run dev
 ```
+
+**Demo data (optional).** To try the site with a lot of data, run this in `backend` (about a minute, 600 MB):
+
+```bash
+npm run demo-data              # 200,000 accounts in 391 companies with 1,990 projects
+npm run demo-data -- 20000     # another number of accounts
+npm run demo-data -- remove    # deletes the demo data again
+```
+
+It prints the accounts to log in with. Your own companies are not touched, and it only runs on a database on your own computer.
 
 **3. Frontend:** create `frontend/.env`
 

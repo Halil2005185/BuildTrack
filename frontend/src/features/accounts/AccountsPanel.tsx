@@ -8,6 +8,10 @@ import { CheckList } from '../../components/ui/CheckList';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { Modal } from '../../components/ui/Modal';
 import { Panel } from '../../components/ui/Panel';
+import { FilterSelect } from '../../components/list/FilterSelect';
+import { Pager } from '../../components/list/Pager';
+import { SearchField } from '../../components/list/SearchField';
+import { usePageQuery } from '../../hooks/usePageQuery';
 import { ErrorState, LoadingState } from '../../components/ui/QueryState';
 import { useAccounts, useCreateAccount, useDeleteAccount, useResetAiUsage, useResetPassword, useUpdateAccount } from '../../hooks/useAccounts';
 import { useProjects } from '../../hooks/useProjects';
@@ -24,7 +28,9 @@ const aiUsedUp = (account: Account) => account.ai_monthly_messages > 0 && accoun
 // companyId: set when the platform admin manages a company; empty for a company admin's own team.
 export function AccountsPanel({ companyId }: { companyId?: string }) {
   const myId = useAuthStore((state) => state.user?.id);
-  const accounts = useAccounts(companyId);
+  const { query, change, filtered } = usePageQuery(companyId ? ['role', 'status'] : ['role', 'status', 'project']);
+  const accounts = useAccounts(query, companyId);
+  const projects = useProjects(!companyId);
   const updateAccount = useUpdateAccount(companyId);
   const deleteAccount = useDeleteAccount(companyId);
   const [addOpen, setAddOpen] = useState(false);
@@ -48,6 +54,14 @@ export function AccountsPanel({ companyId }: { companyId?: string }) {
       {error && <p className="mt-0 mb-3 text-xs text-danger" role="alert">{error}</p>}
       {accounts.isPending && <LoadingState label={t('Loading accounts…')} />}
       {accounts.isError && <ErrorState error={accounts.error} onRetry={() => void accounts.refetch()} />}
+      {accounts.isSuccess && (filtered || accounts.data.total > 5) && (
+        <div className="mb-3 flex flex-wrap gap-2">
+          <SearchField label={t('Search by name or email')} value={query.search} onSearch={(search) => change({ search })} className="sm:flex-[1_1_240px]" />
+          <FilterSelect label={t('Role')} all={t('All roles')} value={query.role} onChange={(role) => change({ role })} options={roles.map((id) => ({ id, name: roleLabels[id] }))} />
+          <FilterSelect label={t('Status')} all={t('Active and stopped')} value={query.status} onChange={(status) => change({ status })} options={[{ id: 'active', name: t('Active') }, { id: 'stopped', name: t('Stopped') }]} />
+          {!companyId && <FilterSelect label={t('Project')} all={t('All projects')} value={query.project} onChange={(project) => change({ project })} options={projects.data ?? []} />}
+        </div>
+      )}
       {accounts.isSuccess && (
         <div className="w-full overflow-x-auto">
           <table className="w-full min-w-[840px] border-collapse text-sm text-primary [&_td]:border-b [&_td]:border-line [&_td]:px-2 [&_td]:py-3 [&_th]:border-b [&_th]:border-line [&_th]:px-2 [&_th]:py-2.5 [&_th]:text-start [&_th]:text-[10px] [&_th]:font-bold [&_th]:tracking-[.09em] [&_th]:text-muted">
@@ -55,7 +69,7 @@ export function AccountsPanel({ companyId }: { companyId?: string }) {
               <tr><th>{t('NAME')}</th><th>{t('EMAIL')}</th><th>{t('ROLE')}</th><th>{t('STATUS')}</th><th>{t('AI THIS MONTH')}</th><th>{t('ADDED')}</th><th /></tr>
             </thead>
             <tbody>
-              {accounts.data.map((account) => {
+              {accounts.data.accounts.map((account) => {
                 const isMe = account.id === myId;
                 return (
                   <tr key={account.id} className={account.is_active ? '' : 'text-muted'}>
@@ -92,6 +106,8 @@ export function AccountsPanel({ companyId }: { companyId?: string }) {
               })}
             </tbody>
           </table>
+          {accounts.data.accounts.length === 0 && <p className="m-0 p-3 text-sm text-muted">{t('Nothing matches.')}</p>}
+          <Pager query={query} total={accounts.data.total} onChange={change} />
         </div>
       )}
 
