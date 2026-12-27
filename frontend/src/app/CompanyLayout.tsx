@@ -40,19 +40,19 @@ export function CompanyLayout() {
     <div className="min-h-screen">
       <header className="sticky top-0 z-20 border-b border-line bg-surface">
         <div className="h-1.5 bg-[repeating-linear-gradient(130deg,var(--color-brand)_0_12px,var(--color-primary)_12px_24px)]" />
-        <div className="mx-auto flex max-w-[1800px] flex-wrap items-center gap-x-6 gap-y-2 px-6 py-3 max-sm:px-3">
+        <div className="mx-auto flex max-w-[1800px] flex-wrap items-center gap-x-6 gap-y-2 px-6 py-3 max-sm:gap-x-2 max-sm:gap-y-1.5 max-sm:px-3 max-sm:py-2">
           <div>
             <div className="text-lg leading-none font-extrabold tracking-[-.035em] text-primary">SITEBOARD</div>
             {user?.company_name && <div className="mt-1 text-xs text-muted">{user.company_name}</div>}
           </div>
-          <nav className="flex gap-1" aria-label="Company navigation">
+          <nav className="flex gap-1 max-sm:order-last max-sm:w-full" aria-label="Company navigation">
             <NavLink to="/" end className={tab}>All projects</NavLink>
             {isCompanyAdmin && <NavLink to="/team" className={tab}>Team</NavLink>}
             {isCompanyAdmin && <NavLink to="/payroll" className={tab}>Payroll</NavLink>}
           </nav>
           {user && (
             <div className="ml-auto flex items-center gap-3">
-              <div className="text-right">
+              <div className="text-right max-sm:hidden">
                 <div className="text-sm font-semibold text-primary">{user.name}</div>
                 <div className="text-[10px] font-bold tracking-[.08em] text-muted">{(roleNames[user.role] ?? user.role).toUpperCase()}</div>
               </div>

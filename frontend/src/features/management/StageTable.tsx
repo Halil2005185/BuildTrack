@@ -150,7 +150,7 @@ export function StageTable({ projectId, stages, building, canEdit, projectStart,
         </div>
       )}
       <div className="w-full overflow-x-auto">
-        <table className="min-w-[1020px] w-full border-collapse text-xs text-primary [&_th]:border-b [&_td]:border-b [&_th]:border-line [&_td]:border-line [&_th]:px-2 [&_th]:py-2.5 [&_td]:px-2 [&_td]:py-2.5 [&_th]:text-left [&_th]:text-[10px] [&_th]:leading-tight [&_th]:font-bold [&_th]:tracking-[.09em] [&_th]:text-muted [&_.text-right]:text-right [&_.arabic-name]:mt-1 [&_.arabic-name]:block [&_.arabic-name]:text-xs [&_.arabic-name]:text-muted [&_.arabic-name]:[direction:rtl] [&_.arabic-name]:text-left">
+        <table className="min-w-[1020px] w-full border-collapse max-md:block max-md:min-w-0 max-md:[&_td]:block max-md:[&_td]:border-0 max-md:[&_td]:p-0 max-md:[&_tbody]:block max-md:[&_thead]:hidden text-xs text-primary [&_th]:border-b [&_td]:border-b [&_th]:border-line [&_td]:border-line [&_th]:px-2 [&_th]:py-2.5 [&_td]:px-2 [&_td]:py-2.5 [&_th]:text-left [&_th]:text-[10px] [&_th]:leading-tight [&_th]:font-bold [&_th]:tracking-[.09em] [&_th]:text-muted [&_.text-right]:text-right [&_.arabic-name]:mt-1 [&_.arabic-name]:block [&_.arabic-name]:text-xs [&_.arabic-name]:text-muted [&_.arabic-name]:[direction:rtl] [&_.arabic-name]:text-left">
           <thead><tr><th>#</th><th>STAGE</th><th>DATES</th><th className="text-right">SPENT</th><th>PROGRESS</th><th className="text-right">PLANNED</th><th>STATUS</th><th /></tr></thead>
           <tbody>
             {stages.length === 0 && <tr><td colSpan={8} className="text-center text-muted">{building ? 'This building has no stages yet.' : 'No site stages yet. Add work for the whole site, like roads, fences or landscaping.'}</td></tr>}
@@ -305,6 +305,8 @@ function StageRow({ stage, canEdit, isExpanded, bulkPending, onToggle, onFloorCh
   // so clicking checkboxes and buttons in the row never starts a drag.
   const [handleHeld, setHandleHeld] = useState(false);
 
+  // On a phone every stage is a card: the row becomes a grid of two columns.
+  const card = 'max-md:mb-3 max-md:grid max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-3 max-md:rounded-md max-md:border max-md:border-line max-md:p-3';
   let rowClass = 'transition-colors duration-700';
   if (isHighlighted) rowClass += ' bg-blue-light';
   if (isDragging) rowClass = 'opacity-40';
@@ -313,12 +315,12 @@ function StageRow({ stage, canEdit, isExpanded, bulkPending, onToggle, onFloorCh
 
   const floors = stage.floors;
   const doneHere = stage.doneFloors;
-  const arrow = 'grid h-5 w-5 cursor-pointer place-items-center rounded border-0 bg-transparent p-0 text-muted hover:bg-surface-subtle hover:text-primary disabled:cursor-not-allowed disabled:opacity-30';
+  const arrow = 'grid h-5 w-5 max-md:h-10 max-md:w-10 cursor-pointer place-items-center rounded border-0 bg-transparent p-0 text-muted hover:bg-surface-subtle hover:text-primary disabled:cursor-not-allowed disabled:opacity-30';
   return (
     <>
       <tr
         ref={(row) => keepRow(stage.id, row)}
-        className={rowClass}
+        className={`${card} ${rowClass}`}
         draggable={canEdit && handleHeld}
         onDragStart={(event) => {
           event.dataTransfer.effectAllowed = 'move';
@@ -338,11 +340,11 @@ function StageRow({ stage, canEdit, isExpanded, bulkPending, onToggle, onFloorCh
           onDragEnd();
         }}
       >
-        <td>
+        <td className="max-md:order-2 max-md:justify-self-end">
           <div className="flex items-center gap-1">
             {canEdit && (
               <span
-                className="grid h-6 w-4 cursor-grab place-items-center text-muted hover:text-primary active:cursor-grabbing"
+                className="grid h-6 w-4 cursor-grab max-md:hidden place-items-center text-muted hover:text-primary active:cursor-grabbing"
                 title="Drag to reorder"
                 aria-hidden
                 onMouseDown={() => setHandleHeld(true)}
@@ -351,19 +353,19 @@ function StageRow({ stage, canEdit, isExpanded, bulkPending, onToggle, onFloorCh
                 <GripVertical size={14} />
               </span>
             )}
-            <span className="inline-grid h-6 w-6 place-items-center rounded-full border border-line bg-surface-subtle text-xs text-primary">{stage.stage_order}</span>
+            <span className="inline-grid h-6 w-6 place-items-center rounded-full max-md:hidden border border-line bg-surface-subtle text-xs text-primary">{stage.stage_order}</span>
             {canEdit && (
-              <span className="flex flex-col">
+              <span className="flex flex-col max-md:flex-row">
                 <button type="button" className={arrow} aria-label={`Move ${stage.nameEn} up`} title="Move up" disabled={isFirst} onClick={() => onMove('up')}><ChevronUp size={14} aria-hidden /></button>
                 <button type="button" className={arrow} aria-label={`Move ${stage.nameEn} down`} title="Move down" disabled={isLast} onClick={() => onMove('down')}><ChevronDown size={14} aria-hidden /></button>
               </span>
             )}
           </div>
         </td>
-        <td><span className="flex min-w-36 items-center gap-1.5 font-semibold">{stage.nameEn}{stage.is_main && <span className="inline-flex rounded-full border border-blue-border bg-blue-light px-1.5 py-0.5 text-[10px] leading-none font-bold text-blue" title="Main stage: finished in order, floor by floor">MAIN</span>}{stage.is_site && <span className="inline-flex rounded-full border border-line bg-surface-subtle px-1.5 py-0.5 text-[10px] leading-none font-bold text-muted" title="Site stage: work for the whole site, no floors">SITE</span>}</span><small className="mt-1 block text-xs text-muted [direction:rtl] text-left">{stage.nameAr}</small></td>
-        <td className="min-w-30"><span className="my-1 block whitespace-nowrap font-mono text-xs tabular-nums">{formatDate(stage.start_date)}</span><span className="my-1 block whitespace-nowrap font-mono text-xs tabular-nums">{formatDate(stage.end_date)}</span></td>
-        <td className="text-right">{formatCurrency(stage.spent)}</td>
-        <td className="min-w-36">
+        <td className="max-md:order-1 max-md:self-center"><span className="flex min-w-36 items-center gap-1.5 font-semibold max-md:min-w-0 max-md:flex-wrap max-md:text-sm">{stage.nameEn}{stage.is_main && <span className="inline-flex rounded-full border border-blue-border bg-blue-light px-1.5 py-0.5 text-[10px] leading-none font-bold text-blue" title="Main stage: finished in order, floor by floor">MAIN</span>}{stage.is_site && <span className="inline-flex rounded-full border border-line bg-surface-subtle px-1.5 py-0.5 text-[10px] leading-none font-bold text-muted" title="Site stage: work for the whole site, no floors">SITE</span>}</span><small className="mt-1 block text-xs text-muted [direction:rtl] text-left">{stage.nameAr}</small></td>
+        <td className="min-w-30 max-md:order-4 max-md:min-w-0"><CardLabel>Dates</CardLabel><span className="my-1 block whitespace-nowrap font-mono text-xs tabular-nums">{formatDate(stage.start_date)}</span><span className="my-1 block whitespace-nowrap font-mono text-xs tabular-nums">{formatDate(stage.end_date)}</span></td>
+        <td className="text-right max-md:order-5 max-md:!text-left"><CardLabel>Spent</CardLabel>{formatCurrency(stage.spent)}</td>
+        <td className="min-w-36 max-md:order-3 max-md:col-span-2">
           {stage.is_site ? (
             // A site stage has one checkbox for the whole site.
             <label className={`flex items-center gap-1.5 font-semibold ${canEdit ? 'cursor-pointer' : 'cursor-default'} [&_input]:accent-blue`}>
@@ -374,18 +376,18 @@ function StageRow({ stage, canEdit, isExpanded, bulkPending, onToggle, onFloorCh
             <>
               <div className="mb-2 whitespace-nowrap font-mono text-xs tabular-nums">{stage.doneFloors} of {stage.totalFloors} floors · {stage.progress}%</div>
               <div className="h-1.5 w-full overflow-hidden rounded-full border border-track-border bg-track"><div className="h-full min-w-0 rounded-full bg-blue transition-[width] duration-200" style={{ width: `${stage.progress}%` }} /></div>
-              <Button size="sm" className="mt-2" onClick={onToggle}>{isExpanded ? 'Hide floors' : 'Show floors'}</Button>
+              <Button size="sm" className="mt-2 max-md:min-h-10 max-md:w-full" onClick={onToggle}>{isExpanded ? 'Hide floors' : 'Show floors'}</Button>
             </>
           )}
         </td>
-        <td className="text-right font-mono text-xs tabular-nums">{stage.planned}%</td>
-        <td><span className={`inline-flex rounded-full border px-2 py-1 text-[10px] font-semibold ${statusStyles[stage.status]}`}>{statusLabel(stage)}</span></td>
-        <td className="flex gap-1.5 whitespace-nowrap max-sm:gap-1">{canEdit && <><Button size="sm" className="max-sm:px-2" onClick={onAddCost}>Add cost</Button><Button size="sm" className="max-sm:px-2" onClick={onEdit}>Edit</Button><Button size="sm" variant="danger" className="max-sm:px-2" aria-label={`Delete ${stage.nameEn}`} title="Delete stage" disabled={deletePending} onClick={onDelete}><Trash2 size={14} aria-hidden /></Button></>}</td>
+        <td className="text-right font-mono text-xs tabular-nums max-md:order-6 max-md:!text-left"><CardLabel>Planned</CardLabel>{stage.planned}%</td>
+        <td className="max-md:order-7"><CardLabel>Status</CardLabel><span className={`inline-flex rounded-full border px-2 py-1 text-[10px] font-semibold ${statusStyles[stage.status]}`}>{statusLabel(stage)}</span></td>
+        <td className="flex gap-1.5 whitespace-nowrap max-md:order-8 max-md:col-span-2 max-md:!flex max-md:[&>button]:min-h-10 max-md:[&>button]:flex-1">{canEdit && <><Button size="sm" onClick={onAddCost}>Add cost</Button><Button size="sm" onClick={onEdit}>Edit</Button><Button size="sm" variant="danger" aria-label={`Delete ${stage.nameEn}`} title="Delete stage" disabled={deletePending} onClick={onDelete}><Trash2 size={14} aria-hidden /></Button></>}</td>
       </tr>
       {isExpanded && !stage.is_site && (
-        <tr ref={(row) => keepRow(`${stage.id}:floors`, row)} className="bg-surface-subtle">
+        <tr ref={(row) => keepRow(`${stage.id}:floors`, row)} className="bg-surface-subtle max-md:-mt-3 max-md:mb-3 max-md:block max-md:rounded-b-md max-md:border max-md:border-t-0 max-md:border-line">
           <td className="!p-0" colSpan={8}>
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-13 py-3 text-xs text-muted max-sm:pl-3.5 [&_strong]:text-primary [&_input]:accent-blue">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-13 py-3 text-xs text-muted max-md:px-3 max-md:[&_label]:min-h-8 [&_strong]:text-primary [&_input]:accent-blue">
               <strong>{stage.nameEn} · floors ({doneHere} of {floors.length})</strong>
               {floors.length === 0 && <span>No floors recorded for this building.</span>}
               {floors.map((floor) => {
@@ -418,6 +420,11 @@ function StageRow({ stage, canEdit, isExpanded, bulkPending, onToggle, onFloorCh
       )}
     </>
   );
+}
+
+/** The name of a value: on a phone there is no table header above it. */
+function CardLabel({ children }: { children: string }) {
+  return <span className="mb-0.5 block text-xs font-normal text-muted md:hidden">{children}</span>;
 }
 
 const dialogField = 'flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-muted [&_input]:h-10 [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-md [&_input]:border [&_input]:border-line [&_input]:bg-surface [&_input]:px-3 [&_input]:text-sm [&_input]:font-normal [&_input]:text-primary [&_input::placeholder]:text-muted';
