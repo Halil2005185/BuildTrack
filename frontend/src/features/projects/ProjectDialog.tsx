@@ -1,4 +1,4 @@
-import { t } from '../../i18n';
+import { plural, t } from '../../i18n';
 import { useState, type FormEvent } from 'react';
 import type { CreateProjectInput, Project } from '../../types/project';
 import { IfcFileField } from '../../components/ui/IfcFileField';
@@ -30,6 +30,8 @@ export function ProjectDialog({ project, onClose, onSaved }: ProjectDialogProps)
   const [contingency, setContingency] = useState(project?.contingency ?? 10);
   const [timeZone, setTimeZone] = useState(project?.time_zone ?? here);
   const [ownerEmail, setOwnerEmail] = useState('');
+  const [moveStages, setMoveStages] = useState(true);
+  const movedDays = project && startDate ? Math.round((Date.parse(startDate) - Date.parse(project.start_date)) / 86_400_000) : 0;
   const [error, setError] = useState('');
   const createProject = useCreateProject();
   const updateProject = useUpdateProject(project?.id ?? '');
@@ -86,7 +88,7 @@ export function ProjectDialog({ project, onClose, onSaved }: ProjectDialogProps)
       ...(ownerEmail.trim() ? { ownerEmail: ownerEmail.trim() } : {}),
     };
     try {
-      if (project) finish(await updateProject.mutateAsync(values));
+      if (project) finish(await updateProject.mutateAsync({ ...values, moveStages: movedDays !== 0 && moveStages }));
       else await createWithFile(values);
     } catch (caught) {
       setError(getErrorMessage(caught));
@@ -161,6 +163,12 @@ export function ProjectDialog({ project, onClose, onSaved }: ProjectDialogProps)
           <span>{t('Owner email (optional)')}</span>
           <input type="email" value={ownerEmail} onChange={(event) => setOwnerEmail(event.target.value)} placeholder={project ? t('Leave empty to keep the current owner') : t('Owner account that can read this project')} />
         </label>
+        {movedDays !== 0 && (
+          <label className="col-span-full flex cursor-pointer items-start gap-2.5 rounded-md border border-line bg-surface-subtle p-3 text-xs text-primary max-sm:col-auto">
+            <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-brand" checked={moveStages} onChange={(event) => setMoveStages(event.target.checked)} />
+            <span>{movedDays > 0 ? plural(movedDays, 'Move the stages that have not started 1 day later too', 'Move the stages that have not started {0} days later too') : plural(-movedDays, 'Move the stages that have not started 1 day earlier too', 'Move the stages that have not started {0} days earlier too')}<span className="mt-0.5 block text-muted">{t('Stages with a finished floor or a cost keep their dates.')}</span></span>
+          </label>
+        )}
         {error && <p className="col-span-full m-0 text-xs text-danger" role="alert">{error}</p>}
       </div>
     </Modal>

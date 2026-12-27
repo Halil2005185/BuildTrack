@@ -1,5 +1,5 @@
 import { t } from '../../i18n';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { getErrorMessage } from '../../api/client';
 import { Button } from '../../components/ui/Button';
@@ -28,8 +28,19 @@ export function ReportPhoto({ report, photoId, alt, className, now = false }: Ph
     return () => observer.disconnect();
   }, [seen]);
 
-  if (photo.data) return <img src={photo.data} alt={alt} className={className} />;
+  if (photo.data) return <BlobImage blob={photo.data} alt={alt} className={className} />;
   return <div ref={place} className={`grid place-items-center bg-surface-subtle text-center text-xs text-muted ${className}`}>{photo.isError ? t('Not loaded') : ''}</div>;
+}
+
+/** The address of the photo only lives as long as the picture is on the page, so the memory is free again. */
+function BlobImage({ blob, alt, className }: { blob: Blob; alt: string; className: string }) {
+  const image = useRef<HTMLImageElement>(null);
+  useLayoutEffect(() => {
+    const url = URL.createObjectURL(blob);
+    if (image.current) image.current.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [blob]);
+  return <img ref={image} alt={alt} className={className} />;
 }
 
 /** Small photos under a report; a click makes one big. */

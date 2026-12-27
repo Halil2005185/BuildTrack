@@ -55,7 +55,7 @@ async function allProjects(user: TokenPayload): Promise<string> {
     const client = new Map(details.map((p) => [p.id, p.client]));
     return [
         list("Projects", projects.map((p) =>
-            `- ${p.name} (${p.location}), owner (client) ${client.get(p.id)}: ${p.buildings} buildings, progress ${p.progress}% (planned ${p.plannedProgress}%), spent ${money(p.spent)} of ${money(p.budget)}, forecast finish ${p.forecastFinish} (${p.slipDays} days late), ${p.alertCount} alerts`), 100),
+            `- ${p.name} (${p.location}), owner (client) ${client.get(p.id)}: ${p.buildings} buildings, progress ${p.progress}% (planned ${p.plannedProgress}%), spent ${money(p.spent)} of ${money(p.budget)}, forecast finish ${p.forecastFinish ? `${p.forecastFinish} (${p.slipDays} days late)` : "too early to say"}, ${p.alertCount} alerts`), 100),
         list("Critical alerts", criticalAlerts.map((a) => `- ${a.projectName}: ${a.title}. ${a.detail}`)),
     ].join("\n\n");
 }
@@ -94,7 +94,7 @@ async function oneProject(user: TokenPayload, projectId: string): Promise<string
         `THIS PROJECT: ${project.name}, ${project.location}.`,
         await peopleLine(project),
         `Today at the site: ${dateIn(project.time_zone)}. Planned from ${project.start_date} to ${project.end_date}.`,
-        `Progress ${forecast.overallProgress}% (planned by today ${forecast.plannedProgress}%). Estimated cost ${money(forecast.estimatedCost)}, budget with ${project.contingency}% contingency ${money(forecast.budget)}, spent ${money(forecast.actualCost)}. CPI ${forecast.cpi}, SPI ${forecast.spi}. Forecast cost ${money(forecast.forecastCost)}, forecast finish ${forecast.forecastFinish} (${forecast.slipDays} days after the planned finish).`,
+        `Progress ${forecast.overallProgress}% (planned by today ${forecast.plannedProgress}%). Estimated cost ${money(forecast.estimatedCost)}, budget with ${project.contingency}% contingency ${money(forecast.budget)}, spent ${money(forecast.actualCost)}. CPI ${forecast.cpi}, SPI ${forecast.spi}. ${forecast.forecastCost === null ? "It is too early for a forecast of the cost and the finish." : `Forecast cost ${money(forecast.forecastCost)}, forecast finish ${forecast.forecastFinish} (${forecast.slipDays} days after the planned finish).`}`,
         list("Buildings", buildings.map((b) => `- ${b.name}: ${b.floors} floors and ${b.basements} basements`)),
         list("Stages (building · stage)", stages.map((s) =>
             `- ${s.fullName}: ${s.status}, ${s.doneFloors} of ${s.totalFloors} floors, planned ${s.planned}%, ${s.start_date} to ${s.end_date}, spent ${money(s.spent)}`), MAX_STAGES),

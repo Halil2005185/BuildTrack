@@ -24,9 +24,10 @@ export interface ProjectCard {
     spent: number;
     progress: number;
     plannedProgress: number;
-    forecastCost: number;
-    forecastFinish: string;
-    slipDays: number;
+    /** null = less than 10% is done, too early to say. */
+    forecastCost: number | null;
+    forecastFinish: string | null;
+    slipDays: number | null;
     alertCount: number;
     status: "HEALTHY" | "WATCH" | "NEEDS_ATTENTION";
 }

@@ -1,6 +1,7 @@
 import { pool } from "../config/db";
 import { Report } from "../types/report.types";
-import { contains, limitOf } from "../utils/page";
+import { limitOf } from "../utils/page";
+import { contains, found } from "../utils/search";
 import { ReportsQuery } from "../validators/report.validator";
 
 const REPORT_SELECT = `
@@ -23,7 +24,7 @@ const NEWEST_FIRST = "ORDER BY r.report_date DESC, r.created_at DESC, r.id";
 
 export async function findReports(projectId: string, query: ReportsQuery): Promise<{ reports: Report[]; total: number }> {
     const where = `WHERE r.project_id = $1
-        AND (r.title ILIKE $2 OR r.content ILIKE $2)
+        AND (${found("r.title", "$2")} OR ${found("r.content", "$2")})
         AND ($3::date IS NULL OR r.report_date >= $3) AND ($4::date IS NULL OR r.report_date <= $4)
         AND ($5::boolean IS NOT TRUE OR r.stage_id IS NULL) AND ($6::uuid IS NULL OR r.stage_id = $6)
         AND ($7::uuid IS NULL OR r.author_id = $7)`;

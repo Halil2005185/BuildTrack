@@ -15,6 +15,7 @@ import { FilterSelect } from '../../components/list/FilterSelect';
 import { Pager } from '../../components/list/Pager';
 import { SearchField } from '../../components/list/SearchField';
 import { usePageQuery } from '../../hooks/usePageQuery';
+import { matches } from '../../utils/search';
 import { healthLabels } from './healthLabels';
 import { ProjectCard } from './ProjectCard';
 import { ReportsProjects } from './ReportsProjects';
@@ -45,9 +46,8 @@ function AllProjects() {
     content = <NoProjectState onCreate={openCreateProject} />;
   } else {
     // All projects are already here for the menu of the projects, so they are searched without asking the server.
-    const wanted = (query.search ?? '').toLocaleLowerCase(locale);
     const found = dashboard.data.projects.filter((project) => (!query.status || project.status === query.status)
-      && [project.name, project.location, project.client].some((text) => text?.toLocaleLowerCase(locale).includes(wanted)));
+      && matches(query.search ?? '', project.name, project.location, project.client));
     content = (
       <>
       {(filtered || dashboard.data.projects.length > 5) && (

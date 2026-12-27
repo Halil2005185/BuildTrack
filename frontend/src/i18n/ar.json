@@ -1005,7 +1005,15 @@
     "{0} employees are still at work here. They can still check out with the QR code, but nobody can check in.": "ما زال عامل واحد يعمل هنا.|ما زال عاملان يعملان هنا. يستطيعان تسجيل الخروج برمز QR، لكن لا أحد يستطيع تسجيل دخوله.|ما زال {0} عمّال يعملون هنا. يستطيعون تسجيل الخروج برمز QR، لكن لا أحد يستطيع تسجيل دخوله.|ما زال {0} عاملاً يعملون هنا. يستطيعون تسجيل الخروج برمز QR، لكن لا أحد يستطيع تسجيل دخوله.",
     "Your days and hours are in “Attendance”. If you leave and come back, scan again and press “Check in again”: the time between is not counted.": "أيامك وساعاتك في «الحضور». إذا غادرت ثم عدت فامسح الرمز مرة أخرى واضغط «تسجيل الدخول مرة أخرى»: الوقت بينهما لا يُحسب.",
     "The pencil next to a name corrects one person. “Left and came back” adds a second time, and an end like 04:00 is on the next day.": "القلم بجانب الاسم يصحّح شخصاً واحداً. «غادر ثم عاد» يضيف وقتاً ثانياً، والنهاية مثل 04:00 تكون في اليوم التالي.",
-    "The employee forgot to check out, so the time is not known. Open “Attendance” in the project, choose the day, and write the time with the pencil next to the name. The payroll is right after that. If the project is archived, bring it back first.": "نسي العامل تسجيل الخروج، فالوقت غير معروف. افتح «الحضور» في المشروع واختر اليوم واكتب الوقت بالقلم بجانب الاسم. بعدها تصبح الرواتب صحيحة. إذا كان المشروع مؤرشفاً فأعده أولاً."
+    "The employee forgot to check out, so the time is not known. Open “Attendance” in the project, choose the day, and write the time with the pencil next to the name. The payroll is right after that. If the project is archived, bring it back first.": "نسي العامل تسجيل الخروج، فالوقت غير معروف. افتح «الحضور» في المشروع واختر اليوم واكتب الوقت بالقلم بجانب الاسم. بعدها تصبح الرواتب صحيحة. إذا كان المشروع مؤرشفاً فأعده أولاً.",
+    "Too early": "ما زال مبكراً",
+    "Shown when 10% is done. One floor says little about the whole project.": "يظهر عندما ينجز 10%. طابق واحد لا يكفي للحكم على المشروع كله.",
+    "Too early: less than 10% is done": "ما زال مبكراً: المنجز أقل من 10%",
+    "Move the stages that have not started 1 day later too": "تأخير المراحل التي لم تبدأ يوماً واحداً أيضاً",
+    "Move the stages that have not started {0} days later too": "تأخير المراحل التي لم تبدأ يوماً واحداً أيضاً|تأخير المراحل التي لم تبدأ يومين أيضاً|تأخير المراحل التي لم تبدأ {0} أيام أيضاً|تأخير المراحل التي لم تبدأ {0} يوماً أيضاً",
+    "Move the stages that have not started 1 day earlier too": "تقديم المراحل التي لم تبدأ يوماً واحداً أيضاً",
+    "Move the stages that have not started {0} days earlier too": "تقديم المراحل التي لم تبدأ يوماً واحداً أيضاً|تقديم المراحل التي لم تبدأ يومين أيضاً|تقديم المراحل التي لم تبدأ {0} أيام أيضاً|تقديم المراحل التي لم تبدأ {0} يوماً أيضاً",
+    "Stages with a finished floor or a cost keep their dates.": "المراحل التي فيها طابق منتهٍ أو تكلفة تحتفظ بتواريخها."
   },
   "server": {
     "Please log in first": "سجّل دخولك أولاً",

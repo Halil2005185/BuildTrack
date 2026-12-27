@@ -3,6 +3,7 @@ import { AppError } from "../utils/AppError";
 import { TokenPayload } from "../utils/jwt";
 import { dateIn } from "../utils/time";
 import { limitOf } from "../utils/page";
+import { fold } from "../utils/search";
 import { PayRateInput, PayrollQuery } from "../validators/payroll.validator";
 import { Payroll, PayrollRow, PayrollRules } from "../types/payroll.types";
 import * as payrollRepo from "../repositories/payroll.repository";
@@ -51,8 +52,8 @@ export async function getPayroll(companyId: string, month: string) {
 }
 
 function matching(people: PayrollRow[], { search, show }: PayrollQuery): PayrollRow[] {
-    const wanted = search.toLocaleLowerCase();
-    return people.filter((person) => person.name.toLocaleLowerCase().includes(wanted)
+    const wanted = fold(search);
+    return people.filter((person) => fold(person.name).includes(wanted)
         && (show === "all" || (show === "not-set" ? person.rate === null : person.no_check_out > 0)));
 }
 

@@ -114,8 +114,10 @@ function SiteOverview({ project, buildings, stages, summary }: SiteOverviewProps
         </article>
         <article className="min-h-32 min-w-0 rounded-md border border-line bg-surface p-4 max-sm:min-h-28 max-sm:p-3">
           <div className="text-[10px] leading-tight font-bold tracking-[.11em] text-muted">{t('FORECAST FINISH')}</div>
-          <div className="mt-2 whitespace-nowrap text-2xl leading-none font-bold tracking-[-.04em] text-primary max-[1250px]:text-2xl max-sm:text-xl">{forecast ? formatDate(forecast.forecastFinish, { day: '2-digit', month: 'short', year: '2-digit' }) : '—'}</div>
-          <p className="mt-2.5 mb-0 flex min-h-4 items-center gap-1.5 text-xs text-muted max-sm:text-xs max-sm:leading-snug">{forecast && <><span className={`${badge} ${goodOrWarn(forecast.slipDays <= 7)}`}>{forecast.slipDays > 0 ? t('{0} days late', forecast.slipDays) : t('On time')}</span>{' '}{t('Forecast cost')}{' '}{formatCurrency(forecast.forecastCost)}</>}</p>
+          <div className="mt-2 whitespace-nowrap text-2xl leading-none font-bold tracking-[-.04em] text-primary max-[1250px]:text-2xl max-sm:text-xl">{forecast?.forecastFinish ? formatDate(forecast.forecastFinish, { day: '2-digit', month: 'short', year: '2-digit' }) : '—'}</div>
+          <p className="mt-2.5 mb-0 flex min-h-4 items-center gap-1.5 text-xs text-muted max-sm:text-xs max-sm:leading-snug">{forecast && (forecast.slipDays === null || forecast.forecastCost === null
+            ? t('Shown when 10% is done. One floor says little about the whole project.')
+            : <><span className={`${badge} ${goodOrWarn(forecast.slipDays <= 7)}`}>{forecast.slipDays > 0 ? t('{0} days late', forecast.slipDays) : t('On time')}</span>{' '}{t('Forecast cost')}{' '}{formatCurrency(forecast.forecastCost)}</>)}</p>
         </article>
       </div>
       <Panel title={t('Buildings')} description={t('Each building has its own management: its own stages, dates, floors and schedule. Click a building to open it.')}>

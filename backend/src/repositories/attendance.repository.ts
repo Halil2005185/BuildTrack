@@ -1,6 +1,7 @@
 import type pg from "pg";
 import { pool, withTransaction } from "../config/db";
-import { contains, limitOf } from "../utils/page";
+import { limitOf } from "../utils/page";
+import { contains, found } from "../utils/search";
 import { Period } from "../utils/periods";
 import { AttendanceCode, AttendanceRow, WorkHours } from "../types/attendance.types";
 
@@ -80,7 +81,7 @@ const PEOPLE_OF_DAY = `
         WHERE pe.project_id = $1 AND NOT EXISTS (SELECT 1 FROM attendance a WHERE a.project_id = $1 AND a.day = $2 AND a.user_id = u.id)
     )`;
 // $5 show
-const MATCHES = `name ILIKE $4 AND ($5 = 'all' OR ($5 = 'came' AND id IS NOT NULL) OR ($5 = 'late' AND late) OR ($5 = 'absent' AND id IS NULL))`;
+const MATCHES = `${found("name", "$4")} AND ($5 = 'all' OR ($5 = 'came' AND id IS NOT NULL) OR ($5 = 'late' AND late) OR ($5 = 'absent' AND id IS NULL))`;
 
 export interface DayFilter {
     projectId: string;

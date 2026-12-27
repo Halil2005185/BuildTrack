@@ -1,5 +1,6 @@
 import { pool, withTransaction } from "../config/db";
-import { contains, limitOf } from "../utils/page";
+import { limitOf } from "../utils/page";
+import { contains, found } from "../utils/search";
 import { Page } from "../validators/page.validator";
 
 export interface Company {
@@ -20,7 +21,7 @@ const COMPANY_SELECT = `
 
 /** ids: only these companies, or null for all. */
 export async function findCompanies(page: Page, active: boolean | null, ids: string[] | null): Promise<{ companies: Company[]; total: number }> {
-    const where = `WHERE c.name ILIKE $1 AND ($2::boolean IS NULL OR c.is_active = $2) AND ($3::uuid[] IS NULL OR c.id = ANY($3))`;
+    const where = `WHERE ${found("c.name", "$1")} AND ($2::boolean IS NULL OR c.is_active = $2) AND ($3::uuid[] IS NULL OR c.id = ANY($3))`;
     const params = [contains(page.search), active, ids];
     const { limit, offset } = limitOf(page);
     const [{ rows: companies }, { rows: [{ total }] }] = await Promise.all([

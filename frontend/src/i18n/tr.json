@@ -1005,7 +1005,15 @@
     "{0} employees are still at work here. They can still check out with the QR code, but nobody can check in.": "{0} çalışan hâlâ burada işte. QR kodla çıkış yapabilirler, ama kimse giriş yapamaz.",
     "Your days and hours are in “Attendance”. If you leave and come back, scan again and press “Check in again”: the time between is not counted.": "Günleriniz ve saatleriniz “Puantaj”dadır. Ayrılıp dönerseniz kodu tekrar okutup “Tekrar giriş yap”a basın: aradaki süre sayılmaz.",
     "The pencil next to a name corrects one person. “Left and came back” adds a second time, and an end like 04:00 is on the next day.": "Adın yanındaki kalem tek bir kişiyi düzeltir. “Ayrıldı ve döndü” ikinci bir süre ekler; 04:00 gibi bir bitiş ertesi gündür.",
-    "The employee forgot to check out, so the time is not known. Open “Attendance” in the project, choose the day, and write the time with the pencil next to the name. The payroll is right after that. If the project is archived, bring it back first.": "Çalışan çıkış yapmayı unutmuş, bu yüzden süre bilinmiyor. Projede “Puantaj”ı açın, günü seçin ve adın yanındaki kalemle saati yazın. Bundan sonra maaş doğru olur. Proje arşivlendiyse önce geri getirin."
+    "The employee forgot to check out, so the time is not known. Open “Attendance” in the project, choose the day, and write the time with the pencil next to the name. The payroll is right after that. If the project is archived, bring it back first.": "Çalışan çıkış yapmayı unutmuş, bu yüzden süre bilinmiyor. Projede “Puantaj”ı açın, günü seçin ve adın yanındaki kalemle saati yazın. Bundan sonra maaş doğru olur. Proje arşivlendiyse önce geri getirin.",
+    "Too early": "Henüz erken",
+    "Shown when 10% is done. One floor says little about the whole project.": "%10 tamamlanınca gösterilir. Bir kat tüm proje hakkında az şey söyler.",
+    "Too early: less than 10% is done": "Henüz erken: %10’dan azı tamam",
+    "Move the stages that have not started 1 day later too": "Başlamamış aşamaları da 1 gün ileri al",
+    "Move the stages that have not started {0} days later too": "Başlamamış aşamaları da {0} gün ileri al",
+    "Move the stages that have not started 1 day earlier too": "Başlamamış aşamaları da 1 gün geri al",
+    "Move the stages that have not started {0} days earlier too": "Başlamamış aşamaları da {0} gün geri al",
+    "Stages with a finished floor or a cost keep their dates.": "Biten katı veya maliyeti olan aşamalar tarihlerini korur."
   },
   "server": {
     "Please log in first": "Lütfen önce giriş yapın",

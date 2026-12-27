@@ -105,6 +105,17 @@ export async function insertStage(
     return stageId;
 }
 
+/** A stage has started when a floor is finished or money is spent on it. Those keep their dates. */
+export async function moveUnstartedStages(db: Db, projectId: string, days: number) {
+    await db.query(
+        `UPDATE stages s SET start_date = start_date + $2::int, end_date = end_date + $2::int
+        WHERE project_id = $1
+            AND NOT EXISTS (SELECT 1 FROM stage_floors f WHERE f.stage_id = s.id AND f.is_done)
+            AND NOT EXISTS (SELECT 1 FROM stage_costs c WHERE c.stage_id = s.id)`,
+        [projectId, days]
+    );
+}
+
 // Saves a new order for the stages of one building, or for the site stages (used by drag and drop).
 // stageIds is the full list of that building's stage ids, in the new order.
 export async function setStageOrder(db: Db, projectId: string, stageIds: string[]) {

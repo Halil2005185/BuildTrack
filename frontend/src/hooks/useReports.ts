@@ -48,13 +48,12 @@ export function useDeleteReport(projectId: string) {
 
 // ----- Photos -----
 
-/** The address of a photo in the memory of the browser. It never changes, so it is kept until the page is closed. */
+/** A photo never changes, so it is not asked for again while it is in the memory of the browser. */
 export function useReportPhoto(projectId: string, reportId: string, photoId: string, enabled: boolean) {
     return useQuery({
         queryKey: queryKeys.reportPhoto(projectId, photoId),
-        queryFn: async () => URL.createObjectURL(await reportsApi.getPhoto(projectId, reportId, photoId)),
+        queryFn: () => reportsApi.getPhoto(projectId, reportId, photoId),
         staleTime: Infinity,
-        gcTime: Infinity,
         enabled,
     });
 }

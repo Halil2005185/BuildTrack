@@ -96,7 +96,7 @@ function Pages({ projectId }: { projectId: string }) {
               [t('Client'), project.data.client || '—'],
               [t('Size'), siteSize(project.data)],
               [t('Planned dates'), t('{0} to {1}', formatDate(project.data.start_date), formatDate(project.data.end_date))],
-              ...(forecast ? [[t('Expected finish'), `${formatDate(forecast.forecastFinish)}${forecast.slipDays > 0 ? t(' ({0} days late)', forecast.slipDays) : ''}`]] : []),
+              ...(forecast?.forecastFinish ? [[t('Expected finish'), `${formatDate(forecast.forecastFinish)}${(forecast.slipDays ?? 0) > 0 ? t(' ({0} days late)', forecast.slipDays) : ''}`]] : []),
             ].map(([label, value]) => <tr key={label}><td className="w-44 text-muted">{label}</td><td className="font-semibold" dir="auto">{value}</td></tr>)}
           </tbody>
         </table>
@@ -114,7 +114,7 @@ function Pages({ projectId }: { projectId: string }) {
               <tbody>
                 <tr><td className="w-44 text-muted">{t('Budget')}</td><td className="font-semibold tabular-nums">{formatCurrency(summary.budget)}</td></tr>
                 <tr><td className="text-muted">{t('Spent')}</td><td className="font-semibold tabular-nums">{formatCurrency(summary.spent)}</td></tr>
-                {forecast && <tr><td className="text-muted">{t('Expected cost')}</td><td className="font-semibold tabular-nums">{formatCurrency(forecast.forecastCost)}</td></tr>}
+                {forecast && forecast.forecastCost !== null && <tr><td className="text-muted">{t('Expected cost')}</td><td className="font-semibold tabular-nums">{formatCurrency(forecast.forecastCost)}</td></tr>}
               </tbody>
             </table>
           </div>

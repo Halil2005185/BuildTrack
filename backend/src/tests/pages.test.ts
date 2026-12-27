@@ -62,6 +62,17 @@ test("a day comes in pages, but its numbers count everyone", async () => {
     assert.equal((await call(workers[0].token, "GET", `${path}/ids`)).status, 403);
 });
 
+test("names are found however they are written", async () => {
+    const people = [await addPerson("EMPLOYEE", company.id, "İbrahim IŞIK"), await addPerson("EMPLOYEE", company.id, "أحمد خليفة")];
+    for (const [search, name] of [["ibrahim ışık", "İbrahim IŞIK"], ["IBRAHIM ISIK", "İbrahim IŞIK"], ["احمد خليفه", "أحمد خليفة"]]) {
+        const wanted = encodeURIComponent(search);
+        assert.deepEqual(names((await get(`/team?search=${wanted}`)).accounts), [name], `team: ${search}`);
+        assert.deepEqual(names((await get(`/payroll?month=2026-03&search=${wanted}`)).people), [name], `payroll: ${search}`);
+        assert.equal((await get(`/projects/${project}/employees/ids?search=${wanted}`)).ids.length, 1, `employees: ${search}`);
+    }
+    await pool.query("DELETE FROM users WHERE id = ANY($1::uuid[])", [people.map((person) => person.id)]);
+});
+
 test("a worker sees their own days in pages", async () => {
     const mine = await get(`/projects/${project}/attendance/me?size=10`, workers[0]);
     assert.deepEqual([mine.total, mine.records.length], [1, 1]);

@@ -47,7 +47,7 @@ export async function getDashboard(user: TokenPayload) {
 
     const summary = {
         activeProjects: projects.length,
-        lateProjects: details.filter((d) => d.forecast.slipDays > 7).length,
+        lateProjects: details.filter((d) => (d.forecast.slipDays ?? 0) > 7).length,
         totalBudget: +totalBudget.toFixed(2),
         totalSpent: +totalSpent.toFixed(2),
         spentPercent: totalBudget > 0 ? +((totalSpent / totalBudget) * 100).toFixed(1) : 0,
