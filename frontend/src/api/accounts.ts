@@ -26,6 +26,11 @@ export async function resetPassword(id: string, password: string, companyId?: st
     await api.patch(`${base(companyId)}/${id}/password`, { password });
 }
 
+// The person's AI messages of this month start again from 0
+export async function resetAiUsage(id: string, companyId?: string): Promise<void> {
+    await api.post(`${base(companyId)}/${id}/ai-reset`);
+}
+
 export async function deleteAccount(id: string, companyId?: string): Promise<void> {
     await api.delete(`${base(companyId)}/${id}`);
 }

@@ -11,6 +11,7 @@ router.get("/ai", accountController.aiBalance);
 router.post("/", accountController.create);
 router.patch("/:accountId", accountController.update);
 router.patch("/:accountId/password", accountController.resetPassword);
+router.post("/:accountId/ai-reset", accountController.resetAiUsage);
 router.delete("/:accountId", accountController.remove);
 
 export default router;

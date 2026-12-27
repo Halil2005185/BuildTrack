@@ -43,6 +43,14 @@ export function useResetPassword(companyId?: string) {
     });
 }
 
+export function useResetAiUsage(companyId?: string) {
+    const refresh = useRefreshAccounts(companyId);
+    return useMutation({
+        mutationFn: (id: string) => accountsApi.resetAiUsage(id, companyId),
+        onSuccess: refresh,
+    });
+}
+
 export function useDeleteAccount(companyId?: string) {
     const refresh = useRefreshAccounts(companyId);
     return useMutation({
