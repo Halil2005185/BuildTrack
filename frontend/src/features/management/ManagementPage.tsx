@@ -109,15 +109,15 @@ function SiteOverview({ project, buildings, stages, summary }: SiteOverviewProps
         <MetricCard label={t('SPENT OF BUDGET')} value={formatCurrency(summary.spent)} helper={t('{0}% of {1}', Math.round(spentPercent), formatCurrency(summary.budget))} progress={spentPercent} />
         <article className="min-h-32 min-w-0 rounded-md border border-line bg-surface p-4 max-sm:min-h-28 max-sm:p-3">
           <div className="text-[10px] leading-tight font-bold tracking-[.11em] text-muted">{t('COST & SCHEDULE INDEX')}</div>
-          <div className="mt-2 whitespace-nowrap text-2xl leading-none font-bold tracking-[-.04em] text-primary max-[1250px]:text-2xl max-sm:text-xl">{forecast ? `${forecast.cpi.toFixed(2)} / ${forecast.spi.toFixed(2)}` : '—'}</div>
-          <div className="mt-2 flex items-center gap-1 text-xs text-muted max-sm:flex-wrap"><span className={`${badge} ${goodOrWarn(!forecast || forecast.cpi >= 1)}`}>CPI</span><span className={`${badge} ${goodOrWarn(!forecast || forecast.spi >= 1)}`}>SPI</span><span>{health.isError ? t('Could not load forecast') : t('1.00 = on plan')}</span></div>
+          <div className="mt-2 whitespace-nowrap text-2xl leading-none font-bold tracking-[-.04em] text-primary max-[1250px]:text-2xl max-sm:text-xl">{forecast ? `${forecast.cpi?.toFixed(2) ?? '—'} / ${forecast.spi.toFixed(2)}` : '—'}</div>
+          <div className="mt-2 flex items-center gap-1 text-xs text-muted max-sm:flex-wrap"><span className={`${badge} ${goodOrWarn(!forecast || forecast.cpi === null || forecast.cpi >= 1)}`}>CPI</span><span className={`${badge} ${goodOrWarn(!forecast || forecast.spi >= 1)}`}>SPI</span><span>{health.isError ? t('Could not load forecast') : t('1.00 = on plan')}</span></div>
         </article>
         <article className="min-h-32 min-w-0 rounded-md border border-line bg-surface p-4 max-sm:min-h-28 max-sm:p-3">
           <div className="text-[10px] leading-tight font-bold tracking-[.11em] text-muted">{t('FORECAST FINISH')}</div>
           <div className="mt-2 whitespace-nowrap text-2xl leading-none font-bold tracking-[-.04em] text-primary max-[1250px]:text-2xl max-sm:text-xl">{forecast?.forecastFinish ? formatDate(forecast.forecastFinish, { day: '2-digit', month: 'short', year: '2-digit' }) : '—'}</div>
-          <p className="mt-2.5 mb-0 flex min-h-4 items-center gap-1.5 text-xs text-muted max-sm:text-xs max-sm:leading-snug">{forecast && (forecast.slipDays === null || forecast.forecastCost === null
+          <p className="mt-2.5 mb-0 flex min-h-4 items-center gap-1.5 text-xs text-muted max-sm:text-xs max-sm:leading-snug">{forecast && (forecast.slipDays === null
             ? t('Shown when 10% is done. One floor says little about the whole project.')
-            : <><span className={`${badge} ${goodOrWarn(forecast.slipDays <= 7)}`}>{forecast.slipDays > 0 ? t('{0} days late', forecast.slipDays) : t('On time')}</span>{' '}{t('Forecast cost')}{' '}{formatCurrency(forecast.forecastCost)}</>)}</p>
+            : <><span className={`${badge} ${goodOrWarn(forecast.slipDays <= 7)}`}>{forecast.slipDays > 0 ? t('{0} days late', forecast.slipDays) : t('On time')}</span>{' '}{forecast.forecastCost === null ? t('No cost estimate yet') : <>{t('Forecast cost')}{' '}{formatCurrency(forecast.forecastCost)}</>}</>)}</p>
         </article>
       </div>
       <Panel title={t('Buildings')} description={t('Each building has its own management: its own stages, dates, floors and schedule. Click a building to open it.')}>
@@ -188,7 +188,7 @@ function BuildingManagement({ project, buildingId, buildings, stages }: Building
       />
       <div className="grid grid-cols-4 gap-4 max-[980px]:grid-cols-2 max-sm:gap-2.5">
         <MetricCard label={t('PROGRESS')} value={`${progress}%`} helper={t('{0} of {1} floor ticks done', doneFloors, totalFloors)} progress={progress} />
-        <MetricCard label={t('STAGES FINISHED')} value={`${finishedStages} / ${myStages.length}`} helper={t('Stages with every floor done')} />
+        <MetricCard label={t('STAGES FINISHED')} value={t('{0} of {1}', finishedStages, myStages.length)} helper={t('Stages with every floor done')} />
         <MetricCard label={t('SPENT')} value={formatCurrency(spent)} helper={t('Costs recorded on these stages')} />
         <MetricCard
           label={t('DATES')}

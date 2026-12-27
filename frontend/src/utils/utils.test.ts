@@ -44,7 +44,7 @@ describe('texts', () => {
 describe('attendance times', () => {
   const record = (changes: Partial<AttendanceRecord>): AttendanceRecord => ({
     id: '1', user_id: '1', worker_name: 'Khalil', day: '2026-12-25', check_in: '2026-12-25T08:00:00', check_out: null,
-    time_zone: 'Europe/Istanbul', by_hand: false, late_minutes: 0, early_minutes: 0, minutes: 0, periods: [], ...changes,
+    time_zone: 'Europe/Istanbul', by_hand: false, late_minutes: 0, early_minutes: 0, minutes: 0, at_work: false, periods: [], ...changes,
   });
   it('shows the clock of the site, not of this browser', () => {
     expect(clock('2026-12-25T06:00:00Z', 'Europe/Istanbul')).toBe('09:00');

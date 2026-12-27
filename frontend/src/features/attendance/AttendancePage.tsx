@@ -9,7 +9,7 @@ import { usePageQuery } from '../../hooks/usePageQuery';
 import { useMyAttendance } from '../../hooks/useAttendance';
 import { useIsEmployee } from '../../hooks/useCanEdit';
 import { useProject } from '../../hooks/useProjects';
-import { formatDate, todayInput } from '../../utils/format';
+import { formatDate } from '../../utils/format';
 import { NoProjectState } from '../projects/NoProjectState';
 import { ScanButton } from './ScanButton';
 import { SiteDay } from './SiteDay';
@@ -55,7 +55,7 @@ function MyDays({ projectId }: { projectId: string }) {
                   <td className="font-semibold">{formatDate(record.day)}{delays(record) && <span className="block text-xs font-normal text-danger">{delays(record)}</span>}{breaks(record) && <span className="block font-mono text-xs font-normal tabular-nums text-muted" dir="ltr">{breaks(record)}</span>}</td>
                   <td className="font-mono tabular-nums">{clock(record.check_in, record.time_zone)}</td>
                   <td className="font-mono tabular-nums">{record.check_out ? clock(record.check_out, record.time_zone) : '—'}</td>
-                  <td className="whitespace-nowrap tabular-nums">{workedTime(record) ?? (record.day === todayInput(record.time_zone) ? t('At work') : <span className="text-warning">{t('No check-out')}</span>)}</td>
+                  <td className="whitespace-nowrap tabular-nums">{workedTime(record) ?? (record.at_work ? t('At work') : <span className="text-warning">{t('No check-out')}</span>)}</td>
                 </tr>
               ))}
             </tbody>

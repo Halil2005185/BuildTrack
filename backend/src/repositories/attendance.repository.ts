@@ -32,7 +32,8 @@ export async function saveDayCode(projectId: string, day: string, code: string, 
 
 export async function findCode(code: string): Promise<AttendanceCode | null> {
     const { rows } = await pool.query<AttendanceCode>(
-        `SELECT c.project_id, p.name AS project_name, p.company_id, p.time_zone, c.day::text AS day, (p.archived_at IS NOT NULL) AS archived
+        `SELECT c.project_id, p.name AS project_name, p.company_id, p.time_zone, c.day::text AS day, (p.archived_at IS NOT NULL) AS archived,
+            to_char(p.work_start, 'HH24:MI') AS "workStart", to_char(p.work_end, 'HH24:MI') AS "workEnd"
         FROM attendance_codes c
         JOIN projects p ON p.id = c.project_id
         WHERE c.code = $1`,
@@ -67,7 +68,7 @@ export async function saveWorkHours(projectId: string, day: string, hours: WorkH
 const PEOPLE_OF_DAY = `
     WITH people AS (
         SELECT came.id, came.user_id, came.name, came.check_in,
-            COALESCE((came.check_in AT TIME ZONE $3)::date = $2 AND date_trunc('minute', came.check_in AT TIME ZONE $3)::time > came.work_start, FALSE) AS late
+            COALESCE(date_trunc('minute', came.check_in AT TIME ZONE $3) > $2::date + came.work_start, FALSE) AS late
         FROM (
             -- the first time they came: who left and came back is one person
             SELECT DISTINCT ON (user_id, CASE WHEN user_id IS NULL THEN worker_name END) id, user_id, worker_name AS name, check_in, work_start

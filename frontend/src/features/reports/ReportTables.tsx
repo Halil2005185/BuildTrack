@@ -17,7 +17,7 @@ export function ReportTables({ project, forecast, stages }: { project: Project; 
         [t('Actual cost (AC)'), forecast.actualCost, t('Money spent so far')],
         [t('Cost variance (EV − AC)'), costVariance, costVariance >= 0 ? t('Spending less than planned') : t('Spending more than planned')],
         [t('Schedule variance (EV − PV)'), scheduleVariance, scheduleVariance >= 0 ? t('Ahead of schedule') : t('Behind schedule')],
-        [t('Estimate at completion (EAC)'), forecast.forecastCost, forecast.forecastCost === null ? t('Too early: less than 10% is done') : t('BAC ÷ CPI')],
+        [t('Estimate at completion (EAC)'), forecast.forecastCost, forecast.forecastCost === null ? (forecast.forecastFinish ? t('No cost estimate yet') : t('Too early: less than 10% is done')) : t('BAC ÷ CPI')],
       ] as const)
     : [];
 

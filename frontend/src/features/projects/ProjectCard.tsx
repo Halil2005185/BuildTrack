@@ -30,7 +30,7 @@ export function ProjectCard({ project, onManage, onEstimate }: ProjectCardProps)
       <div className="grid grid-cols-2 gap-x-4.5 gap-y-3 pt-3.5 [&>div]:flex [&>div]:flex-col [&>div]:gap-1 [&_strong]:text-xs [&_strong]:font-medium">
         <div><span className="text-[10px] leading-tight font-bold tracking-[.11em] text-muted">{t('BUDGET')}</span><strong>{formatCurrency(project.budget)}</strong></div>
         <div><span className="text-[10px] leading-tight font-bold tracking-[.11em] text-muted">{t('SPENT')}</span><strong>{formatCurrency(project.spent)}</strong></div>
-        <div><span className="text-[10px] leading-tight font-bold tracking-[.11em] text-muted">{t('FORECAST COST')}</span><strong>{project.forecastCost === null ? t('Too early') : formatCurrency(project.forecastCost)}</strong></div>
+        <div><span className="text-[10px] leading-tight font-bold tracking-[.11em] text-muted">{t('FORECAST COST')}</span><strong>{project.forecastCost === null ? (project.forecastFinish ? t('No estimate') : t('Too early')) : formatCurrency(project.forecastCost)}</strong></div>
         <div><span className="text-[10px] leading-tight font-bold tracking-[.11em] text-muted">{t('FORECAST FINISH')}</span><strong className={project.forecastFinish ? 'font-mono text-xs tabular-nums' : ''}>{project.forecastFinish ? formatDate(project.forecastFinish, { day: '2-digit', month: 'short', year: 'numeric' }) : t('Too early')}</strong></div>
       </div>
       <div className="mt-4 flex items-center gap-2">

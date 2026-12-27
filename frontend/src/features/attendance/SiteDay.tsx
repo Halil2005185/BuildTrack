@@ -116,7 +116,7 @@ export function SiteDay({ projectId, projectName }: { projectId: string; project
                         <>
                           <td className="font-mono tabular-nums">{clock(row.record.check_in, row.record.time_zone)}</td>
                           <td className="font-mono tabular-nums">{row.record.check_out ? clock(row.record.check_out, row.record.time_zone) : '—'}</td>
-                          <td className="whitespace-nowrap tabular-nums">{workedTime(row.record) ?? (isToday ? t('At work') : <span className="text-warning">{t('No check-out')}</span>)}</td>
+                          <td className="whitespace-nowrap tabular-nums">{workedTime(row.record) ?? (row.record.at_work ? t('At work') : <span className="text-warning">{t('No check-out')}</span>)}</td>
                         </>
                       ) : <td colSpan={3} className="text-muted">{t('Not here')}</td>}
                       <td>

@@ -36,7 +36,7 @@ export function ByHandDialog({ projectId, ids, known, day: firstDay, today, work
     // Today the work is not over yet: leave the end empty.
     : [{ checkIn: workStart ?? '08:00', checkOut: firstDay === today ? '' : workEnd ?? '17:00' }]);
   const replaced = day === firstDay ? known.filter((person) => person.record).length : 0;
-  const work = workOf(periods);
+  const work = workOf(periods, workStart, workEnd);
   const last = periods.length - 1;
 
   const change = (index: number, changes: Partial<(typeof periods)[number]>) => setPeriods(periods.map((period, i) => (i === index ? { ...period, ...changes } : period)));

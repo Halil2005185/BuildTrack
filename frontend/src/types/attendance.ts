@@ -8,6 +8,7 @@ export interface AttendanceRecord {
   /** Who left and came back has more than one. */
   periods: { check_in: string; check_out: string | null }[];
   minutes: number;            // of all periods with a check-out
+  at_work: boolean;           // now; false when the check-out was forgotten
   by_hand: boolean;           // written by the engineer, not scanned
   time_zone: string;          // of the project
   late_minutes: number;

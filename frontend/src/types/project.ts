@@ -39,8 +39,8 @@ export interface ArchivedProject {
 
 // Buildings and their floors are managed on the Buildings page.
 export type UpdateProjectInput = Partial<CreateProjectInput> & {
-  /** With a new start date: also move the stages that have not started. */
-  moveStages?: boolean;
+  /** With new dates: also move the stages that have not started. */
+  fitStages?: boolean;
 };
 
 export interface Alert {
@@ -57,9 +57,9 @@ export interface Forecast {
   actualCost: number;
   earnedValue: number;
   plannedValue: number;
-  cpi: number;
+  cpi: number | null;   // null = there is no cost estimate
   spi: number;
-  /** null = less than 10% is done, too early to say. */
+  /** null = less than 10% is done, too early to say; or there is no cost estimate. */
   forecastCost: number | null;
   forecastFinish: string | null;
   slipDays: number | null;

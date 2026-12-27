@@ -50,7 +50,7 @@ export function TourBar({ stops, at, loading, onGo, onClose }: TourBarProps) {
           {playing ? <Pause size={20} aria-hidden /> : <Play size={20} aria-hidden />}
         </button>
         <button type="button" className={round} aria-label={t('Next stop')} disabled={last} onClick={() => onGo(at + 1)}><ChevronRight size={22} className="rtl:-scale-x-100" aria-hidden /></button>
-        <span className="px-2 font-mono text-xs tabular-nums">{at + 1} / {stops.length}</span>
+        <span className="px-2 font-mono text-xs tabular-nums">{t('{0} of {1}', at + 1, stops.length)}</span>
         <button type="button" className={round} aria-label={t('Close the tour')} onClick={onClose}><X size={22} aria-hidden /></button>
       </div>
     </div>

@@ -11,7 +11,7 @@ vi.mock('../../api/attendance');
 
 const record = (changes: Partial<AttendanceRecord> = {}): AttendanceRecord => ({
   id: '1', user_id: '1', worker_name: 'Khalil', day: '2026-12-25', check_in: '2026-12-25T08:05:00', check_out: null,
-  time_zone: 'Europe/Istanbul', by_hand: false, late_minutes: 5, early_minutes: 0, minutes: 540, periods: [{ check_in: '2026-12-25T08:05:00', check_out: null }], ...changes,
+  time_zone: 'Europe/Istanbul', by_hand: false, late_minutes: 5, early_minutes: 0, minutes: 540, at_work: true, periods: [{ check_in: '2026-12-25T08:05:00', check_out: null }], ...changes,
 });
 const scanned = (saved: AttendanceRecord | null) => ({ projectId: 'p', projectName: 'Garden Tower', record: saved });
 const open = () => show(<Routes><Route path="/attendance/:code" element={<ScanPage />} /></Routes>, '/attendance/the-code');

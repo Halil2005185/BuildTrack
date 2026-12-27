@@ -105,14 +105,20 @@ export async function insertStage(
     return stageId;
 }
 
-/** A stage has started when a floor is finished or money is spent on it. Those keep their dates. */
-export async function moveUnstartedStages(db: Db, projectId: string, days: number) {
+/**
+ * Moves the stages that have not started into the new dates of the project, each to the same part of the time as before:
+ * a project of the same length moves them all by the same days, a shorter one makes them shorter.
+ * A stage has started when a floor is finished or money is spent on it. Those keep their dates.
+ */
+export async function fitUnstartedStages(db: Db, projectId: string, from: { start: string; end: string }, to: { start: string; end: string }) {
+    const moved = (column: string) =>
+        `LEAST($5::date, GREATEST($4::date, $4::date + ROUND((${column} - $2::date) * ($5::date - $4::date)::numeric / ($3::date - $2::date))::int))`;
     await db.query(
-        `UPDATE stages s SET start_date = start_date + $2::int, end_date = end_date + $2::int
+        `UPDATE stages s SET start_date = ${moved("start_date")}, end_date = ${moved("end_date")}
         WHERE project_id = $1
             AND NOT EXISTS (SELECT 1 FROM stage_floors f WHERE f.stage_id = s.id AND f.is_done)
             AND NOT EXISTS (SELECT 1 FROM stage_costs c WHERE c.stage_id = s.id)`,
-        [projectId, days]
+        [projectId, from.start, from.end, to.start, to.end]
     );
 }
 
