@@ -15,6 +15,8 @@ export interface Account {
   /** AI messages this person may send per month; 0 = no AI. */
   ai_monthly_messages: number;
   ai_used: number;            // this month
+  /** The projects an employee is on; empty for the other roles. */
+  project_ids: string[];
 }
 
 export interface CreateAccountInput {
@@ -23,6 +25,7 @@ export interface CreateAccountInput {
   password: string;
   role: CompanyRole;
   aiMonthlyMessages: number;
+  projectIds?: string[];      // for employees
 }
 
 export interface UpdateAccountInput {
@@ -30,6 +33,7 @@ export interface UpdateAccountInput {
   role?: CompanyRole;
   isActive?: boolean;
   aiMonthlyMessages?: number;
+  projectIds?: string[];
 }
 
 export const roleLabels: Record<CompanyRole, string> = {
@@ -42,6 +46,6 @@ export const roleLabels: Record<CompanyRole, string> = {
 export const roleDescriptions: Record<CompanyRole, string> = {
   COMPANY_ADMIN: "Manages the company's accounts and all its projects.",
   ENGINEER: "Creates and manages all of the company's projects.",
-  EMPLOYEE: "Site worker: records their attendance and reads the project reports.",
+  EMPLOYEE: "Site worker: records their attendance, reads the reports and opens the plans, only of the projects they are on.",
   OWNER: "Client: views the projects they own and can write reports on them.",
 };

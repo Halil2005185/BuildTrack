@@ -17,6 +17,7 @@ function useRefreshAccounts(companyId?: string) {
     return () => {
         qc.invalidateQueries({ queryKey: queryKeys.accounts(companyId) });
         qc.invalidateQueries({ queryKey: queryKeys.companies });   // account counts
+        qc.invalidateQueries({ queryKey: queryKeys.projects });    // who is on which project
         qc.invalidateQueries({ queryKey: queryKeys.chatStatus });  // my own AI limit may have changed
     };
 }

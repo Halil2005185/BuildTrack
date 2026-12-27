@@ -1,6 +1,7 @@
 import { siteSize } from '../../utils/floors';
 import { useState, type FormEvent } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
+import { FileDown } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { MetricCard } from '../../components/ui/MetricCard';
 import { Panel } from '../../components/ui/Panel';
@@ -10,12 +11,14 @@ import { useLayout } from '../../app/layoutContext';
 import { useCanWriteReports, useIsEmployee } from '../../hooks/useCanEdit';
 import { useProject, useProjectHealth } from '../../hooks/useProjects';
 import { useStages } from '../../hooks/useStages';
-import { useCreateReport } from '../../hooks/useReports';
+import { useAddPhotos, useCreateReport } from '../../hooks/useReports';
 import { useAuthStore } from '../../store/authStore';
 import { formatCurrency, formatDate, todayInput } from '../../utils/format';
 import { NoProjectState } from '../projects/NoProjectState';
 import { PageIntro } from '../../components/ui/PageIntro';
 import { ProgressChart } from './ProgressChart';
+import type { NewPhoto } from '../../types/report';
+import { PhotoPicker } from './PhotoPicker';
 import { ReportList } from './ReportList';
 import { ReportTables } from './ReportTables';
 import { SpendingByStage } from './SpendingByStage';
@@ -52,6 +55,10 @@ function ReportsContent({ projectId }: { projectId: string }) {
   const stages = useStages(projectId);
   const health = useProjectHealth(projectId);
   const createReport = useCreateReport(projectId);
+  const addPhotos = useAddPhotos(projectId);
+  const navigate = useNavigate();
+  const [photos, setPhotos] = useState<NewPhoto[]>([]);
+  const publishing = createReport.isPending || addPhotos.isPending;
   const [date, setDate] = useState(todayInput());
   const [stageId, setStageId] = useState('');
   const [title, setTitle] = useState('');
@@ -81,9 +88,12 @@ function ReportsContent({ projectId }: { projectId: string }) {
     event.preventDefault();
     setError('');
     try {
-      await createReport.mutateAsync({ title: title.trim(), content: body.trim(), reportDate: date, stageId: stageId || null });
+      const report = await createReport.mutateAsync({ title: title.trim(), content: body.trim(), reportDate: date, stageId: stageId || null });
       setTitle('');
       setBody('');
+      setPhotos([]);
+      const failed = photos.length ? await addPhotos.mutateAsync({ reportId: report.id, photos }) : [];
+      if (failed.length) setError(`The report is published, but ${failed.length === 1 ? '1 photo was' : `${failed.length} photos were`} not sent. Press “Add photos” on the report to send ${failed.length === 1 ? 'it' : 'them'} again.`);
     } catch (caught) {
       setError(getErrorMessage(caught));
     }
@@ -91,7 +101,8 @@ function ReportsContent({ projectId }: { projectId: string }) {
 
   return (
     <div className="flex flex-col gap-5 max-sm:gap-3.5">
-      <PageIntro eyebrow="REPORTS" title={activeProject.name} subtitle={`${activeProject.location || '—'} · Client: ${activeProject.client || '—'} · ${siteSize(activeProject)} · ${formatDate(activeProject.start_date)} → ${formatDate(activeProject.end_date)}`} />
+      <PageIntro eyebrow="REPORTS" title={activeProject.name} subtitle={`${activeProject.location || '—'} · Client: ${activeProject.client || '—'} · ${siteSize(activeProject)} · ${formatDate(activeProject.start_date)} → ${formatDate(activeProject.end_date)}`}
+        action={<Button icon={<FileDown size={16} aria-hidden />} onClick={() => navigate(`/projects/${projectId}/reports/print`)}>PDF report</Button>} />
 
       {canWrite && (
         <Panel title="Write a report" description="Everyone who can open this project can read it." contentClassName="">
@@ -103,7 +114,8 @@ function ReportsContent({ projectId }: { projectId: string }) {
             </div>
             <label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-muted [&_input]:h-10 [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-md [&_input]:border [&_input]:border-line [&_input]:bg-surface [&_input]:px-3 [&_input]:text-sm [&_input]:font-normal [&_input]:text-primary [&_input::placeholder]:text-muted"><span>Title</span><input required minLength={2} maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Floor 3 slab poured" /></label>
             <label className="flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-muted [&_textarea]:min-h-24 [&_textarea]:w-full [&_textarea]:min-w-0 [&_textarea]:resize-y [&_textarea]:rounded-md [&_textarea]:border [&_textarea]:border-line [&_textarea]:bg-surface [&_textarea]:px-3 [&_textarea]:py-2.5 [&_textarea]:text-sm [&_textarea]:leading-normal [&_textarea]:font-normal [&_textarea]:text-primary [&_textarea::placeholder]:text-muted"><span>Report</span><textarea required maxLength={10000} rows={4} value={body} onChange={(event) => setBody(event.target.value)} placeholder="Work done today, problems, materials delivered, next steps..." /></label>
-            <div className="flex items-center justify-end gap-3">{error && <span className="text-xs text-danger" role="alert">{error}</span>}<Button variant="primary" type="submit" disabled={createReport.isPending}>{createReport.isPending ? 'Publishing…' : 'Publish report'}</Button></div>
+            <PhotoPicker photos={photos} onChange={setPhotos} disabled={publishing} />
+            <div className="flex items-center justify-end gap-3">{error && <span className="text-xs text-danger" role="alert">{error}</span>}<Button variant="primary" type="submit" disabled={publishing}>{addPhotos.isPending ? 'Sending the photos…' : createReport.isPending ? 'Publishing…' : 'Publish report'}</Button></div>
           </form>
         </Panel>
       )}

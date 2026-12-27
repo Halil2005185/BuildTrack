@@ -18,7 +18,7 @@ const roleNames: Record<string, string> = {
   OWNER: 'Owner',
 };
 
-// Company pages without the sidebar: All projects (the page after login) and Team.
+// Company pages without the sidebar: All projects (the page after login), Team and Payroll.
 // The sidebar only appears inside a project.
 export function CompanyLayout() {
   const navigate = useNavigate();
@@ -48,6 +48,7 @@ export function CompanyLayout() {
           <nav className="flex gap-1" aria-label="Company navigation">
             <NavLink to="/" end className={tab}>All projects</NavLink>
             {isCompanyAdmin && <NavLink to="/team" className={tab}>Team</NavLink>}
+            {isCompanyAdmin && <NavLink to="/payroll" className={tab}>Payroll</NavLink>}
           </nav>
           {user && (
             <div className="ml-auto flex items-center gap-3">

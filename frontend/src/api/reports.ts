@@ -21,3 +21,18 @@ export async function updateReport(projectId: string, reportId: string, data: Up
 export async function deleteReport(projectId: string, reportId: string): Promise<void> {
     await api.delete(`${base(projectId)}/${reportId}`);
 }
+
+// ----- Photos -----
+
+export async function addPhoto(projectId: string, reportId: string, photo: Blob): Promise<void> {
+    await api.post(`${base(projectId)}/${reportId}/photos`, photo, { headers: { "Content-Type": "image/jpeg" } });
+}
+
+export async function getPhoto(projectId: string, reportId: string, photoId: string): Promise<Blob> {
+    const res = await api.get<Blob>(`${base(projectId)}/${reportId}/photos/${photoId}`, { responseType: "blob" });
+    return res.data;
+}
+
+export async function deletePhoto(projectId: string, reportId: string, photoId: string): Promise<void> {
+    await api.delete(`${base(projectId)}/${reportId}/photos/${photoId}`);
+}

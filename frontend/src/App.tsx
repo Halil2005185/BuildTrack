@@ -13,6 +13,9 @@ import { ReportsPage } from "./features/reports/ReportsPage";
 import { AttendancePage } from "./features/attendance/AttendancePage";
 import { ScanPage } from "./features/attendance/ScanPage";
 import { AlertsPage } from "./features/alerts/AlertsPage";
+import { PayrollPage } from "./features/payroll/PayrollPage";
+import { PlansPage } from "./features/plans/PlansPage";
+import { PrintReport } from "./features/reports/PrintReport";
 import { TeamPage } from "./features/accounts/TeamPage";
 import { CompaniesPage } from "./features/admin/CompaniesPage";
 import { CompanyPage } from "./features/admin/CompanyPage";
@@ -30,6 +33,7 @@ const projectPages: Record<ProjectView, () => ReactNode> = {
   estimation: () => <EstimationPage />,
   management: () => <ManagementPage />,
   reports: () => <ReportsPage />,
+  plans: () => <PlansPage />,
   attendance: () => <AttendancePage />,
   alerts: () => <AlertsPage />,
 };
@@ -63,7 +67,7 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
-        {/* Company pages without the sidebar: All projects (after login) and Team */}
+        {/* Company pages without the sidebar: All projects (after login), Team and Payroll */}
         <Route
           element={
             <ProtectedRoute>
@@ -73,6 +77,7 @@ export default function App() {
         >
           <Route index element={<HomePage />} />
           <Route path="team" element={<TeamPage />} />
+          <Route path="payroll" element={<PayrollPage />} />
         </Route>
         {/* Inside a project (and the platform admin pages): with the sidebar */}
         <Route
@@ -94,6 +99,8 @@ export default function App() {
           <Route path="projects/:projectId/management/:buildingId" element={<ProjectPage view="management" />} />
           <Route path="projects/:projectId" element={<Navigate to="management" replace />} />
         </Route>
+        {/* The project report as pages to print or save as PDF */}
+        <Route path="/projects/:projectId/reports/print" element={<ProtectedRoute><PrintReport /></ProtectedRoute>} />
         {/* Opened by scanning the QR code on the site */}
         <Route path="/attendance/:code" element={<ProtectedRoute><ScanPage /></ProtectedRoute>} />
         <Route path="*" element={<Navigate to="/" replace />} />

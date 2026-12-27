@@ -12,6 +12,13 @@ export interface Report {
   updated_at: string;
   stageNameEn: string;  
   stageNameAr: string;  
+  photo_ids: string[];
+}
+
+/** A photo that is not sent yet. */
+export interface NewPhoto {
+  file: Blob;
+  url: string;   // to show it
 }
 
 export interface CreateReportInput {
