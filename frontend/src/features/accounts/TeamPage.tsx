@@ -6,6 +6,7 @@ import { PageIntro } from '../../components/ui/PageIntro';
 import { AiMeter } from '../ai/AiMeter';
 import { AiNotice } from '../ai/AiNotice';
 import { AccountsPanel } from './AccountsPanel';
+import { CurrencyPanel } from './CurrencyPanel';
 
 // Company admin: manage the accounts of their own company.
 export function TeamPage() {
@@ -27,7 +28,7 @@ export function TeamPage() {
         </Panel>
       )}
       {isCompanyAdmin
-        ? <AccountsPanel />
+        ? <><AccountsPanel /><CurrencyPanel /></>
         : <Panel><p className="m-0 text-sm text-muted">Only the company admin can manage accounts.</p></Panel>}
     </div>
   );

@@ -2,7 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import * as payrollApi from '../../api/payroll';
-import { logInAs, show } from '../../test/render';
+import { useAuthStore } from '../../store/authStore';
+import { logInAs, person, show } from '../../test/render';
 import type { Payroll, PayrollRow } from '../../types/payroll';
 import { money, moveMonth, thisMonth } from './months';
 import { payrollCells } from './payrollExcel';
@@ -22,7 +23,7 @@ it('shows the total, and what is missing', async () => {
   logInAs('COMPANY_ADMIN');
   vi.mocked(payrollApi.getPayroll).mockResolvedValue(payroll());
   show(<PayrollPage />);
-  expect(await screen.findByText('1,135.00')).toBeTruthy();
+  expect(await screen.findByText('$1,135.00')).toBeTruthy();
   expect(screen.getByText(/2 people worked but have no pay set/)).toBeTruthy();
   expect(screen.getByText(/1 day has no check-out/)).toBeTruthy();
   expect(screen.queryByLabelText('Select Gone')).toBeNull();
@@ -78,12 +79,14 @@ it('is only for the company admin', () => {
 });
 
 it('puts real numbers and the total in the Excel file', () => {
-  const cells = payrollCells('Noor', '2026-12', rows);
+  const cells = payrollCells('Noor', '2026-12', 'TRY', rows);
   expect(cells[3].map((cell) => cell?.value)).toEqual(['Ali', 'day', 50.5, 20, 0, 160, 0, 1010]);
   expect(cells.at(-1)?.at(-1)?.value).toBe(1135);
 });
 
 it('moves over the new year', () => {
   expect([moveMonth('2026-12', 1), moveMonth('2027-01', -1), moveMonth('2026-05', -1)]).toEqual(['2027-01', '2026-12', '2026-04']);
-  expect(money(1250.5)).toBe('1,250.50');
+  expect(money(1250.5)).toBe('$1,250.50');
+  useAuthStore.getState().setUser({ ...person('COMPANY_ADMIN'), company_currency: 'TRY' });
+  expect(money(1250.5)).toBe('₺1,250.50');
 });

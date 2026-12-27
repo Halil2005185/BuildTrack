@@ -3,7 +3,7 @@ import { User, UserRole, UserWithPassword } from "../types/user.types";
 
 // Every user query joins the company, to know its name and if it is stopped.
 const USER_SELECT = `
-    SELECT u.id, u.name, u.email, u.role, u.company_id, c.name AS company_name,
+    SELECT u.id, u.name, u.email, u.role, u.company_id, c.name AS company_name, c.currency AS company_currency,
            u.is_active, u.created_at
     FROM users u
     LEFT JOIN companies c ON c.id = u.company_id
@@ -11,7 +11,7 @@ const USER_SELECT = `
 
 export async function findUserByEmail(email: string): Promise<UserWithPassword | null> {
     const { rows } = await query<UserWithPassword>(
-        `SELECT u.id, u.name, u.email, u.role, u.company_id, c.name AS company_name,
+        `SELECT u.id, u.name, u.email, u.role, u.company_id, c.name AS company_name, c.currency AS company_currency,
                 u.is_active, u.created_at, u.password_hash, c.is_active AS company_is_active
         FROM users u
         LEFT JOIN companies c ON c.id = u.company_id

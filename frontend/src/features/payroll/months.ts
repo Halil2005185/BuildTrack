@@ -1,3 +1,5 @@
+import { formatCurrency } from '../../utils/format';
+
 /** The month of today, "2026-12". */
 export function thisMonth(): string {
   const today = new Date();
@@ -16,10 +18,7 @@ export function monthName(month: string): string {
   return new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(new Date(`${month}-01T00:00:00`));
 }
 
-/** 1250.5 → "1,250.50". Without a currency sign: each company pays in its own. */
-export function money(amount: number): string {
-  return new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
-}
+export const money = (amount: number) => formatCurrency(amount, 2);
 
 /** 750 → "12 h 30 min" */
 export function hours(minutes: number): string {

@@ -10,6 +10,7 @@ export interface Project {
     contingency: number;
     time_zone: string;       // "Europe/Istanbul": the clock of the site
     archived_at: Date | null;
+    currency: string;        // of the company
     company_id: string;
     owner_id: string | null;
     created_by: string | null;   // null if that account was deleted

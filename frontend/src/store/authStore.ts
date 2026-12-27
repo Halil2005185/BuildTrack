@@ -11,6 +11,8 @@ export interface User {
     role: UserRole;
     company_id: string | null;
     company_name: string | null;
+    /** "TRY": all amounts of the company are in it. */
+    company_currency: string | null;
     is_active: boolean;
     created_at: string;
 }

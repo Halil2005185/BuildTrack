@@ -6,6 +6,7 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { getErrorMessage } from '../../api/client';
 import { useAddCost, useCreateStage, useDeleteStage, useReorderStages, useSetAllFloors, useSetFloor, useUpdateStage } from '../../hooks/useStages';
 import { useSlideOnReorder } from '../../hooks/useSlideOnReorder';
+import { useAuthStore } from '../../store/authStore';
 import { formatCurrency, formatDate } from '../../utils/format';
 import { floorLabel } from '../../utils/floors';
 import type { Building, Stage, StageFloor, StageStatus } from '../../types/stage';
@@ -438,7 +439,7 @@ function AddCostDialog({ stage, isPending, onClose, onSave }: { stage: Stage; is
   return (
     <Modal title={`Add cost · ${stage.nameEn}`} onClose={onClose} onSubmit={submit} submitLabel={isPending ? 'Saving…' : 'Add cost'} submitDisabled={isPending}>
       <div className="flex flex-col gap-3.5">
-        <label className={dialogField}><span>Amount ($)</span><input autoFocus required type="number" min="0.01" step="any" value={amount} onChange={(event) => { setAmount(event.target.value); setError(''); }} placeholder="0.00" /></label>
+        <label className={dialogField}><span>Amount ({useAuthStore.getState().user?.company_currency ?? 'USD'})</span><input autoFocus required type="number" min="0.01" step="any" value={amount} onChange={(event) => { setAmount(event.target.value); setError(''); }} placeholder="0.00" /></label>
         <label className={dialogField}><span>Note (optional)</span><input maxLength={300} value={note} onChange={(event) => setNote(event.target.value)} placeholder="e.g. Rebar delivery, invoice #123" /></label>
       </div>
       {error && <p className="text-xs text-danger" role="alert">{error}</p>}

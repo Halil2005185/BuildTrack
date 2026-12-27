@@ -20,6 +20,7 @@ import { downloadPayroll } from './payrollExcel';
 export function PayrollPage() {
   const isCompanyAdmin = useIsCompanyAdmin();
   const companyName = useAuthStore((state) => state.user?.company_name) ?? 'Company';
+  const currency = useAuthStore((state) => state.user?.company_currency) ?? 'USD';
   const [month, setMonth] = useState(thisMonth);
   const payroll = usePayroll(month, isCompanyAdmin);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());   // user ids
@@ -48,7 +49,7 @@ export function PayrollPage() {
   async function makeExcel() {
     setExcel('making');
     try {
-      await downloadPayroll(companyName, month, rows);
+      await downloadPayroll(companyName, month, currency, rows);
       setExcel('');
     } catch {
       setExcel('failed');

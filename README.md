@@ -100,6 +100,7 @@ Company
 ### Companies and help
 
 - **Archive:** a project is archived instead of deleted, and can be brought back. A deleted account can't log in anymore, but its name and pay stay in the payroll.
+- **Currency:** each company chooses its own for all costs, budgets and pay.
 - **Multi-tenant:** each company has its own projects and accounts and can't see another company's data. Stopping an account or a company takes effect immediately.
 - **Help chat:** a help button on every page with ready answers for the page and the role of the user. They work without AI; they are in `frontend/src/features/help/helpTopics.ts`.
 - **AI assistant (optional):** with an API key, the chat answers questions in the user's language, also about the project: "who was late today?". Every project has its own chat, and the assistant knows its name, owner, dates and state. It only reads, it gets only the data this user can open, and it refuses other subjects. Without a key, or when the AI fails, the ready answers are used.
@@ -379,6 +380,7 @@ All paths start with `/api`. Everything except `/health` and `/auth/login` needs
 | `/projects/:projectId/attendance` | QR code of the day, work hours and records |
 | `/attendance/:code` | Check in and out with a scanned code |
 | `/plans/:key` | One PDF plan, with a key that works for 5 minutes |
+| `/company` | Settings of the own company (company admin) |
 | `/payroll` | Payroll of the company (company admin) |
 | `/chat` | AI assistant |
 
@@ -386,7 +388,8 @@ All paths start with `/api`. Everything except `/health` and `/auth/login` needs
 
 - The AI assistant can be wrong. Its cost is an estimate from the used tokens; the real bill is at the provider.
 - AI packages are paid outside the app and added by hand.
-- The payroll has no breaks, overtime or taxes, and shows amounts without a currency.
+- The payroll has no breaks, overtime or taxes.
+- A company has one currency, and changing it doesn't convert the amounts.
 - Photos, plans and 3D files are kept in the database. A big installation should move them to a file storage.
 - The attendance code stays the same for the whole day. Someone has to watch the screen to notice a code that was sent to a friend.
 - Scanning inside the app takes a photo. Live video needs the site to run on https.

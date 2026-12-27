@@ -9,6 +9,7 @@ export interface User {
   role: UserRole;
   company_id: string | null;
   company_name: string | null;
+  company_currency: string | null;
   is_active: boolean;
   created_at: Date;
 }

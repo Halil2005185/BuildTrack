@@ -112,3 +112,17 @@ test("a report or a cost can't be in the future of the site", async () => {
     const first = (await stages())[0];
     assert.equal((await engineer("POST", `/projects/${project}/stages/${first.id}/costs`, { amount: 5, description: "Nails", costDate: "2035-01-01" })).status, 400);
 });
+
+test("the amounts are in the currency of the company", async () => {
+    const set = (token: string, currency: string) => call(token, "PATCH", "/company", { currency });
+    assert.equal((await set(company.engineer.token, "TRY")).status, 403);
+    assert.equal((await set(company.admin.token, "GOLD")).status, 400);
+    assert.equal((await set(company.admin.token, "TRY")).status, 204);
+    assert.equal((await call(company.engineer.token, "GET", "/auth/me")).body.user.company_currency, "TRY");
+    const rich = await addProject(company, "Lira House");
+    const [first] = (await engineer("GET", `/projects/${rich}/stages`)).body.stages;
+    await engineer("POST", `/projects/${rich}/stages/${first.id}/costs`, { amount: 1234, description: "Machines" });
+    const { alerts } = (await engineer("GET", `/projects/${rich}/health`)).body;
+    assert.match(alerts.find((alert: { type: string }) => alert.type === "NO_ESTIMATE").detail, /^₺1,234/);
+    await set(company.admin.token, "USD");
+});

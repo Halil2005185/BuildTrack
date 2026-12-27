@@ -52,6 +52,10 @@ export async function updateCompany(id: string, data: { name: string; isActive: 
     await pool.query(`UPDATE companies SET name = $1, is_active = $2 WHERE id = $3`, [data.name, data.isActive, id]);
 }
 
+export async function setCurrency(id: string, currency: string) {
+    await pool.query(`UPDATE companies SET currency = $1 WHERE id = $2`, [currency, id]);
+}
+
 // Deletes the company with all its accounts, projects and their data.
 export async function deleteCompany(id: string) {
     await pool.query(`DELETE FROM companies WHERE id = $1`, [id]);

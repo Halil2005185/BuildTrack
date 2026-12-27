@@ -1,4 +1,4 @@
--- Time zone and archive of projects, rules of the payroll and closed months.
+-- Time zone and archive of projects, rules of the payroll, closed months and currency.
 -- Safe to run on an existing database, also more than once.
 
 -- The clock of the site: when a day starts, who is late and what "08:00" means. A name, because of summer time.
@@ -13,6 +13,9 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
 -- For who is paid per day: below `no_pay_below` minutes a day is not paid, below `half_day_below` it is half a day.
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS half_day_below SMALLINT NOT NULL DEFAULT 240;
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS no_pay_below SMALLINT NOT NULL DEFAULT 60;
+
+-- The currency of all amounts of the company. Changing it doesn't convert them.
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS currency CHAR(3) NOT NULL DEFAULT 'USD' CHECK (currency ~ '^[A-Z]{3}$');
 
 -- A closed month keeps its numbers, whatever changes later.
 CREATE TABLE IF NOT EXISTS payroll_closings (

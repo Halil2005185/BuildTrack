@@ -423,6 +423,14 @@ export const helpTopics: HelpTopic[] = [
     roles: COMPANY_ADMIN,
   },
   {
+    id: 'currency',
+    question: 'How do I change the currency?',
+    keywords: 'currency dollar euro lira turkish money sign usd try eur',
+    text: 'The company admin chooses it in “Team”, under “Currency”. It counts for all costs, budgets and pay of the company. The amounts are not converted.',
+    views: ['team', 'estimation'],
+    roles: COMPANY_ADMIN,
+  },
+  {
     id: 'roles',
     question: 'What can each role do?',
     keywords: 'permission permissions rights access admin engineer employee owner allowed cannot see button missing',

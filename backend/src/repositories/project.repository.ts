@@ -13,6 +13,7 @@ const PROJECT_SELECT = `
     p.start_date::text AS start_date,
     p.end_date::text   AS end_date,
     p.contingency::float8 AS contingency, p.time_zone, p.archived_at,
+    (SELECT c.currency FROM companies c WHERE c.id = p.company_id) AS currency,
     p.company_id, p.owner_id, p.created_by, p.created_at, p.updated_at,
     COALESCE(ci.estimated, 0)::float8 AS estimated_cost,
     ROUND(COALESCE(ci.estimated, 0) * (1 + p.contingency / 100), 2)::float8 AS budget,

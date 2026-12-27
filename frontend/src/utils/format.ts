@@ -1,8 +1,13 @@
-export function formatCurrency(value: number): string {
+import { useAuthStore } from '../store/authStore';
+
+/** An amount in the currency of the company: "₺1,200", or "₺1,200.50" with 2 decimals. */
+export function formatCurrency(value: number, decimals = 0): string {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 0,
+    currency: useAuthStore.getState().user?.company_currency ?? 'USD',
+    currencyDisplay: 'narrowSymbol',
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
   }).format(value);
 }
 

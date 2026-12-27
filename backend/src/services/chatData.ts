@@ -1,4 +1,5 @@
 import { TokenPayload } from "../utils/jwt";
+import { money as moneyIn } from "../utils/money";
 import { clockIn, dateIn, daysBefore } from "../utils/time";
 import { Project } from "../types/project.types";
 import { findUserById } from "../repositories/user.repository";
@@ -19,7 +20,6 @@ const MAX_ITEMS = 60;
 const MAX_REPORTS = 10;
 const ATTENDANCE_DAYS = 7;
 
-const money = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
 const list = (title: string, lines: string[], max = lines.length) =>
     `${title}:\n${lines.length === 0 ? "(none)" : lines.slice(0, max).join("\n")}${lines.length > max ? `\n(${lines.length - max} more are not in this list)` : ""}`;
 
@@ -50,6 +50,7 @@ async function allProjects(user: TokenPayload): Promise<string> {
         return list("Projects", (await listProjects(user)).map((p) => `- ${p.name}, ${p.location}, owner (client) ${p.client}`), 100);
     }
     const [{ projects, criticalAlerts }, details] = await Promise.all([getDashboard(user), listProjects(user)]);
+    const money = (n: number) => moneyIn(n, details[0]?.currency ?? "USD");
     const client = new Map(details.map((p) => [p.id, p.client]));
     return [
         list("Projects", projects.map((p) =>
@@ -87,6 +88,7 @@ async function oneProject(user: TokenPayload, projectId: string): Promise<string
     const [{ project, forecast, alerts }, { stages, buildings }, { items }] = await Promise.all([
         getProjectHealth(user, projectId), listStages(user, projectId), listItems(user, projectId),
     ]);
+    const money = (n: number) => moneyIn(n, project.currency);
     const parts = [
         `THIS PROJECT: ${project.name}, ${project.location}.`,
         await peopleLine(project),
