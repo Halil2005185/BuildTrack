@@ -1,11 +1,14 @@
 import { z } from "zod";
 import { dateString as day } from "./date";
+import { pageQuery } from "./page.validator";
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Time must be in HH:MM format");
 
-export const attendanceQuery = z.object({
+export const attendanceQuery = pageQuery.extend({
     day: day.optional(),
+    show: z.enum(["all", "came", "late", "absent"]).default("all"),
 });
+export type AttendanceQuery = z.infer<typeof attendanceQuery>;
 
 export const recordParams = z.object({
     projectId: z.string().uuid("Invalid project id"),
@@ -19,7 +22,7 @@ export const workHoursSchema = z.object({
 
 export const byHandSchema = z.object({
     day,
-    workerIds: z.array(z.string().uuid("Invalid worker id")).min(1, "Choose at least one worker").max(1000),
+    workerIds: z.array(z.string().uuid("Invalid worker id")).min(1, "Choose at least one worker").max(10_000),
     checkIn: time,
     checkOut: time.nullable(),
 }).refine((v) => !v.checkOut || v.checkOut > v.checkIn, "Check-out must be after check-in");

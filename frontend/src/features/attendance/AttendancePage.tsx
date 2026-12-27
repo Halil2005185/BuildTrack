@@ -4,6 +4,8 @@ import { useLayout } from '../../app/layoutContext';
 import { PageIntro } from '../../components/ui/PageIntro';
 import { Panel } from '../../components/ui/Panel';
 import { ErrorState, LoadingState } from '../../components/ui/QueryState';
+import { Pager } from '../../components/list/Pager';
+import { usePageQuery } from '../../hooks/usePageQuery';
 import { useMyAttendance } from '../../hooks/useAttendance';
 import { useIsEmployee } from '../../hooks/useCanEdit';
 import { useProject } from '../../hooks/useProjects';
@@ -34,20 +36,21 @@ export function AttendancePage() {
 }
 
 function MyDays({ projectId }: { projectId: string }) {
-  const mine = useMyAttendance(projectId);
+  const { query, change } = usePageQuery();
+  const mine = useMyAttendance(projectId, query);
   if (mine.isPending) return <LoadingState label={t('Loading your attendance…')} />;
   if (mine.isError) return <ErrorState error={mine.error} onRetry={() => void mine.refetch()} />;
   return (
     <Panel title={t('My attendance')} description={t('Scan the QR code at the site entrance when you arrive and when you leave.')}>
       <div className="mb-4"><ScanButton /></div>
-      {mine.data.length === 0 ? (
+      {mine.data.total === 0 ? (
         <p className="my-6 text-sm text-muted">{t('You have not checked in on this project yet.')}</p>
       ) : (
         <div className="w-full overflow-x-auto">
           <table className={tableClass}>
             <thead><tr><th>{t('DAY')}</th><th>{t('CHECK-IN')}</th><th>{t('CHECK-OUT')}</th><th>{t('WORKED')}</th></tr></thead>
             <tbody>
-              {mine.data.map((record) => (
+              {mine.data.records.map((record) => (
                 <tr key={record.id}>
                   <td className="font-semibold">{formatDate(record.day)}{delays(record) && <span className="block text-xs font-normal text-danger">{delays(record)}</span>}</td>
                   <td className="font-mono tabular-nums">{clock(record.check_in, record.time_zone)}</td>
@@ -59,6 +62,7 @@ function MyDays({ projectId }: { projectId: string }) {
           </table>
         </div>
       )}
+      <Pager query={query} total={mine.data.total} onChange={change} />
     </Panel>
   );
 }

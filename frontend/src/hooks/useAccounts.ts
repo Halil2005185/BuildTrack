@@ -1,14 +1,16 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "./queryKeys";
 import * as accountsApi from "../api/accounts";
+import type { PageQuery } from "../types/page";
 import type { CreateAccountInput, UpdateAccountInput } from "../types/account";
 
 // companyId: set when the platform admin manages a company; empty for the company admin's own team.
 
-export function useAccounts(companyId?: string) {
+export function useAccounts(query: PageQuery, companyId?: string) {
     return useQuery({
-        queryKey: queryKeys.accounts(companyId),
-        queryFn: () => accountsApi.getAccounts(companyId),
+        queryKey: [...queryKeys.accounts(companyId), query],
+        queryFn: () => accountsApi.getAccounts(query, companyId),
+        placeholderData: keepPreviousData,
     });
 }
 

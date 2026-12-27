@@ -154,7 +154,7 @@ export function StageTable({ projectId, stages, building, canEdit, projectStart,
       )}
       <div className="w-full overflow-x-auto">
         <table className="min-w-[940px] w-full border-collapse max-md:block max-md:min-w-0 max-md:[&_td]:block max-md:[&_td]:border-0 max-md:[&_td]:p-0 max-md:[&_tbody]:block max-md:[&_thead]:hidden text-xs text-primary [&_th]:border-b [&_td]:border-b [&_th]:border-line [&_td]:border-line [&_th]:px-2 [&_th]:py-2.5 [&_td]:px-2 [&_td]:py-2.5 [&_th]:text-start [&_th]:text-[10px] [&_th]:leading-tight [&_th]:font-bold [&_th]:tracking-[.09em] [&_th]:text-muted [&_.text-right]:text-end [&_.arabic-name]:mt-1 [&_.arabic-name]:block [&_.arabic-name]:text-xs [&_.arabic-name]:text-muted [&_.arabic-name]:[direction:rtl] [&_.arabic-name]:text-start">
-          <thead><tr><th>#</th><th>{t('STAGE')}</th><th>{t('DATES')}</th><th className="text-end">{t('SPENT')}</th><th className="text-end" title={t('How much the stage counts in the progress')}>{t('WEIGHT')}</th><th>{t('PROGRESS')}</th><th className="text-end">{t('PLANNED')}</th><th>{t('STATUS')}</th><th /></tr></thead>
+          <thead><tr><th>#</th><th>{t('STAGE')}</th><th>{t('DATES')}</th><th>{t('SPENT')}</th><th title={t('How much the stage counts in the progress')}>{t('WEIGHT')}</th><th>{t('PROGRESS')}</th><th>{t('PLANNED')}</th><th>{t('STATUS')}</th><th /></tr></thead>
           <tbody>
             {stages.length === 0 && <tr><td colSpan={9} className="text-center text-muted">{building ? t('This building has no stages yet.') : t('No site stages yet. Add work for the whole site, like roads, fences or landscaping.')}</td></tr>}
             {stages.map((stage, index) => {
@@ -368,8 +368,8 @@ function StageRow({ stage, canEdit, isExpanded, bulkPending, onToggle, onFloorCh
         </td>
         <td className="max-md:order-1 max-md:self-center"><span className="flex min-w-36 items-center gap-1.5 font-semibold max-md:min-w-0 max-md:flex-wrap max-md:text-sm">{stageName(stage)}{stage.is_main && <span className="inline-flex rounded-full border border-blue-border bg-blue-light px-1.5 py-0.5 text-[10px] leading-none font-bold text-blue" title={t('Main stage: finished in order, floor by floor')}>{t('MAIN')}</span>}{stage.is_site && <span className="inline-flex rounded-full border border-line bg-surface-subtle px-1.5 py-0.5 text-[10px] leading-none font-bold text-muted" title={t('Site stage: work for the whole site, no floors')}>{t('SITE')}</span>}</span>{language === 'en' && <small className="mt-1 block text-start text-xs text-muted [direction:rtl]">{stage.nameAr}</small>}</td>
         <td className="min-w-30 max-md:order-4 max-md:min-w-0"><CardLabel>{t('Dates')}</CardLabel><span className="my-1 block whitespace-nowrap font-mono text-xs tabular-nums">{formatDate(stage.start_date)}</span><span className="my-1 block whitespace-nowrap font-mono text-xs tabular-nums">{formatDate(stage.end_date)}</span></td>
-        <td className="text-end max-md:order-5 max-md:!text-start"><CardLabel>{t('Spent')}</CardLabel>{formatCurrency(stage.spent)}</td>
-        <td className="text-end tabular-nums max-md:order-6 max-md:!text-start"><CardLabel>{t('Weight')}</CardLabel>{stage.weight}</td>
+        <td className="max-md:order-5"><CardLabel>{t('Spent')}</CardLabel>{formatCurrency(stage.spent)}</td>
+        <td className="tabular-nums max-md:order-6"><CardLabel>{t('Weight')}</CardLabel>{stage.weight}</td>
         <td className="min-w-36 max-md:order-3 max-md:col-span-2">
           {stage.is_site ? (
             // A site stage has one checkbox for the whole site.
@@ -385,7 +385,7 @@ function StageRow({ stage, canEdit, isExpanded, bulkPending, onToggle, onFloorCh
             </>
           )}
         </td>
-        <td className="text-end font-mono text-xs tabular-nums max-md:order-6 max-md:!text-start"><CardLabel>{t('Planned')}</CardLabel>{stage.planned}%</td>
+        <td className="font-mono text-xs tabular-nums max-md:order-6"><CardLabel>{t('Planned')}</CardLabel>{stage.planned}%</td>
         <td className="max-md:order-7"><CardLabel>{t('Status')}</CardLabel><span className={`inline-flex rounded-full border px-2 py-1 text-[10px] font-semibold ${statusStyles[stage.status]}`}>{statusLabel(stage)}</span></td>
         <td className="md:[&>button]:m-0.5 max-md:gap-1.5 max-md:order-8 max-md:col-span-2 max-md:!flex max-md:[&>button]:min-h-10 max-md:[&>button]:flex-1">{canEdit && <><Button size="sm" onClick={onAddCost}>{t('Add cost')}</Button><Button size="sm" onClick={onEdit}>{t('Edit')}</Button><Button size="sm" variant="danger" aria-label={t('Delete {0}', stageName(stage))} title={t('Delete stage')} disabled={deletePending} onClick={onDelete}><Trash2 size={14} aria-hidden /></Button></>}</td>
       </tr>

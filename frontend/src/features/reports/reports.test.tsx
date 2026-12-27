@@ -24,13 +24,15 @@ const report = (changes: Partial<Report> = {}) => ({
   report_date: todayInput(), created_at: '', updated_at: '', stageNameEn: 'General', stageNameAr: '', photo_ids: ['one', 'two'], ...changes,
 }) satisfies Report;
 
+const page = (...reports: Report[]) => ({ reports, total: reports.length, authors: [], stages: [] });
+
 beforeEach(() => {
   logInAs('ENGINEER');
   URL.createObjectURL = vi.fn(() => 'blob:photo');
   URL.revokeObjectURL = vi.fn();
   vi.spyOn(shrink, 'shrinkPhoto').mockImplementation(async (file) => file);
   vi.mocked(reportsApi.getPhoto).mockResolvedValue(new Blob());
-  vi.mocked(reportsApi.getReports).mockResolvedValue([report()]);
+  vi.mocked(reportsApi.getReports).mockResolvedValue(page(report()));
 });
 
 describe('photos of a report', () => {
@@ -59,7 +61,7 @@ describe('photos of a report', () => {
   });
 
   it('only the author can add photos', async () => {
-    vi.mocked(reportsApi.getReports).mockResolvedValue([report({ author_id: 'someone-else' })]);
+    vi.mocked(reportsApi.getReports).mockResolvedValue(page(report({ author_id: 'someone-else' })));
     show(<ReportList projectId="p" />);
     await screen.findByText('Slab poured');
     expect(screen.queryByRole('button', { name: 'Add photos' })).toBeNull();
@@ -74,14 +76,16 @@ describe('PDF report', () => {
       stages: [{ id: 's', building_name: 'Tower A', nameEn: 'Concrete', progress: 40, planned: 50, spent: 777 }],
       summary: { overallProgress: 40, plannedProgress: 50, budget: 1000, spent: 777 },
     } as unknown as Awaited<ReturnType<typeof stagesApi.getStages>>);
-    vi.mocked(reportsApi.getReports).mockResolvedValue([report(), report({ id: 'r0', title: 'Old report', report_date: '2020-01-01' })]);
+    vi.mocked(reportsApi.getReportsBetween).mockResolvedValue([report()]);
   });
   const open = () => show(<Routes><Route path="/projects/:projectId/reports/print" element={<PrintReport />} /><Route path="*" element={<p>The reports page</p>} /></Routes>, '/projects/p/reports/print');
 
   it('has the reports of the dates, and the costs only when they are asked for', async () => {
     open();
     expect(await screen.findByText('Slab poured')).toBeTruthy();
-    expect(screen.queryByText('Old report')).toBeNull();
+    const [, from, to] = vi.mocked(reportsApi.getReportsBetween).mock.lastCall!;
+    expect(to).toBe(todayInput());
+    expect(from < to).toBe(true);
     expect(screen.queryByText('$777')).toBeNull();
     expect(document.title).toMatch(/^Garden Tower - Progress report/);
     await userEvent.click(screen.getByLabelText('Costs'));

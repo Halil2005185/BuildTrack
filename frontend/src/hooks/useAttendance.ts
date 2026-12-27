@@ -1,13 +1,14 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "./queryKeys";
 import * as attendanceApi from "../api/attendance";
+import type { PageQuery } from "../types/page";
 import type { ByHandInput } from "../types/attendance";
 
-/** day left out = today. Asks again every 3 seconds, so a scan appears while the worker is still there. */
-export function useAttendanceDay(projectId: string, day?: string) {
+/** One page of a day; without a day it is today. Asks again every 3 seconds, so a scan appears while the worker is still there. */
+export function useAttendanceDay(projectId: string, query: PageQuery) {
     return useQuery({
-        queryKey: [...queryKeys.attendance(projectId), day ?? "today"],
-        queryFn: () => attendanceApi.getAttendanceDay(projectId, day),
+        queryKey: [...queryKeys.attendance(projectId), query],
+        queryFn: () => attendanceApi.getAttendanceDay(projectId, query),
         refetchInterval: 3_000,
         placeholderData: keepPreviousData,
     });
@@ -45,10 +46,11 @@ export function useDeleteAttendance(projectId: string) {
     });
 }
 
-export function useMyAttendance(projectId: string) {
+export function useMyAttendance(projectId: string, query: PageQuery) {
     return useQuery({
-        queryKey: [...queryKeys.attendance(projectId), "me"],
-        queryFn: () => attendanceApi.getMyAttendance(projectId),
+        queryKey: [...queryKeys.attendance(projectId), "me", query],
+        queryFn: () => attendanceApi.getMyAttendance(projectId, query),
+        placeholderData: keepPreviousData,
     });
 }
 

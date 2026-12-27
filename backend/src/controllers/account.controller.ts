@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import asyncHandler from "express-async-handler";
 import * as accountService from "../services/account.service";
 import { getCompany } from "../services/company.service";
+import { accountsQuery } from "../validators/page.validator";
 import { companyIdParam } from "../validators/company.validator";
 import {
     accountIdParam, createAccountSchema, resetPasswordSchema, updateAccountSchema,
@@ -19,9 +20,10 @@ async function companyOf(req: Request): Promise<string> {
     return req.user!.companyId!;
 }
 
-// GET /
+// GET /?page=&size=&search=&role=&status=&project=
 export const list = asyncHandler(async (req: Request, res: Response) => {
-    res.json({ accounts: await accountService.listAccounts(await companyOf(req)) });
+    const query = accountsQuery.parse(req.query);
+    res.json(await accountService.listAccounts(await companyOf(req), query));
 });
 
 // POST /  { name, email, password, role }

@@ -15,6 +15,14 @@ export interface Report {
   photo_ids: string[];
 }
 
+/** One page of the reports, and what they can be filtered by. */
+export interface ReportsPage {
+  reports: Report[];
+  total: number;
+  authors: { id: string; name: string }[];
+  stages: { id: string; building: string; name_en: string; name_ar: string }[];
+}
+
 /** A photo that is not sent yet. */
 export interface NewPhoto {
   file: Blob;

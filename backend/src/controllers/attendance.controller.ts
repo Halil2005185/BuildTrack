@@ -2,13 +2,19 @@ import { Request, Response } from "express";
 import asyncHandler from "express-async-handler";
 import * as attendanceService from "../services/attendance.service";
 import { attendanceQuery, byHandSchema, codeParam, recordParams, scanSchema, workHoursSchema } from "../validators/attendance.validator";
+import { pageQuery } from "../validators/page.validator";
 import { projectIdParam } from "../validators/stage.validator";
 
-// GET /projects/:projectId/attendance?day=2026-12-25
+// GET /projects/:projectId/attendance?day=2026-12-25&show=late&search=&page=&size=
 export const getDay = asyncHandler(async (req: Request, res: Response) => {
     const { projectId } = projectIdParam.parse(req.params);
-    const { day } = attendanceQuery.parse(req.query);
-    res.json(await attendanceService.getDay(req.user!, projectId, day));
+    res.json(await attendanceService.getDay(req.user!, projectId, attendanceQuery.parse(req.query)));
+});
+
+// GET /projects/:projectId/attendance/ids?day=&search=&show=
+export const getDayIds = asyncHandler(async (req: Request, res: Response) => {
+    const { projectId } = projectIdParam.parse(req.params);
+    res.json({ ids: await attendanceService.getDayIds(req.user!, projectId, attendanceQuery.parse(req.query)) });
 });
 
 // POST /projects/:projectId/attendance/code: make (or replace) today's QR code
@@ -41,7 +47,7 @@ export const removeRecord = asyncHandler(async (req: Request, res: Response) => 
 // GET /projects/:projectId/attendance/me: the worker's own days
 export const listMine = asyncHandler(async (req: Request, res: Response) => {
     const { projectId } = projectIdParam.parse(req.params);
-    res.json({ records: await attendanceService.listMyRecords(req.user!, projectId) });
+    res.json(await attendanceService.listMyRecords(req.user!, projectId, pageQuery.parse(req.query)));
 });
 
 // GET /attendance/:code: the page that a scanned QR code opens

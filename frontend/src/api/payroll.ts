@@ -1,10 +1,23 @@
 import { api } from "./client";
-import type { PayRateInput, Payroll, PayrollRules } from "../types/payroll";
+import type { PageQuery } from "../types/page";
+import type { PayRateInput, Payroll, PayrollRow, PayrollRules } from "../types/payroll";
 
-// GET /payroll?month=2026-12
-export async function getPayroll(month: string) {
-    const res = await api.get<Payroll>("/payroll", { params: { month } });
+// GET /payroll?month=2026-12: one page of the people, and the numbers of the whole month
+export async function getPayroll(month: string, query: PageQuery) {
+    const res = await api.get<Payroll>("/payroll", { params: { ...query, month } });
     return res.data;
+}
+
+// GET /payroll/ids: everyone who matches, on all pages
+export async function getPayrollIds(month: string, query: PageQuery) {
+    const res = await api.get<{ ids: string[] }>("/payroll/ids", { params: { ...query, month } });
+    return res.data.ids;
+}
+
+// GET /payroll/all: everyone, for the Excel file
+export async function getWholePayroll(month: string) {
+    const res = await api.get<{ people: PayrollRow[] }>("/payroll/all", { params: { month } });
+    return res.data.people;
 }
 
 // PUT /payroll/rates

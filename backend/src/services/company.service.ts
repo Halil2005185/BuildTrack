@@ -3,15 +3,22 @@ import { AppError } from "../utils/AppError";
 import * as aiRepo from "../repositories/ai.repository";
 import * as companyRepo from "../repositories/company.repository";
 import { findUserByEmail } from "../repositories/user.repository";
+import { CompaniesQuery } from "../validators/page.validator";
 import { AiPackageInput, CreateCompanyInput, UpdateCompanyInput } from "../validators/company.validator";
 
 // Companies are managed only by the platform admin.
 
 const SALT_ROUNDS = 10;
 
-export async function listCompanies() {
-    const [companies, balances] = await Promise.all([companyRepo.findCompanies(), aiRepo.findBalances()]);
-    return companies.map((company) => ({ ...company, ai: balances.get(company.id)! }));
+/** One page, and the names of all companies with few AI messages left. */
+export async function listCompanies({ status, ...page }: CompaniesQuery) {
+    const balances = await aiRepo.findBalances();
+    const lowIds = [...balances].filter(([, balance]) => balance.low).map(([id]) => id);
+    const [{ companies, total }, low] = await Promise.all([
+        companyRepo.findCompanies(page, status === "active" ? true : status === "stopped" ? false : null, status === "low" ? lowIds : null),
+        companyRepo.findCompanyNames(lowIds),
+    ]);
+    return { companies: companies.map((company) => ({ ...company, ai: balances.get(company.id)! })), total, low };
 }
 
 export async function getCompany(id: string) {

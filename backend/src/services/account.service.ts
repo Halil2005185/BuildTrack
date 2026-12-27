@@ -4,6 +4,7 @@ import { TokenPayload } from "../utils/jwt";
 import * as aiRepo from "../repositories/ai.repository";
 import * as projectEmployeeRepo from "../repositories/projectEmployee.repository";
 import * as userRepo from "../repositories/user.repository";
+import { AccountsQuery } from "../validators/page.validator";
 import { CreateAccountInput, UpdateAccountInput } from "../validators/account.validator";
 
 // Accounts of one company. Used by the company admin (their own company)
@@ -27,14 +28,12 @@ async function checkNotLastAdmin(companyId: string, accountId: string) {
     }
 }
 
-export async function listAccounts(companyId: string) {
-    const [accounts, limits, projects] = await Promise.all([
-        userRepo.findCompanyAccounts(companyId),
-        aiRepo.findPersonLimits({ companyId }),
-        projectEmployeeRepo.findProjectsOfEmployees(companyId),
-    ]);
+export async function listAccounts(companyId: string, query: AccountsQuery) {
+    const { accounts, total } = await userRepo.findCompanyAccounts(companyId, query);
+    const ids = accounts.map((account) => account.id);
+    const [limits, projects] = await Promise.all([aiRepo.findPersonLimits(ids), projectEmployeeRepo.findProjectsOfEmployees(ids)]);
     const limitOf = new Map(limits.map(({ id, ...limit }) => [id, limit]));
-    return accounts.map((account) => ({ ...account, ...limitOf.get(account.id), project_ids: projects.get(account.id) ?? [] }));
+    return { total, accounts: accounts.map((account) => ({ ...account, ...limitOf.get(account.id), project_ids: projects.get(account.id) ?? [] })) };
 }
 
 export async function createAccount(companyId: string, data: CreateAccountInput) {

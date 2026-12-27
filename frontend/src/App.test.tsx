@@ -14,7 +14,7 @@ const project = { id: 'p1', name: 'Garden Tower', location: 'Istanbul', client: 
 const answers: Record<string, unknown> = {
   '/projects': { projects: [project] },
   '/projects/p1': { project },
-  '/projects/p1/reports': { reports: [{ id: 'r1', title: 'Slab poured', content: 'Done', report_date: '2026-03-01', author_id: 'x', author_name: 'Lina', stage_name_en: null, photo_ids: [] }] },
+  '/projects/p1/reports': { reports: [{ id: 'r1', title: 'Slab poured', content: 'Done', report_date: '2026-03-01', author_id: 'x', author_name: 'Lina', stage_name_en: null, photo_ids: [] }], total: 1, authors: [], stages: [] },
   '/projects/p1/attendance/me': { records: [] },
 };
 const asked: string[] = [];

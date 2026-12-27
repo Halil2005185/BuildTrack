@@ -28,10 +28,13 @@ beforeEach(async () => {
     code = (await engineer("POST", "/code")).body.code;
 });
 
+/** Only those who came. */
+const recordsOf = (answer: { body: any }) => answer.body.rows.flatMap((row: { record: unknown }) => row.record ?? []);
+
 test("a worker checks in and out, and the engineer sees the name", async () => {
     assert.equal((await call(khalil.token, "GET", `/attendance/${code}`)).body.record, null);
     assert.equal((await scan(khalil, "in")).status, 200);
-    const [record] = (await engineer("GET", "")).body.records;
+    const [record] = recordsOf(await engineer("GET", ""));
     assert.equal(record.worker_name, "Khalil");
     assert.equal(record.check_out, null);
     assert.ok((await scan(khalil, "out")).body.record.check_out);
@@ -76,7 +79,7 @@ test("late and early are counted from the work hours", async () => {
     assert.equal((await engineer("PUT", "/hours", { workStart: "08:00", workEnd: "17:00" })).status, 204);
     const path = `?day=${day(1)}`;
     const write = (checkIn: string, checkOut: string | null) => engineer("PUT", "/records", { day: day(1), workerIds: [khalil.id], checkIn, checkOut });
-    const read = async () => (await engineer("GET", path)).body.records[0];
+    const read = async () => recordsOf(await engineer("GET", path))[0];
 
     assert.equal((await write("08:23", "15:30")).status, 204);
     let record = await read();
@@ -91,13 +94,13 @@ test("changing the work hours doesn't change earlier days", async () => {
     await engineer("PUT", "/hours", { workStart: "08:00", workEnd: "17:00" });
     await engineer("PUT", "/records", { day: day(2), workerIds: [khalil.id], checkIn: "08:10", checkOut: "17:00" });
     await engineer("PUT", "/hours", { workStart: "07:00", workEnd: "16:00" });
-    assert.equal((await engineer("GET", `?day=${day(2)}`)).body.records[0].late_minutes, 10);
+    assert.equal(recordsOf(await engineer("GET", `?day=${day(2)}`))[0].late_minutes, 10);
 });
 
 test("the forgotten day of many employees is written together", async () => {
     const workerIds = [khalil.id, company.employee.id, other.employee.id];
     assert.equal((await engineer("PUT", "/records", { day: day(3), workerIds, checkIn: "08:00", checkOut: "17:00" })).status, 204);
-    const { records } = (await engineer("GET", `?day=${day(3)}`)).body;
+    const records = recordsOf(await engineer("GET", `?day=${day(3)}`));
     assert.equal(records.length, 2, "the employee of the other company is left out");
 });
 
@@ -110,10 +113,10 @@ test("wrong or future times are refused", async () => {
 
 test("a wrong record can be deleted, but not from another company", async () => {
     await scan(khalil, "in");
-    const [{ id }] = (await engineer("GET", "")).body.records;
+    const [{ id }] = recordsOf(await engineer("GET", ""));
     assert.equal((await call(other.engineer.token, "DELETE", `/projects/${project}/attendance/${id}`)).status, 404);
     assert.equal((await engineer("DELETE", `/${id}`)).status, 204);
-    assert.deepEqual((await engineer("GET", "")).body.records, []);
+    assert.deepEqual(recordsOf(await engineer("GET", "")), []);
 });
 
 test("the record stays when the account is deleted", async () => {
@@ -121,7 +124,7 @@ test("the record stays when the account is deleted", async () => {
     await setEmployees(company, project, [khalil, company.employee, omar]);
     await scan(omar, "in");
     assert.ok((await call(company.admin.token, "DELETE", `/team/${omar.id}`)).status < 300);
-    assert.equal((await engineer("GET", "")).body.records[0].worker_name, "Omar");
+    assert.equal(recordsOf(await engineer("GET", ""))[0].worker_name, "Omar");
 });
 
 test("only the employees of the project are listed and can scan", async () => {
@@ -129,7 +132,7 @@ test("only the employees of the project are listed and can scan", async () => {
     const refused = await scan(omar, "in");
     assert.equal(refused.status, 403);
     assert.match(JSON.stringify(refused.body), /not on the project Garden Tower/);
-    const names = (await engineer("GET", "")).body.workers.map((w: { name: string }) => w.name);
+    const names = (await engineer("GET", "")).body.rows.map((row: { name: string }) => row.name);
     assert.deepEqual(names.sort(), ["EMPLOYEE", "Khalil"]);
     assert.equal((await engineer("PUT", "/records", { day: day(1), workerIds: [omar.id], checkIn: "08:00", checkOut: "17:00" })).status, 404);
 });
@@ -139,7 +142,7 @@ test("someone taken off the project during the day can still check out", async (
     await setEmployees(company, project, [company.employee]);
     assert.ok((await scan(khalil, "out")).body.record.check_out);
     assert.equal((await scan(khalil, "in")).status, 403);
-    assert.equal((await engineer("GET", "")).body.records.length, 1, "the day stays recorded");
+    assert.equal(recordsOf(await engineer("GET", "")).length, 1, "the day stays recorded");
     await setEmployees(company, project, [khalil, company.employee]);
 });
 
@@ -148,7 +151,9 @@ test("someone taken off the project during the day can still check out", async (
 test("the clock of the site counts, not the one of the server", async () => {
     await engineer("PUT", "/hours", { workStart: "08:00", workEnd: "17:00" });
     await engineer("PUT", "/records", { day: day(1), workerIds: [khalil.id], checkIn: "09:00", checkOut: "17:00" });
-    const { records: [record], timeZone } = (await engineer("GET", `?day=${day(1)}`)).body;
+    const answer = await engineer("GET", `?day=${day(1)}`);
+    const [record] = recordsOf(answer);
+    const { timeZone } = answer.body;
     assert.equal(record.check_in, `${day(1)}T06:00:00.000Z`);
     assert.deepEqual([record.late_minutes, record.early_minutes, record.time_zone, timeZone], [60, 0, "Europe/Istanbul", "Europe/Istanbul"]);
 });
@@ -202,7 +207,7 @@ test("times by hand can't overlap with another site", async () => {
     const refused = await write(second, "11:00", "15:00", [company.employee, khalil]);
     assert.equal(refused.status, 409);
     assert.match(refused.body.message, /Khalil already worked at Garden Tower at this time \(08:00 to 12:00\)/);
-    assert.deepEqual((await call(company.engineer.token, "GET", `/projects/${second}/attendance?day=${day(1)}`)).body.records, [], "nobody is saved");
+    assert.deepEqual(recordsOf(await call(company.engineer.token, "GET", `/projects/${second}/attendance?day=${day(1)}`)), [], "nobody is saved");
     assert.equal((await write(second, "12:00", "15:00")).status, 204, "right after it is fine");
     assert.equal((await write(project, "08:00", "11:30")).status, 204, "the same day is corrected, not compared with itself");
     assert.equal((await write(project, "08:00", "12:30")).status, 409);

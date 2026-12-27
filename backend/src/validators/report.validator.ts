@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { dateString } from "./date";
+import { pageQuery } from "./page.validator";
 
 
 export const projectIdParam = z.object({
@@ -14,6 +15,17 @@ export const reportParams = z.object({
 export const photoParams = reportParams.extend({
     photoId: z.string().uuid("Invalid photo id"),
 });
+
+export const reportsQuery = pageQuery.extend({
+    from: dateString.optional(),
+    to: dateString.optional(),
+    stage: z.union([z.literal("general"), z.string().uuid("Invalid stage id")]).optional(),
+    author: z.string().uuid("Invalid account id").optional(),
+});
+export type ReportsQuery = z.infer<typeof reportsQuery>;
+
+// For the PDF: everything between two dates
+export const reportDatesQuery = z.object({ from: dateString, to: dateString });
 
 const reportFields = z.object({
     title: z.string().trim().min(2, "Title is too short").max(200),

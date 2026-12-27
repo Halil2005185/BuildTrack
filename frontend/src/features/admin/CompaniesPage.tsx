@@ -6,6 +6,10 @@ import { Plus, Trash2 } from 'lucide-react';
 import { getErrorMessage } from '../../api/client';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { FilterSelect } from '../../components/list/FilterSelect';
+import { Pager } from '../../components/list/Pager';
+import { SearchField } from '../../components/list/SearchField';
+import { usePageQuery } from '../../hooks/usePageQuery';
 import { Modal } from '../../components/ui/Modal';
 import { Panel } from '../../components/ui/Panel';
 import { ErrorState, LoadingState } from '../../components/ui/QueryState';
@@ -19,14 +23,15 @@ import { PageIntro } from '../../components/ui/PageIntro';
 
 // Platform admin: all companies using the app.
 export function CompaniesPage() {
-  const companies = useCompanies();
+  const { query, change, filtered } = usePageQuery(['status']);
+  const companies = useCompanies(query);
   const updateCompany = useUpdateCompany();
   const deleteCompany = useDeleteCompany();
   const [addOpen, setAddOpen] = useState(false);
   const [deleting, setDeleting] = useState<Company | null>(null);
   const [error, setError] = useState('');
 
-  const lowNames = (companies.data ?? []).filter((company) => company.ai.low).map((company) => company.name);
+  const lowNames = companies.data?.low ?? [];
 
   function setActive(company: Company, isActive: boolean) {
     setError('');
@@ -43,7 +48,7 @@ export function CompaniesPage() {
       />
 
       {lowNames.length > 0 && (
-        <p role="status" className="m-0 rounded-md border border-danger-border bg-danger-light px-4 py-3 text-sm text-danger">{t('AI messages are running out for {0}.', lowNames.join(', '))}
+        <p role="status" className="m-0 rounded-md border border-danger-border bg-danger-light px-4 py-3 text-sm text-danger">{t('AI messages are running out for {0}.', lowNames.slice(0, 5).join(', ') + (lowNames.length > 5 ? ` ${t('and {0} more', lowNames.length - 5)}` : ''))}
         </p>
       )}
 
@@ -51,21 +56,29 @@ export function CompaniesPage() {
         {error && <p className="mt-0 mb-3 text-xs text-danger" role="alert">{error}</p>}
         {companies.isPending && <LoadingState label={t('Loading companies…')} />}
         {companies.isError && <ErrorState error={companies.error} onRetry={() => void companies.refetch()} />}
-        {companies.isSuccess && companies.data.length === 0 && (
+        {companies.isSuccess && companies.data.total === 0 && !filtered && (
           <p className="m-0 py-6 text-center text-sm text-muted">{t('No companies yet. Use “Add company” to create the first one.')}</p>
         )}
-        {companies.isSuccess && companies.data.length > 0 && (
+        {companies.isSuccess && (filtered || companies.data.total > 5) && (
+          <div className="mb-3 flex flex-wrap gap-2">
+            <SearchField label={t('Search by name')} value={query.search} onSearch={(search) => change({ search })} className="sm:flex-[1_1_240px]" />
+            <FilterSelect label={t('Status')} all={t('All companies')} value={query.status} onChange={(status) => change({ status })}
+              options={[{ id: 'active', name: t('Active') }, { id: 'stopped', name: t('Stopped') }, { id: 'low', name: t('Few AI messages left') }]} />
+          </div>
+        )}
+        {companies.isSuccess && companies.data.total === 0 && filtered && <p className="m-0 py-6 text-sm text-muted">{t('Nothing matches.')}</p>}
+        {companies.isSuccess && companies.data.total > 0 && (
           <div className="w-full overflow-x-auto">
             <table className="w-full min-w-[820px] border-collapse text-sm text-primary [&_td]:border-b [&_td]:border-line [&_td]:px-2 [&_td]:py-3 [&_th]:border-b [&_th]:border-line [&_th]:px-2 [&_th]:py-2.5 [&_th]:text-start [&_th]:text-[10px] [&_th]:font-bold [&_th]:tracking-[.09em] [&_th]:text-muted">
               <thead>
-                <tr><th>{t('COMPANY')}</th><th className="text-end">{t('ACCOUNTS')}</th><th className="text-end">{t('PROJECTS')}</th><th>{t('AI MESSAGES LEFT')}</th><th>{t('STATUS')}</th><th>{t('CREATED')}</th><th /></tr>
+                <tr><th>{t('COMPANY')}</th><th>{t('ACCOUNTS')}</th><th>{t('PROJECTS')}</th><th>{t('AI MESSAGES LEFT')}</th><th>{t('STATUS')}</th><th>{t('CREATED')}</th><th /></tr>
               </thead>
               <tbody>
-                {companies.data.map((company) => (
+                {companies.data.companies.map((company) => (
                   <tr key={company.id} className={company.is_active ? '' : 'text-muted'}>
                     <td><Link className="font-semibold text-primary hover:text-brand hover:underline" to={`/admin/companies/${company.id}`}>{company.name}</Link></td>
-                    <td className="text-end font-mono text-xs tabular-nums">{company.account_count}</td>
-                    <td className="text-end font-mono text-xs tabular-nums">{company.project_count}</td>
+                    <td className="font-mono text-xs tabular-nums">{count(company.account_count)}</td>
+                    <td className="font-mono text-xs tabular-nums">{count(company.project_count)}</td>
                     <td className={`whitespace-nowrap font-mono text-xs tabular-nums ${company.ai.low ? 'font-bold text-danger' : ''}`}>
                       {company.ai.bought === 0 ? t('Off') : `${count(company.ai.left)}${company.ai.left === 0 ? t(' · used up') : company.ai.low ? t(' · low') : ''}`}
                     </td>
@@ -90,6 +103,7 @@ export function CompaniesPage() {
             </table>
           </div>
         )}
+        {companies.isSuccess && <Pager query={query} total={companies.data.total} onChange={change} />}
       </Panel>
 
       {addOpen && <AddCompanyDialog onClose={() => setAddOpen(false)} />}

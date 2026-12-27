@@ -23,7 +23,7 @@ const ATTENDANCE_DAYS = 7;
 const list = (title: string, lines: string[], max = lines.length) =>
     `${title}:\n${lines.length === 0 ? "(none)" : lines.slice(0, max).join("\n")}${lines.length > max ? `\n(${lines.length - max} more are not in this list)` : ""}`;
 
-type Records = Awaited<ReturnType<typeof attendanceService.listMyRecords>>;
+type Records = Awaited<ReturnType<typeof attendanceService.listMyRecords>>["records"];
 
 const attendanceLine = (label: string, r: Records[number]) =>
     [
@@ -34,8 +34,9 @@ const attendanceLine = (label: string, r: Records[number]) =>
     ].filter(Boolean).join(", ");
 
 async function reportLines(user: TokenPayload, projectId: string) {
-    const reports = await listReports(user, projectId);
-    return list("Newest reports", reports.map((r) => `- ${r.report_date}, ${r.author_name ?? "unknown author"}: ${r.title}. ${r.content.slice(0, 600)}`), MAX_REPORTS);
+    const { reports, total } = await listReports(user, projectId, { page: 1, size: MAX_REPORTS, search: "" });
+    return list("Newest reports", reports.map((r) => `- ${r.report_date}, ${r.author_name ?? "unknown author"}: ${r.title}. ${r.content.slice(0, 600)}`))
+        + (total > MAX_REPORTS ? `\n(${total - MAX_REPORTS} more are not in this list)` : "");
 }
 
 /** "Who is the owner?": the client written on the project, and the account that follows it. */
@@ -60,8 +61,8 @@ async function allProjects(user: TokenPayload): Promise<string> {
 }
 
 async function attendanceOfTheWeek(user: TokenPayload, projectId: string): Promise<string> {
-    const first = await attendanceService.getDay(user, projectId);
-    const days = [first, ...await Promise.all(Array.from({ length: ATTENDANCE_DAYS - 1 }, (_, i) => attendanceService.getDay(user, projectId, daysBefore(first.today, i + 1))))];
+    const first = await attendanceService.getWholeDay(user, projectId);
+    const days = [first, ...await Promise.all(Array.from({ length: ATTENDANCE_DAYS - 1 }, (_, i) => attendanceService.getWholeDay(user, projectId, daysBefore(first.today, i + 1))))];
     const { workStart, workEnd, workers } = days[0];
     return [
         `Work hours: ${workStart ? `${workStart} to ${workEnd}` : "not set, so nobody is marked as late"}. ${workers.length} employees are on this project.`,
@@ -77,11 +78,11 @@ async function attendanceOfTheWeek(user: TokenPayload, projectId: string): Promi
 async function oneProject(user: TokenPayload, projectId: string): Promise<string> {
     if (user.role === "EMPLOYEE") {
         const project = await getProject(user, projectId);
-        const mine = await attendanceService.listMyRecords(user, projectId);
+        const { records: mine } = await attendanceService.listMyRecords(user, projectId, { page: 1, size: 31 });
         return [
             `THIS PROJECT: ${project.name}, ${project.location}. Project owner (client): ${project.client}.`,
             await reportLines(user, projectId),
-            list("This employee's own attendance", mine.map((r) => attendanceLine(r.day, r)), 31),
+            list("This employee's own attendance", mine.map((r) => attendanceLine(r.day, r))),
         ].join("\n\n");
     }
 

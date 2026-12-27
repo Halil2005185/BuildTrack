@@ -4,7 +4,7 @@ import { checkNotFuture, dateIn } from "../utils/time";
 import { Report } from "../types/report.types";
 import { getProject, canWriteReports } from "./project.service";
 import * as reportRepo from "../repositories/report.repository";
-import { CreateReportInput, UpdateReportInput } from "../validators/report.validator";
+import { CreateReportInput, ReportsQuery, UpdateReportInput } from "../validators/report.validator";
 
 function enrichReport(report: Report) {
     return {
@@ -33,10 +33,16 @@ async function getOwnReport(user: TokenPayload, projectId: string, reportId: str
 }
 
 
-export async function listReports(user: TokenPayload, projectId: string) {
+export async function listReports(user: TokenPayload, projectId: string, query: ReportsQuery) {
     await getProject(user, projectId);
-    const reports = await reportRepo.findReportsByProject(projectId);
-    return reports.map(enrichReport);
+    const [{ reports, total }, filters] = await Promise.all([reportRepo.findReports(projectId, query), reportRepo.findReportFilters(projectId)]);
+    return { reports: reports.map(enrichReport), total, ...filters };
+}
+
+/** For the PDF report. */
+export async function listReportsBetween(user: TokenPayload, projectId: string, from: string, to: string) {
+    await getProject(user, projectId);
+    return (await reportRepo.findReportsBetween(projectId, from, to)).map(enrichReport);
 }
 
 export async function createReport(user: TokenPayload, projectId: string, data: CreateReportInput) {

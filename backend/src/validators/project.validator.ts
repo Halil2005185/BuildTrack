@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { dateString } from "./date";
+import { pageQuery } from "./page.validator";
 import { isTimeZone } from "../utils/time";
 
 
@@ -34,6 +35,10 @@ export const updateProjectSchema = projectFields
 export type CreateProjectInput = z.infer<typeof createProjectSchema>;
 export type UpdateProjectInput = z.infer<typeof updateProjectSchema>;
 
+export const candidatesQuery = pageQuery.extend({
+  chosen: z.enum(["true"]).optional(),   // only those on the project
+});
+
 export const projectEmployeesSchema = z.object({
-  employeeIds: z.array(z.string().uuid("Invalid employee id")).max(5000),
+  employeeIds: z.array(z.string().uuid("Invalid employee id")).max(10_000),
 });

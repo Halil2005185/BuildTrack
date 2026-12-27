@@ -4,7 +4,7 @@ import { TokenPayload } from "../utils/jwt";
 import { clockIn, dateIn, momentIn } from "../utils/time";
 import { AttendanceCode, AttendanceRecord, AttendanceRow, WorkHours } from "../types/attendance.types";
 import { canEdit, getProject } from "./project.service";
-import { ByHandInput } from "../validators/attendance.validator";
+import { AttendanceQuery, ByHandInput } from "../validators/attendance.validator";
 import { isOnProject } from "../repositories/projectEmployee.repository";
 import * as attendanceRepo from "../repositories/attendance.repository";
 
@@ -36,8 +36,35 @@ async function getManagedProject(user: TokenPayload, projectId: string) {
     return project;
 }
 
-/** Everyone who can come, who came on a day, and today's QR code if there is one. */
-export async function getDay(user: TokenPayload, projectId: string, wantedDay?: string) {
+/** One page of a day: who came and who did not, the numbers of the whole day, and today's QR code if there is one. */
+export async function getDay(user: TokenPayload, projectId: string, { day: wantedDay, search, show, page, size }: AttendanceQuery) {
+    const project = await getManagedProject(user, projectId);
+    const today = dateIn(project.time_zone);
+    const day = wantedDay ?? today;
+    const filter = { projectId, day, timeZone: project.time_zone, search, show };
+    const [code, hours, people, { matching: total, choosable, ...counts }, lastScan] = await Promise.all([
+        attendanceRepo.findDayCode(projectId, today),
+        attendanceRepo.findWorkHours(projectId),
+        attendanceRepo.findDayPeople(filter, { page, size }),
+        attendanceRepo.countDayPeople(filter),
+        attendanceRepo.findLastScan(projectId, today),
+    ]);
+    const records = new Map((await attendanceRepo.findRecordsById(people.flatMap(({ id }) => id ?? []))).map((row) => [row.id, withDelays(row)]));
+    return {
+        today, timeZone: project.time_zone, day, code, ...hours, counts, total, choosable,
+        rows: people.map(({ id, user_id, name }) => ({ userId: user_id, name, record: (id && records.get(id)) || null })),
+        lastScan: lastScan && withDelays(lastScan),
+    };
+}
+
+/** For "select everyone": all who match, not only the page. */
+export async function getDayIds(user: TokenPayload, projectId: string, { day, search, show }: AttendanceQuery) {
+    const project = await getManagedProject(user, projectId);
+    return attendanceRepo.findDayPeopleIds({ projectId, day: day ?? dateIn(project.time_zone), timeZone: project.time_zone, search, show });
+}
+
+/** For the AI: everyone who can come, and who came on a day. */
+export async function getWholeDay(user: TokenPayload, projectId: string, wantedDay?: string) {
     const project = await getManagedProject(user, projectId);
     const today = dateIn(project.time_zone);
     const day = wantedDay ?? today;
@@ -87,9 +114,10 @@ export async function deleteRecord(user: TokenPayload, projectId: string, record
 
 // ----- For the workers -----
 
-export async function listMyRecords(user: TokenPayload, projectId: string) {
+export async function listMyRecords(user: TokenPayload, projectId: string, page: { page: number; size: number }) {
     await getProject(user, projectId);
-    return (await attendanceRepo.findWorkerRecords(projectId, user.userId)).map(withDelays);
+    const { records, total } = await attendanceRepo.findWorkerRecords(projectId, user.userId, page);
+    return { records: records.map(withDelays), total };
 }
 
 function isAtWork(record: AttendanceRow | null): boolean {

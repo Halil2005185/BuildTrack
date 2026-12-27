@@ -1,11 +1,12 @@
 import { Request, Response } from "express";
 import asyncHandler from "express-async-handler";
 import * as companyService from "../services/company.service";
+import { companiesQuery } from "../validators/page.validator";
 import { aiPackageSchema, companyIdParam, createCompanySchema, updateCompanySchema } from "../validators/company.validator";
 
-// GET /api/admin/companies
+// GET /api/admin/companies?page=&size=&search=&status=
 export const list = asyncHandler(async (req: Request, res: Response) => {
-    res.json({ companies: await companyService.listCompanies() });
+    res.json(await companyService.listCompanies(companiesQuery.parse(req.query)));
 });
 
 // GET /api/admin/companies/:companyId

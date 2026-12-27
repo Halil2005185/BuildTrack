@@ -1,10 +1,17 @@
 import { api } from "./client";
+import type { PageQuery } from "../types/page";
 import type { AttendanceDay, AttendanceRecord, ByHandInput, ScannedCode } from "../types/attendance";
 
-// GET /projects/:projectId/attendance: who came on a day (left out = today)
-export async function getAttendanceDay(projectId: string, day?: string) {
-    const res = await api.get<AttendanceDay>(`/projects/${projectId}/attendance`, { params: { day } });
+// GET /projects/:projectId/attendance: one page of who came on a day (left out = today) and who did not
+export async function getAttendanceDay(projectId: string, query: PageQuery) {
+    const res = await api.get<AttendanceDay>(`/projects/${projectId}/attendance`, { params: query });
     return res.data;
+}
+
+// GET /projects/:projectId/attendance/ids: everyone who matches, on all pages
+export async function getAttendanceIds(projectId: string, query: PageQuery) {
+    const res = await api.get<{ ids: string[] }>(`/projects/${projectId}/attendance/ids`, { params: query });
+    return res.data.ids;
 }
 
 // POST /projects/:projectId/attendance/code: today's QR code (replaces the old one)
@@ -28,9 +35,9 @@ export async function deleteAttendance(projectId: string, recordId: string) {
 }
 
 // GET /projects/:projectId/attendance/me: my own days
-export async function getMyAttendance(projectId: string) {
-    const res = await api.get<{ records: AttendanceRecord[] }>(`/projects/${projectId}/attendance/me`);
-    return res.data.records;
+export async function getMyAttendance(projectId: string, query: PageQuery) {
+    const res = await api.get<{ records: AttendanceRecord[]; total: number }>(`/projects/${projectId}/attendance/me`, { params: query });
+    return res.data;
 }
 
 // GET /attendance/:code: after scanning

@@ -11,6 +11,11 @@ import { useAuthStore } from '../../store/authStore';
 import { AiNotice } from '../ai/AiNotice';
 import { ArchivedProjects } from './ArchivedProjects';
 import { NoProjectState } from './NoProjectState';
+import { FilterSelect } from '../../components/list/FilterSelect';
+import { Pager } from '../../components/list/Pager';
+import { SearchField } from '../../components/list/SearchField';
+import { usePageQuery } from '../../hooks/usePageQuery';
+import { healthLabels } from './healthLabels';
 import { ProjectCard } from './ProjectCard';
 import { ReportsProjects } from './ReportsProjects';
 
@@ -24,6 +29,7 @@ function AllProjects() {
   const { openCreateProject, goTo } = useLayout();
   const companyName = useAuthStore((state) => state.user?.company_name);
   const dashboard = useDashboard();
+  const { query, change, filtered } = usePageQuery(['status']);
   const ai = useAiBalance(useIsCompanyAdmin());
 
   const createButton = openCreateProject && (
@@ -38,9 +44,22 @@ function AllProjects() {
   } else if (dashboard.data.projects.length === 0) {
     content = <NoProjectState onCreate={openCreateProject} />;
   } else {
+    // All projects are already here for the menu of the projects, so they are searched without asking the server.
+    const wanted = (query.search ?? '').toLocaleLowerCase(locale);
+    const found = dashboard.data.projects.filter((project) => (!query.status || project.status === query.status)
+      && [project.name, project.location, project.client].some((text) => text?.toLocaleLowerCase(locale).includes(wanted)));
     content = (
+      <>
+      {(filtered || dashboard.data.projects.length > 5) && (
+        <div className="flex flex-wrap gap-2">
+          <SearchField label={t('Search by name, place or client')} value={query.search} onSearch={(search) => change({ search })} className="sm:flex-[1_1_240px]" />
+          <FilterSelect label={t('Status')} all={t('All projects')} value={query.status} onChange={(status) => change({ status })}
+            options={(Object.keys(healthLabels) as (keyof typeof healthLabels)[]).map((id) => ({ id, name: healthLabels[id].label }))} />
+        </div>
+      )}
+      {found.length === 0 && <p className="m-0 text-sm text-muted">{t('Nothing matches.')}</p>}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(290px,1fr))] gap-4 max-sm:grid-cols-1">
-        {dashboard.data.projects.map((project) => (
+        {found.slice((query.page - 1) * query.size, query.page * query.size).map((project) => (
           <ProjectCard
             key={project.id}
             project={project}
@@ -49,6 +68,8 @@ function AllProjects() {
           />
         ))}
       </div>
+      <Pager query={query} total={found.length} onChange={change} />
+      </>
     );
   }
 

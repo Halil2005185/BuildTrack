@@ -1,12 +1,22 @@
 import { Request, Response } from "express";
 import asyncHandler from "express-async-handler";
 import * as payrollService from "../services/payroll.service";
-import { payRateSchema, payrollMonth, payrollRulesSchema } from "../validators/payroll.validator";
+import { payRateSchema, payrollMonth, payrollQuery, payrollRulesSchema } from "../validators/payroll.validator";
 
-// GET /payroll?month=2026-12: what everyone worked and earns
+// GET /payroll?month=2026-12&page=&size=&search=&show=: what everyone worked and earns
 export const get = asyncHandler(async (req: Request, res: Response) => {
-    const { month } = payrollMonth.parse(req.query);
-    res.json(await payrollService.getPayroll(req.user!.companyId!, month));
+    res.json(await payrollService.getPayrollPage(req.user!.companyId!, payrollQuery.parse(req.query)));
+});
+
+// GET /payroll/ids?month=&search=&show=
+export const getIds = asyncHandler(async (req: Request, res: Response) => {
+    res.json({ ids: await payrollService.getPayrollIds(req.user!.companyId!, payrollQuery.parse(req.query)) });
+});
+
+// GET /payroll/all?month=: everyone, for the Excel file
+export const getAll = asyncHandler(async (req: Request, res: Response) => {
+    const { people } = await payrollService.getPayroll(req.user!.companyId!, payrollMonth.parse(req.query).month);
+    res.json({ people });
 });
 
 // PUT /payroll/rates { month, userIds, payType, rate }: counts from this month on

@@ -2,6 +2,7 @@ import { t } from '../../i18n';
 import { siteSize } from '../../utils/floors';
 import { formatCurrency, formatDate } from '../../utils/format';
 import type { ProjectCard as ProjectCardData } from '../../types/dashboard';
+import { healthLabels } from './healthLabels';
 import { Button } from '../../components/ui/Button';
 
 interface ProjectCardProps {
@@ -9,12 +10,6 @@ interface ProjectCardProps {
   onManage: () => void;
   onEstimate: () => void;
 }
-
-const healthLabels: Record<ProjectCardData['status'], { label: string; classes: string }> = {
-  HEALTHY: { label: t('Healthy'), classes: 'bg-success-light text-success' },
-  WATCH: { label: t('At risk'), classes: 'bg-warning-light text-warning' },
-  NEEDS_ATTENTION: { label: t('Needs attention'), classes: 'bg-danger-light text-danger' },
-};
 
 export function ProjectCard({ project, onManage, onEstimate }: ProjectCardProps) {
   const health = healthLabels[project.status];
