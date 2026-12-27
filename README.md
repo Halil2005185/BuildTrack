@@ -87,7 +87,7 @@ Company
 ### Progress, costs and reports
 
 - **Buildings and floors:** a project has one or more buildings, each with its own floors and basements.
-- **Stages:** every building starts with 11 standard stages (formwork, rebar, concrete, walls, electrical, ...), named in English and Arabic. Stages can be added, edited, deleted and reordered by drag and drop.
+- **Stages:** every building starts with 11 standard stages (formwork, rebar, concrete, walls, electrical, ...), named in English and Arabic. Stages can be added, edited, deleted and reordered by drag and drop, and each has a weight in the progress.
 - **Site works:** work shared by the whole site, such as roads and fences.
 - **Cost estimation:** a bill of quantities plus a contingency gives the project budget.
 - **Cost tracking:** costs recorded on each stage, compared with the budget.
@@ -253,6 +253,7 @@ BuildTrack/
 | Value | Calculation |
 |---|---|
 | Stage progress | Finished floors ÷ all floors of the stage |
+| Project progress | Average of the stages, by their weight and the floors of their building |
 | Budget | Estimated cost + contingency |
 | Earned value (EV) | Estimated cost × actual progress |
 | Planned value (PV) | Estimated cost × progress planned by today |

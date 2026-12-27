@@ -1,32 +1,43 @@
 import type { Stage } from '../../types/stage';
+import { formatDate } from '../../utils/format';
+import { progressLines } from './progressLines';
 
-export function ProgressChart({ stages }: { stages: Stage[] }) {
-  const plannedPoints = '0,150 80,145 160,140 240,130 320,118 400,100 480,76 560,46 640,22 720,8';
-  const orderedStages = [...stages].sort((a, b) => a.stage_order - b.stage_order);
-  const totalWork = orderedStages.reduce((total, stage) => total + stage.totalFloors, 0);
-  const completedWorkByStage = orderedStages.map((stage) => stage.doneFloors);
-  const actualPoints = completedWorkByStage.map((_, index) => {
-    const completedWork = completedWorkByStage
-      .slice(0, index + 1)
-      .reduce((total, work) => total + work, 0);
-    const progress = totalWork > 0 ? (completedWork / totalWork) * 100 : 0;
-    const x = 720 * ((index + 1) / orderedStages.length);
-    const y = 160 - (progress * 1.42);
-    return `${x},${y}`;
-  }).join(' ');
+interface ProgressChartProps {
+  stages: Stage[];
+  siteFloors: number;
+  startDate: string;
+  endDate: string;
+  today: string;
+}
+
+export function ProgressChart({ stages, siteFloors, startDate, endDate, today }: ProgressChartProps) {
+  const lines = progressLines(stages, siteFloors, startDate, endDate, today);
+  const x = (part: number) => 50 + part * 698;
+  const y = (percent: number) => 160 - percent * 1.42;
+  const points = (line: { x: number; y: number }[]) => line.map((point) => `${x(point.x).toFixed(1)},${y(point.y).toFixed(1)}`).join(' ');
+  const key = 'inline-flex items-center gap-1.5';
 
   return (
     <div className="min-w-0">
-      <div className="mb-2 flex items-center justify-end gap-3.5 whitespace-nowrap text-xs text-muted max-sm:gap-2 max-sm:text-[10px]"><span className="inline-flex items-center gap-1.5"><i className="inline-block h-2 w-3 rounded-sm border border-blue bg-blue-light" />Planned</span><span className="inline-flex items-center gap-1.5"><i className="inline-block h-2 w-3 rounded-sm border border-brand bg-brand" />Actual</span><span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-0.5 border-0 border-l-2 border-solid border-l-[var(--color-danger-strong)] bg-transparent" />Today</span></div>
-      <div className="overflow-x-auto">
-        <svg className="block h-52 w-full min-w-[600px] overflow-visible max-sm:h-45" viewBox="0 0 760 190" role="img" aria-label="Planned versus actual project progress">
-          {[0, 25, 50, 75, 100].map((value) => {
-            const y = 160 - value * 1.42;
-            return <g key={value}><line x1="55" x2="748" y1={y} y2={y} stroke="var(--color-line)" strokeWidth="1" /><text x="8" y={y + 4} fill="var(--color-muted)" fontFamily="Arial, sans-serif" fontSize="12">{value}%</text></g>;
-          })}
-          <line x1="90" x2="90" y1="18" y2="160" stroke="var(--color-danger-strong)" strokeWidth="1.5" />
-          <polyline points={plannedPoints} transform="translate(28 0)" fill="none" stroke="var(--color-blue)" strokeWidth="2.5" />
-          {orderedStages.length > 0 && <polyline points={`0,160 ${actualPoints}`} transform="translate(28 0)" fill="none" stroke="var(--color-brand)" strokeWidth="2.5" />}
+      <div className="mb-2 flex items-center justify-end gap-3.5 text-xs whitespace-nowrap text-muted">
+        <span className={key}><i className="inline-block h-0.5 w-4 bg-blue" />Planned</span>
+        <span className={key}><i className="inline-block h-0.5 w-4 bg-brand" />Actual</span>
+        <span className={key}><i className="inline-block h-3 w-0.5 bg-danger-strong" />Today</span>
+      </div>
+      <div className="overflow-x-auto" dir="ltr">
+        <svg className="block h-52 w-full min-w-[600px] overflow-visible max-sm:h-45" viewBox="0 0 760 190" role="img"
+          aria-label={`Planned ${Math.round(lines.planned.findLast((point) => point.x <= lines.today)?.y ?? 0)}% by today, actual ${Math.round(lines.actual.at(-1)?.y ?? 0)}%`}>
+          {[0, 25, 50, 75, 100].map((value) => (
+            <g key={value}>
+              <line x1="50" x2="748" y1={y(value)} y2={y(value)} stroke="var(--color-line)" strokeWidth="1" />
+              <text x="8" y={y(value) + 4} fill="var(--color-muted)" fontSize="12">{value}%</text>
+            </g>
+          ))}
+          <line x1={x(lines.today)} x2={x(lines.today)} y1="18" y2="160" stroke="var(--color-danger-strong)" strokeWidth="1.5" />
+          <polyline points={points(lines.planned)} fill="none" stroke="var(--color-blue)" strokeWidth="2.5" />
+          <polyline points={points(lines.actual)} fill="none" stroke="var(--color-brand)" strokeWidth="2.5" />
+          <text x="50" y="182" fill="var(--color-muted)" fontSize="12">{formatDate(startDate)}</text>
+          <text x="748" y="182" fill="var(--color-muted)" fontSize="12" textAnchor="end">{formatDate(lines.end)}</text>
         </svg>
       </div>
     </div>

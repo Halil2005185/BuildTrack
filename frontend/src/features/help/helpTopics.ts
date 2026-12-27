@@ -209,6 +209,13 @@ export const helpTopics: HelpTopic[] = [
     roles: MANAGERS,
   },
   {
+    id: 'stage-weight',
+    question: 'How is the progress calculated?',
+    keywords: 'weight percent progress stage count share calculate wrong total',
+    text: 'Every stage has a weight: a stage with 20 counts twice as much as one with 10. The standard stages start with their usual share of the cost of a building, 100 together. Bigger buildings count more. Change a weight with “Edit” on the stage in “Project management”.',
+    views: ['management', 'reports'],
+  },
+  {
     id: 'site-works',
     question: 'Where do I record roads, fences and landscaping?',
     keywords: 'site works stage garden wall outside whole',

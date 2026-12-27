@@ -33,6 +33,7 @@ function buildStages(startDate: string, endDate: string): NewStage[] {
         nameAr: s.ar,
         isMain: s.main ?? false,
         order: i + 1,
+        weight: s.weight,
         startDate: fromDays(start + Math.round(span * s.from)),
         endDate: fromDays(start + Math.round(span * s.to)),
     }));

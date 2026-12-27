@@ -132,7 +132,7 @@ function ReportsContent({ projectId }: { projectId: string }) {
       </div>
 
       <Panel title="Planned vs actual progress">
-        <ProgressChart stages={stageList} />
+        <ProgressChart stages={stageList} siteFloors={activeProject.floors} startDate={activeProject.start_date} endDate={activeProject.end_date} today={today} />
       </Panel>
       <ReportTables project={activeProject} forecast={forecast} stages={stageList} />
       <SpendingByStage stages={stageList} budget={summary.budget} />

@@ -151,9 +151,9 @@ export function StageTable({ projectId, stages, building, canEdit, projectStart,
       )}
       <div className="w-full overflow-x-auto">
         <table className="min-w-[1020px] w-full border-collapse max-md:block max-md:min-w-0 max-md:[&_td]:block max-md:[&_td]:border-0 max-md:[&_td]:p-0 max-md:[&_tbody]:block max-md:[&_thead]:hidden text-xs text-primary [&_th]:border-b [&_td]:border-b [&_th]:border-line [&_td]:border-line [&_th]:px-2 [&_th]:py-2.5 [&_td]:px-2 [&_td]:py-2.5 [&_th]:text-left [&_th]:text-[10px] [&_th]:leading-tight [&_th]:font-bold [&_th]:tracking-[.09em] [&_th]:text-muted [&_.text-right]:text-right [&_.arabic-name]:mt-1 [&_.arabic-name]:block [&_.arabic-name]:text-xs [&_.arabic-name]:text-muted [&_.arabic-name]:[direction:rtl] [&_.arabic-name]:text-left">
-          <thead><tr><th>#</th><th>STAGE</th><th>DATES</th><th className="text-right">SPENT</th><th>PROGRESS</th><th className="text-right">PLANNED</th><th>STATUS</th><th /></tr></thead>
+          <thead><tr><th>#</th><th>STAGE</th><th>DATES</th><th className="text-right">SPENT</th><th className="text-right" title="How much the stage counts in the progress">WEIGHT</th><th>PROGRESS</th><th className="text-right">PLANNED</th><th>STATUS</th><th /></tr></thead>
           <tbody>
-            {stages.length === 0 && <tr><td colSpan={8} className="text-center text-muted">{building ? 'This building has no stages yet.' : 'No site stages yet. Add work for the whole site, like roads, fences or landscaping.'}</td></tr>}
+            {stages.length === 0 && <tr><td colSpan={9} className="text-center text-muted">{building ? 'This building has no stages yet.' : 'No site stages yet. Add work for the whole site, like roads, fences or landscaping.'}</td></tr>}
             {stages.map((stage, index) => {
               const isExpanded = expandedId === stage.id;
               return (
@@ -206,6 +206,7 @@ export function StageTable({ projectId, stages, building, canEdit, projectStart,
             nameEn: editStage.nameEn,
             nameAr: editStage.nameAr,
             isMain: editStage.is_main,
+            weight: String(editStage.weight),
             startDate: editStage.start_date,
             endDate: editStage.end_date,
           }}
@@ -213,7 +214,7 @@ export function StageTable({ projectId, stages, building, canEdit, projectStart,
           isPending={updateStage.isPending}
           onClose={() => setEditStage(null)}
           onSave={async (form) => {
-            await updateStage.mutateAsync({ stageId: editStage.id, data: form });
+            await updateStage.mutateAsync({ stageId: editStage.id, data: { ...form, weight: Number(form.weight) } });
             setEditStage(null);
           }}
         />
@@ -247,12 +248,12 @@ export function StageTable({ projectId, stages, building, canEdit, projectStart,
           note={building
             ? `The stage is added to ${building.name} only, at the end of its list, with every floor unfinished. You can move it up afterwards.`
             : 'A site stage is work for the whole site, like roads, fences or landscaping. It has one “finished” checkbox instead of floors.'}
-          initial={{ nameEn: '', nameAr: '', isMain: false, startDate: projectStart, endDate: projectEnd }}
+          initial={{ nameEn: '', nameAr: '', isMain: false, weight: '5', startDate: projectStart, endDate: projectEnd }}
           isSite={!building}
           isPending={createStage.isPending}
           onClose={() => setAddOpen(false)}
           onSave={async (form) => {
-            await createStage.mutateAsync({ ...form, buildingId: building?.id });
+            await createStage.mutateAsync({ ...form, weight: Number(form.weight), buildingId: building?.id });
             setAddOpen(false);
           }}
         />
@@ -365,6 +366,7 @@ function StageRow({ stage, canEdit, isExpanded, bulkPending, onToggle, onFloorCh
         <td className="max-md:order-1 max-md:self-center"><span className="flex min-w-36 items-center gap-1.5 font-semibold max-md:min-w-0 max-md:flex-wrap max-md:text-sm">{stage.nameEn}{stage.is_main && <span className="inline-flex rounded-full border border-blue-border bg-blue-light px-1.5 py-0.5 text-[10px] leading-none font-bold text-blue" title="Main stage: finished in order, floor by floor">MAIN</span>}{stage.is_site && <span className="inline-flex rounded-full border border-line bg-surface-subtle px-1.5 py-0.5 text-[10px] leading-none font-bold text-muted" title="Site stage: work for the whole site, no floors">SITE</span>}</span><small className="mt-1 block text-xs text-muted [direction:rtl] text-left">{stage.nameAr}</small></td>
         <td className="min-w-30 max-md:order-4 max-md:min-w-0"><CardLabel>Dates</CardLabel><span className="my-1 block whitespace-nowrap font-mono text-xs tabular-nums">{formatDate(stage.start_date)}</span><span className="my-1 block whitespace-nowrap font-mono text-xs tabular-nums">{formatDate(stage.end_date)}</span></td>
         <td className="text-right max-md:order-5 max-md:!text-left"><CardLabel>Spent</CardLabel>{formatCurrency(stage.spent)}</td>
+        <td className="text-right tabular-nums max-md:order-6 max-md:!text-left"><CardLabel>Weight</CardLabel>{stage.weight}</td>
         <td className="min-w-36 max-md:order-3 max-md:col-span-2">
           {stage.is_site ? (
             // A site stage has one checkbox for the whole site.
@@ -386,7 +388,7 @@ function StageRow({ stage, canEdit, isExpanded, bulkPending, onToggle, onFloorCh
       </tr>
       {isExpanded && !stage.is_site && (
         <tr ref={(row) => keepRow(`${stage.id}:floors`, row)} className="bg-surface-subtle max-md:-mt-3 max-md:mb-3 max-md:block max-md:rounded-b-md max-md:border max-md:border-t-0 max-md:border-line">
-          <td className="!p-0" colSpan={8}>
+          <td className="!p-0" colSpan={9}>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-13 py-3 text-xs text-muted max-md:px-3 max-md:[&_label]:min-h-8 [&_strong]:text-primary [&_input]:accent-blue">
               <strong>{stage.nameEn} · floors ({doneHere} of {floors.length})</strong>
               {floors.length === 0 && <span>No floors recorded for this building.</span>}
@@ -461,6 +463,7 @@ interface StageForm {
   nameEn: string;
   nameAr: string;
   isMain: boolean;
+  weight: string;
   startDate: string;
   endDate: string;
 }
@@ -522,6 +525,11 @@ function StageDialog({ title, submitLabel, initial, isSite, note, isPending, onC
         <label className={dialogField}>
           <span>Planned finish</span>
           <input type="date" required value={form.endDate} onChange={(e) => setField('endDate', e.target.value)} />
+        </label>
+        <label className={`col-span-2 max-sm:col-span-1 ${dialogField}`}>
+          <span>Weight in the progress (0 to 100)</span>
+          <input type="number" inputMode="decimal" required min={0} max={100} step="any" value={form.weight} onChange={(e) => setField('weight', e.target.value)} />
+          <small className="font-normal">{isSite ? 'All standard stages of a building are 100 together. With 5, this counts like 5% of the buildings.' : 'A stage with 20 counts twice as much as one with 10. The standard stages are 100 together, by their usual share of the cost.'}</small>
         </label>
         {!isSite && (
           <label className={optionBox}>

@@ -15,6 +15,7 @@ export interface StageRow {
     is_main: boolean;
     is_site: boolean;        // whole-site work: one checkbox, no floors
     stage_order: number;
+    weight: number;          // how much it counts in the progress
     start_date: string;
     end_date: string;
     spent: number;

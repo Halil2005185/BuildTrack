@@ -17,8 +17,7 @@ const PROJECT_SELECT = `
     p.company_id, p.owner_id, p.created_by, p.created_at, p.updated_at,
     COALESCE(ci.estimated, 0)::float8 AS estimated_cost,
     ROUND(COALESCE(ci.estimated, 0) * (1 + p.contingency / 100), 2)::float8 AS budget,
-    COALESCE(sc.spent, 0)::float8 AS spent,
-    COALESCE(ROUND(fl.done * 100.0 / NULLIF(fl.total, 0), 1), 0)::float8 AS progress
+    COALESCE(sc.spent, 0)::float8 AS spent
     FROM projects p
     LEFT JOIN LATERAL (
     SELECT SUM(total) AS estimated FROM cost_items WHERE project_id = p.id
@@ -28,11 +27,6 @@ const PROJECT_SELECT = `
     FROM stage_costs c JOIN stages s ON s.id = c.stage_id
     WHERE s.project_id = p.id
     ) sc ON TRUE
-    LEFT JOIN LATERAL (
-    SELECT COUNT(*) FILTER (WHERE f.is_done) AS done, COUNT(*) AS total
-    FROM stage_floors f JOIN stages s ON s.id = f.stage_id
-    WHERE s.project_id = p.id
-    ) fl ON TRUE
     LEFT JOIN LATERAL (
     SELECT COUNT(*) AS buildings, SUM(b.floors + b.basements) AS floors
     FROM buildings b WHERE b.project_id = p.id

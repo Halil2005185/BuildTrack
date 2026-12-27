@@ -126,3 +126,31 @@ test("the amounts are in the currency of the company", async () => {
     assert.match(alerts.find((alert: { type: string }) => alert.type === "NO_ESTIMATE").detail, /^₺1,234/);
     await set(company.admin.token, "USD");
 });
+
+test("a stage counts with its weight and the size of its building", async () => {
+    const site = await addProject(company, "Weights");   // Tower A: 3 floors, 11 stages with 100 together
+    const progress = async () => (await engineer("GET", `/projects/${site}/stages`)).body.summary.overallProgress;
+    const list = async (): Promise<(Stage & { weight: number })[]> => (await engineer("GET", `/projects/${site}/stages`)).body.stages;
+    assert.equal((await list()).reduce((sum, s) => sum + s.weight, 0), 100);
+    const formwork = (await list()).find((s) => s.type === "CARPENTRY")!;
+    await engineer("PATCH", `/projects/${site}/stages/${formwork.id}/floors/0`, { isDone: true });
+    assert.equal(await progress(), 4, "one of 3 floors of a stage with weight 12");
+
+    await engineer("PATCH", `/projects/${site}/stages/${formwork.id}`, { weight: 62 });
+    assert.equal(await progress(), 13.8, "62 of 150, a third of it");
+    await engineer("PATCH", `/projects/${site}/stages/${formwork.id}`, { nameAr: "x" });
+    assert.equal((await list()).find((s) => s.id === formwork.id)!.weight, 62, "another change keeps it");
+    await engineer("PATCH", `/projects/${site}/stages/${formwork.id}`, { weight: 12 });
+    assert.equal((await engineer("PATCH", `/projects/${site}/stages/${formwork.id}`, { weight: -1 })).status, 400);
+
+    await engineer("POST", `/projects/${site}/buildings`, { name: "Tower B", floors: 9, basements: 0 });
+    assert.equal(await progress(), 1, "the other building is 3 times as big");
+    await engineer("POST", `/projects/${site}/stages`, { nameEn: "Fence", weight: 100, startDate: "2026-01-01", endDate: "2026-02-01" });
+    const fence = (await list()).find((s) => s.building_id === null)!;
+    await engineer("PATCH", `/projects/${site}/stages/${fence.id}/floors/0`, { isDone: true });
+    assert.equal(await progress(), 50.5, "as much as all the stages of all buildings");
+
+    const card = (await engineer("GET", "/dashboard")).body.projects.find((p: { id: string }) => p.id === site);
+    assert.equal(card.progress, 50.5, "every page has the same number");
+    assert.equal((await engineer("GET", `/projects/${site}/health`)).body.forecast.overallProgress, 50.5);
+});

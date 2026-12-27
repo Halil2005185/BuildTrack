@@ -19,7 +19,6 @@ export interface Project {
     estimated_cost: number;  
     budget: number;          
     spent: number;           
-    progress: number;        
 }
 
 export interface NewStage {
@@ -27,6 +26,7 @@ export interface NewStage {
     nameEn: string;
     nameAr: string;
     isMain: boolean;
+    weight: number;
     order: number;
     startDate: string;
     endDate: string;

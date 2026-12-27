@@ -6,6 +6,7 @@ import { Project } from "../types/project.types";
 import { StageRow } from "../types/stage.types";
 import { RuleStage, levelName, lockReason, planSetAll, whyCannotCheck, whyCannotUncheck } from "./floorRules";
 import { getProject, canEdit } from "./project.service";
+import { donePercent, weightedPercent } from "./progress";
 import * as stageRepo from "../repositories/stage.repository";
 import * as buildingRepo from "../repositories/building.repository";
 import { CreateStageInput, UpdateStageInput, CreateCostInput } from "../validators/stage.validator";
@@ -103,17 +104,14 @@ export async function listStages(user: TokenPayload, projectId: string) {
     const stages = rows.map((row) => enrichStage(row, rows, project.time_zone));
     const buildings = await buildingRepo.findBuildings(projectId);
 
-    const avg = (key: "progress" | "planned") =>
-        stages.length ? +(stages.reduce((sum, s) => sum + s[key], 0) / stages.length).toFixed(1) : 0;
-
     return {
         stages,
         buildings,
         summary: {
             floors: project.floors,
             buildings: project.buildings,
-            overallProgress: avg("progress"),
-            plannedProgress: avg("planned"),
+            overallProgress: weightedPercent(rows, project.floors, (i) => donePercent(rows[i])),
+            plannedProgress: weightedPercent(rows, project.floors, (i) => stages[i].planned),
             spent: project.spent,
             budget: project.budget,
         },
@@ -157,6 +155,7 @@ export async function updateStage(user: TokenPayload, projectId: string, stageId
         nameEn,
         nameAr: data.nameAr ?? stage.name_ar,
         isMain: data.isMain ?? stage.is_main,
+        weight: data.weight ?? stage.weight,
         startDate,
         endDate,
     });

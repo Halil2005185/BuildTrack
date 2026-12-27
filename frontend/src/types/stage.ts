@@ -24,6 +24,8 @@ export interface Stage {
   /** Site stage: work for the whole site (roads, fences, ...), one checkbox, no floors. */
   is_site: boolean;
   stage_order: number;
+  /** How much it counts in the progress: 20 counts twice as much as 10. */
+  weight: number;
   start_date: string;
   end_date: string;
   spent: number;
@@ -76,6 +78,7 @@ export interface CreateStageInput {
   nameEn: string;
   nameAr?: string;
   isMain?: boolean;
+  weight?: number;
   /** The building to add the stage to; leave it out for a site stage. */
   buildingId?: string;
   startDate: string;
@@ -86,6 +89,7 @@ export interface UpdateStageInput {
   nameEn?: string;
   nameAr?: string;
   isMain?: boolean;
+  weight?: number;
   startDate?: string;
   endDate?: string;
 }

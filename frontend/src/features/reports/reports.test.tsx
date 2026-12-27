@@ -9,7 +9,9 @@ import { logInAs, person, show } from '../../test/render';
 import type { Project } from '../../types/project';
 import type { Report } from '../../types/report';
 import { todayInput } from '../../utils/format';
+import type { Stage } from '../../types/stage';
 import { PrintReport } from './PrintReport';
+import { progressLines } from './progressLines';
 import { ReportList } from './ReportList';
 import * as shrink from './shrinkPhoto';
 
@@ -91,5 +93,21 @@ describe('PDF report', () => {
     open();
     expect(await screen.findByText('The reports page')).toBeTruthy();
     expect(stagesApi.getStages).not.toHaveBeenCalled();
+  });
+});
+
+describe('progress over time', () => {
+  it('plans from the dates of the stages, and counts floors from the day they were finished', () => {
+    const stage = (changes: object) => ({ weight: 30, is_site: false, start_date: '2026-01-01', end_date: '2026-01-11', floors: [], ...changes }) as unknown as Stage;
+    const floor = (doneAt: string | null) => ({ isDone: !!doneAt, doneAt });
+    const lines = progressLines([
+      stage({ floors: [floor('2026-01-03T10:00:00Z'), floor(null)] }),
+      stage({ weight: 10, start_date: '2026-01-11', end_date: '2026-01-21', floors: [floor(null), floor(null)] }),
+    ], 2, '2026-01-01', '2026-01-21', '2026-01-11');
+    expect(lines.today).toBe(0.5);
+    expect(lines.planned[30].y).toBeCloseTo(75);
+    expect(lines.planned.at(-1)?.y).toBe(100);
+    expect(lines.actual[0].y).toBe(0);
+    expect(lines.actual.at(-1)?.y).toBeCloseTo(37.5);
   });
 });

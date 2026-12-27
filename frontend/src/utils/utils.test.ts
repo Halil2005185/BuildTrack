@@ -15,10 +15,14 @@ describe('floors', () => {
     expect(siteSize({ buildings: 1, floors: 12 })).toBe('12 floors');
     expect(siteSize({ buildings: 3, floors: 34 })).toBe('3 buildings · 34 floors');
   });
-  it('counts only the floors of this building', () => {
+  it('counts only the floors of this building, with the weight of each stage', () => {
     const floor = (buildingId: string | null, isDone: boolean) => ({ buildingId, isDone });
-    const stages = [{ floors: [floor('a', true), floor('a', false), floor('b', true)] }, { floors: [floor(null, true)] }];
-    expect(buildingProgress('a', stages)).toBe(50);
+    const stages = [
+      { weight: 30, floors: [floor('a', true), floor('a', false)] }, { weight: 10, floors: [floor('a', false), floor('a', false)] },
+      { weight: 50, floors: [floor('b', true)] }, { weight: 5, floors: [floor(null, true)] },
+    ];
+    expect(buildingProgress('a', stages)).toBe(38);
+    expect(buildingProgress(null, stages)).toBe(100);
     expect(buildingProgress('empty', stages)).toBe(0);
   });
 });

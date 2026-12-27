@@ -160,7 +160,7 @@ function BuildingManagement({ project, buildingId, buildings, stages }: Building
   const finishedStages = myStages.filter((s) => s.progress === 100).length;
   const doneFloors = myStages.reduce((sum, s) => sum + s.doneFloors, 0);
   const totalFloors = myStages.reduce((sum, s) => sum + s.totalFloors, 0);
-  const progress = building ? buildingProgress(building.id, myStages) : totalFloors ? Math.round((doneFloors / totalFloors) * 100) : 0;
+  const progress = buildingProgress(building?.id ?? null, myStages);
   const spent = myStages.reduce((sum, s) => sum + Number(s.spent), 0);
   const starts = myStages.map((s) => s.start_date).sort();
   const ends = myStages.map((s) => s.end_date).sort();

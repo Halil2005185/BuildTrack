@@ -17,7 +17,6 @@ export interface Project {
   estimated_cost: number;
   budget: number;
   spent: number;
-  progress: number;
 }
 
 export interface CreateProjectInput {

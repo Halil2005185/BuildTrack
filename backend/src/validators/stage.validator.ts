@@ -22,12 +22,14 @@ export const costParams = stageParams.extend({
 
 const nameEn = z.string().trim().min(2, "Stage name is too short").max(100, "Stage name is too long");
 const nameAr = z.string().trim().max(100, "Arabic name is too long");
+const weight = z.number().min(0, "The weight can't be negative").max(100, "The weight is 100 at most");
 
 export const createStageSchema = z
     .object({
         nameEn,
         nameAr: nameAr.default(""),
         isMain: z.boolean().default(false),
+        weight: weight.default(5),
         // The building the stage belongs to. Leave it out for a site stage (roads, fences, ...).
         buildingId: uuid("building").optional(),
         startDate: dateString,
@@ -41,10 +43,11 @@ export const updateStageSchema = z
         nameEn: nameEn.optional(),
         nameAr: nameAr.optional(),
         isMain: z.boolean().optional(),
+        weight: weight.optional(),
         startDate: dateString.optional(),
         endDate: dateString.optional(),
     })
-    .refine((d) => d.nameEn !== undefined || d.nameAr !== undefined || d.isMain !== undefined || d.startDate || d.endDate, {
+    .refine((d) => d.nameEn !== undefined || d.nameAr !== undefined || d.isMain !== undefined || d.weight !== undefined || d.startDate || d.endDate, {
         message: "Nothing to update",
     });
 
