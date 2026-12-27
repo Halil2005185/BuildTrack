@@ -29,7 +29,13 @@ export async function saveAttendanceByHand(projectId: string, data: ByHandInput)
     await api.put(`/projects/${projectId}/attendance/records`, data);
 }
 
-// DELETE /projects/:projectId/attendance/:recordId
+// GET /projects/:projectId/attendance/at-work: how many are at work now
+export async function getAtWork(projectId: string) {
+    const res = await api.get<{ count: number }>(`/projects/${projectId}/attendance/at-work`);
+    return res.data.count;
+}
+
+// DELETE /projects/:projectId/attendance/:recordId: the whole day of that person
 export async function deleteAttendance(projectId: string, recordId: string) {
     await api.delete(`/projects/${projectId}/attendance/${recordId}`);
 }

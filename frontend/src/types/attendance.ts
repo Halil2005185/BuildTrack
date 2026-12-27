@@ -3,8 +3,11 @@ export interface AttendanceRecord {
   user_id: string | null;     // null if that account was deleted
   worker_name: string;
   day: string;                // YYYY-MM-DD
-  check_in: string;
-  check_out: string | null;   // null = still at work, or forgot to check out
+  check_in: string;           // the first of the day
+  check_out: string | null;   // the last of the day; null = still at work, or forgot to check out
+  /** Who left and came back has more than one. */
+  periods: { check_in: string; check_out: string | null }[];
+  minutes: number;            // of all periods with a check-out
   by_hand: boolean;           // written by the engineer, not scanned
   time_zone: string;          // of the project
   late_minutes: number;
@@ -27,7 +30,16 @@ export interface AttendanceDay {
   /** The numbers of the whole day. */
   counts: { all: number; came: number; late: number };
   /** The newest scan of today. */
-  lastScan: AttendanceRecord | null;
+  lastScan: Scan | null;
+}
+
+export interface Scan {
+  action: 'in' | 'out';
+  time: string;
+  name: string;
+  time_zone: string;
+  late_minutes: number;
+  early_minutes: number;
 }
 
 export interface AttendanceRow {
@@ -39,8 +51,7 @@ export interface AttendanceRow {
 export interface ByHandInput {
   day: string;
   workerIds: string[];
-  checkIn: string;            // HH:MM
-  checkOut: string | null;
+  periods: { checkIn: string; checkOut: string | null }[];   // HH:MM
 }
 
 /** What a scanned QR code opens. */

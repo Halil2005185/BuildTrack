@@ -78,7 +78,7 @@ test("a night shift checks out after midnight with the code of the day before", 
 test("late and early are counted from the work hours", async () => {
     assert.equal((await engineer("PUT", "/hours", { workStart: "08:00", workEnd: "17:00" })).status, 204);
     const path = `?day=${day(1)}`;
-    const write = (checkIn: string, checkOut: string | null) => engineer("PUT", "/records", { day: day(1), workerIds: [khalil.id], checkIn, checkOut });
+    const write = (checkIn: string, checkOut: string | null) => engineer("PUT", "/records", { day: day(1), workerIds: [khalil.id], periods: [{ checkIn, checkOut }] });
     const read = async () => recordsOf(await engineer("GET", path))[0];
 
     assert.equal((await write("08:23", "15:30")).status, 204);
@@ -92,21 +92,22 @@ test("late and early are counted from the work hours", async () => {
 
 test("changing the work hours doesn't change earlier days", async () => {
     await engineer("PUT", "/hours", { workStart: "08:00", workEnd: "17:00" });
-    await engineer("PUT", "/records", { day: day(2), workerIds: [khalil.id], checkIn: "08:10", checkOut: "17:00" });
+    await engineer("PUT", "/records", { day: day(2), workerIds: [khalil.id], periods: [{ checkIn: "08:10", checkOut: "17:00" }] });
     await engineer("PUT", "/hours", { workStart: "07:00", workEnd: "16:00" });
     assert.equal(recordsOf(await engineer("GET", `?day=${day(2)}`))[0].late_minutes, 10);
 });
 
 test("the forgotten day of many employees is written together", async () => {
     const workerIds = [khalil.id, company.employee.id, other.employee.id];
-    assert.equal((await engineer("PUT", "/records", { day: day(3), workerIds, checkIn: "08:00", checkOut: "17:00" })).status, 204);
+    assert.equal((await engineer("PUT", "/records", { day: day(3), workerIds, periods: [{ checkIn: "08:00", checkOut: "17:00" }] })).status, 204);
     const records = recordsOf(await engineer("GET", `?day=${day(3)}`));
     assert.equal(records.length, 2, "the employee of the other company is left out");
 });
 
 test("wrong or future times are refused", async () => {
-    const body = { day: day(1), workerIds: [khalil.id], checkIn: "08:00", checkOut: "17:00" };
-    for (const wrong of [{ checkOut: "07:00" }, { checkIn: "25:00" }, { day: day(-1) }, { day: "2026-02-31x" }, { workerIds: [] }]) {
+    const body = { day: day(1), workerIds: [khalil.id], periods: [{ checkIn: "08:00", checkOut: "17:00" }] };
+    for (const wrong of [{ periods: [{ checkIn: "08:00", checkOut: "07:00" }] }, { periods: [{ checkIn: "25:00", checkOut: null }] }, { periods: [] }, { periods: [{ checkIn: "08:00", checkOut: null }, { checkIn: "13:00", checkOut: "17:00" }] },
+        { periods: [{ checkIn: "08:00", checkOut: "12:00" }, { checkIn: "11:00", checkOut: "15:00" }] }, { day: day(-1) }, { day: "2026-02-31x" }, { workerIds: [] }]) {
         assert.equal((await engineer("PUT", "/records", { ...body, ...wrong })).status, 400, JSON.stringify(wrong));
     }
 });
@@ -134,7 +135,7 @@ test("only the employees of the project are listed and can scan", async () => {
     assert.match(JSON.stringify(refused.body), /not on the project Garden Tower/);
     const names = (await engineer("GET", "")).body.rows.map((row: { name: string }) => row.name);
     assert.deepEqual(names.sort(), ["EMPLOYEE", "Khalil"]);
-    assert.equal((await engineer("PUT", "/records", { day: day(1), workerIds: [omar.id], checkIn: "08:00", checkOut: "17:00" })).status, 404);
+    assert.equal((await engineer("PUT", "/records", { day: day(1), workerIds: [omar.id], periods: [{ checkIn: "08:00", checkOut: "17:00" }] })).status, 404);
 });
 
 test("someone taken off the project during the day can still check out", async () => {
@@ -150,7 +151,7 @@ test("someone taken off the project during the day can still check out", async (
 
 test("the clock of the site counts, not the one of the server", async () => {
     await engineer("PUT", "/hours", { workStart: "08:00", workEnd: "17:00" });
-    await engineer("PUT", "/records", { day: day(1), workerIds: [khalil.id], checkIn: "09:00", checkOut: "17:00" });
+    await engineer("PUT", "/records", { day: day(1), workerIds: [khalil.id], periods: [{ checkIn: "09:00", checkOut: "17:00" }] });
     const answer = await engineer("GET", `?day=${day(1)}`);
     const [record] = recordsOf(answer);
     const { timeZone } = answer.body;
@@ -189,7 +190,7 @@ test("a worker can't check in at a second site before leaving the first", async 
     assert.match(refused.body.message, /still checked in at Garden Tower/);
     await scan(khalil, "out");
     assert.equal((await scan(khalil, "in", secondCode)).status, 200);
-    assert.equal((await scan(khalil, "in")).status, 200, "pressing again at the first site only shows the day");
+    assert.equal((await scan(khalil, "in")).status, 409, "back at the first site only after leaving the second");
 
     // Two sites at exactly the same moment: one wins.
     await pool.query("DELETE FROM attendance");
@@ -202,7 +203,7 @@ test("times by hand can't overlap with another site", async () => {
     const second = await addProject(company, "Hill House");
     await setEmployees(company, second, [khalil, company.employee]);
     const write = (on: string, checkIn: string, checkOut: string | null, people = [khalil]) =>
-        call(company.engineer.token, "PUT", `/projects/${on}/attendance/records`, { day: day(1), workerIds: people.map((p) => p.id), checkIn, checkOut });
+        call(company.engineer.token, "PUT", `/projects/${on}/attendance/records`, { day: day(1), workerIds: people.map((p) => p.id), periods: [{ checkIn, checkOut }] });
     assert.equal((await write(project, "08:00", "12:00")).status, 204);
     const refused = await write(second, "11:00", "15:00", [company.employee, khalil]);
     assert.equal(refused.status, 409);
@@ -211,4 +212,76 @@ test("times by hand can't overlap with another site", async () => {
     assert.equal((await write(second, "12:00", "15:00")).status, 204, "right after it is fine");
     assert.equal((await write(project, "08:00", "11:30")).status, 204, "the same day is corrected, not compared with itself");
     assert.equal((await write(project, "08:00", "12:30")).status, 409);
+});
+
+// ----- More than one period on a day -----
+
+const HOUR = 3_600_000;
+const inPast = (hours: number) => new Date(Date.now() - hours * HOUR);
+const insert = (person: Person, on: string, checkIn: Date, checkOut: Date | null) => pool.query(
+    "INSERT INTO attendance (project_id, user_id, worker_name, day, check_in, check_out) VALUES ($1, $2, 'Khalil', $3, $4, $5)", [project, person.id, on, checkIn, checkOut]);
+
+test("someone who leaves and comes back is paid for both times, not for the break", async () => {
+    await scan(khalil, "in");
+    await scan(khalil, "out");
+    const back = await scan(khalil, "in");
+    assert.equal(back.status, 200);
+    assert.equal(back.body.record.check_out, null);
+    assert.equal(back.body.record.periods.length, 2);
+    await scan(khalil, "in");
+    assert.equal((await scan(khalil, "out")).body.record.periods.length, 2, "pressing twice doesn't start a third time");
+
+    const { body } = await engineer("GET", "");
+    assert.deepEqual([body.counts.came, recordsOf({ body }).length, body.lastScan.action], [1, 1, "out"], "one person, not two");
+
+    await engineer("PUT", "/hours", { workStart: "08:00", workEnd: "17:00" });
+    const periods = [{ checkIn: "08:00", checkOut: "12:00" }, { checkIn: "13:00", checkOut: "17:00" }];
+    assert.equal((await engineer("PUT", "/records", { day: day(1), workerIds: [khalil.id], periods })).status, 204);
+    const [record] = recordsOf(await engineer("GET", `?day=${day(1)}`));
+    assert.deepEqual([record.minutes, record.late_minutes, record.early_minutes, record.periods.length], [480, 0, 0, 2]);
+    const { people } = (await call(company.admin.token, "GET", `/payroll?month=${day(1).slice(0, 7)}&search=khalil`)).body;
+    assert.ok(people[0].minutes >= 480 && people[0].minutes < 540, `the hour between is not work: ${people[0].minutes}`);
+
+    assert.equal((await engineer("DELETE", `/${record.id}`)).status, 204);
+    assert.deepEqual(recordsOf(await engineer("GET", `?day=${day(1)}`)), [], "the whole day is deleted");
+});
+
+test("two scans at the same moment start one period", async () => {
+    await scan(khalil, "in");
+    await scan(khalil, "out");
+    await Promise.all([scan(khalil, "in"), scan(khalil, "in"), scan(khalil, "in")]);
+    assert.equal(recordsOf(await engineer("GET", ""))[0].periods.length, 2);
+});
+
+test("a night shift is written by hand, and its hours belong to the day it started", async () => {
+    await engineer("PUT", "/hours", { workStart: "20:00", workEnd: "04:00" });
+    const write = (periods: unknown) => engineer("PUT", "/records", { day: day(3), workerIds: [khalil.id], periods });
+    assert.equal((await write([{ checkIn: "20:15", checkOut: "03:30" }])).status, 204);
+    let [record] = recordsOf(await engineer("GET", `?day=${day(3)}`));
+    assert.deepEqual([record.minutes, record.late_minutes, record.early_minutes], [435, 15, 30]);
+    assert.equal(dateIn("Europe/Istanbul", new Date(record.check_out)), day(2));
+
+    assert.equal((await write([{ checkIn: "20:00", checkOut: "23:30" }, { checkIn: "00:30", checkOut: "04:00" }])).status, 204, "with a break over midnight");
+    [record] = recordsOf(await engineer("GET", `?day=${day(3)}`));
+    assert.deepEqual([record.minutes, record.early_minutes], [420, 0]);
+    assert.equal((await write([{ checkIn: "17:00", checkOut: "10:00" }])).status, 400, "17 hours is a mistake");
+    await engineer("PUT", "/hours", { workStart: "08:00", workEnd: "17:00" });
+});
+
+test("after a night shift the code of today also checks out", async () => {
+    await insert(khalil, day(1), inPast(9), null);
+    const out = await scan(khalil, "out");
+    assert.deepEqual([out.body.record.day, out.body.record.check_out !== null], [day(1), true]);
+    assert.equal((await call(khalil.token, "GET", `/attendance/${code}`)).body.record, null, "today did not start yet");
+});
+
+test("who is at work can still leave when the project is archived, but nobody can come", async () => {
+    const path = `/projects/${project}`;
+    await scan(khalil, "in");
+    assert.equal((await engineer("GET", "/at-work")).body.count, 1);
+    assert.ok((await call(company.admin.token, "DELETE", path)).status < 300);
+    assert.equal((await scan(company.employee, "in")).status, 404);
+    assert.ok((await scan(khalil, "out")).body.record.check_out);
+    assert.equal((await scan(khalil, "in")).status, 404);
+    assert.ok((await call(company.admin.token, "POST", `${path}/restore`)).status < 300);
 });

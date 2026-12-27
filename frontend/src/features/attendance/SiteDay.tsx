@@ -19,7 +19,7 @@ import { ByHandDialog } from './ByHandDialog';
 import { DayCode } from './DayCode';
 import { EmployeesDialog } from './EmployeesDialog';
 import { LastScan } from './LastScan';
-import { clock, delays, tableClass, workedTime } from './times';
+import { breaks, clock, delays, tableClass, workedTime } from './times';
 import { WorkHours } from './WorkHours';
 
 const filters = { all: t('All'), came: t('Came'), late: t('Late'), absent: t('Not here') };
@@ -58,7 +58,7 @@ export function SiteDay({ projectId, projectName }: { projectId: string; project
         <WorkHours key={`${workStart}-${workEnd}`} projectId={projectId} workStart={workStart} workEnd={workEnd} />
       </div>
       <div className="flex min-w-0 flex-col gap-5">
-        {isToday && <LastScan records={lastScan ? [lastScan] : []} />}
+        {isToday && <LastScan scan={lastScan} />}
         <Panel
           title={t('Employees')}
           description={t('{0} of {1} came', counts.came, counts.all)}
@@ -109,6 +109,7 @@ export function SiteDay({ projectId, projectName }: { projectId: string; project
                       <td className="font-semibold">
                         {row.name}
                         {row.record && delays(row.record) && <span className="block text-xs font-normal text-danger">{delays(row.record)}</span>}
+                        {row.record && breaks(row.record) && <span className="block font-mono text-xs font-normal tabular-nums text-muted" dir="ltr">{breaks(row.record)}</span>}
                         {row.record?.by_hand && <span className="block text-xs font-normal text-muted">{t('by hand')}</span>}
                       </td>
                       {row.record ? (

@@ -25,7 +25,7 @@ before(async () => {
     await setEmployees(company, project, workers);
     await call(company.admin.token, "PUT", `/projects/${project}/attendance/hours`, { workStart: "08:00", workEnd: "17:00" });
     const come = (from: number, to: number, checkIn: string, checkOut: string | null) =>
-        call(company.admin.token, "PUT", `/projects/${project}/attendance/records`, { day: "2026-03-02", workerIds: workers.slice(from, to).map((w) => w.id), checkIn, checkOut });
+        call(company.admin.token, "PUT", `/projects/${project}/attendance/records`, { day: "2026-03-02", workerIds: workers.slice(from, to).map((w) => w.id), periods: [{ checkIn, checkOut }] });
     assert.equal((await come(0, 5, "07:55", "17:00")).status, 204);
     assert.equal((await come(5, 8, "08:30", "17:00")).status, 204);
     assert.equal((await come(8, 9, "08:00", null)).status, 204);

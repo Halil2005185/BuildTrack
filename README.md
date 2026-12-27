@@ -297,9 +297,10 @@ psql -U postgres -d buildtrack -f backend/src/sql/ai.sql
 psql -U postgres -d buildtrack -f backend/src/sql/site_tools.sql
 psql -U postgres -d buildtrack -f backend/src/sql/work_rules.sql
 psql -U postgres -d buildtrack -f backend/src/sql/indexes.sql
+psql -U postgres -d buildtrack -f backend/src/sql/attendance_periods.sql
 ```
 
-**Updating an older database?** The last seven files are safe to run on it, also more than once. The `*_migration*.sql` files are only for databases from before those changes. After `site_tools.sql`, employees keep the projects where they already have attendance; put the others on their projects.
+**Updating an older database?** The last eight files are safe to run on it, also more than once. The `*_migration*.sql` files are only for databases from before those changes. After `site_tools.sql`, employees keep the projects where they already have attendance; put the others on their projects.
 
 **2. Backend:** copy `backend/.env.example` to `backend/.env` and fill in `PGPASSWORD` and `JWT_SECRET` (a long random text).
 

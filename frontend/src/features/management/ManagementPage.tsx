@@ -1,5 +1,6 @@
 import { projectLine } from '../../utils/project';
-import { t } from '../../i18n';
+import { plural, t } from '../../i18n';
+import { getAtWork } from '../../api/attendance';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Archive, ArrowLeft, Pencil } from 'lucide-react';
@@ -82,9 +83,12 @@ function SiteOverview({ project, buildings, stages, summary }: SiteOverviewProps
   const progress = Math.round(summary.overallProgress);
   const spentPercent = summary.budget > 0 ? (summary.spent / summary.budget) * 100 : 0;
 
-  function removeProject() {
-    if (!window.confirm(t('Archive the project “{0}”? Nothing is deleted. You can bring it back from “All projects”.', project.name))) return;
+  async function removeProject() {
     setDeleteError('');
+    const atWork = await getAtWork(project.id).catch(() => 0);
+    const question = t('Archive the project “{0}”? Nothing is deleted. You can bring it back from “All projects”.', project.name);
+    const warning = atWork === 0 ? '' : `\n\n${plural(atWork, '1 employee is still at work here. They can still check out with the QR code, but nobody can check in.', '{0} employees are still at work here. They can still check out with the QR code, but nobody can check in.')}`;
+    if (!window.confirm(question + warning)) return;
     archiveProject.mutate(project.id, {
       onSuccess: () => navigate('/', { replace: true }),
       onError: (caught) => setDeleteError(getErrorMessage(caught)),
@@ -97,7 +101,7 @@ function SiteOverview({ project, buildings, stages, summary }: SiteOverviewProps
         eyebrow={t('PROJECT MANAGEMENT')}
         title={project.name}
         subtitle={projectLine(project)}
-        action={canEdit ? <div className="flex gap-2 max-sm:w-full max-sm:[&>button]:flex-1"> <Button onClick={() => openEditProject(project)}>{t('Edit project')}</Button><Button variant="danger" icon={<Archive size={16} aria-hidden />} onClick={removeProject} disabled={archiveProject.isPending}>{archiveProject.isPending ? t('Archiving…') : t('Archive project')}</Button></div> : undefined}
+        action={canEdit ? <div className="flex gap-2 max-sm:w-full max-sm:[&>button]:flex-1"> <Button onClick={() => openEditProject(project)}>{t('Edit project')}</Button><Button variant="danger" icon={<Archive size={16} aria-hidden />} onClick={() => void removeProject()} disabled={archiveProject.isPending}>{archiveProject.isPending ? t('Archiving…') : t('Archive project')}</Button></div> : undefined}
       />
       {deleteError && <p className="m-0 text-xs text-danger" role="alert">{deleteError}</p>}
       <div className="grid grid-cols-4 gap-4 max-[980px]:grid-cols-2 max-sm:gap-2.5">

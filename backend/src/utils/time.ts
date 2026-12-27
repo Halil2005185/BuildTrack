@@ -47,6 +47,8 @@ export function checkNotFuture(timeZone: string, day: string | undefined) {
     if (day && day > dateIn(timeZone)) throw new AppError("The date can't be in the future", 400);
 }
 
+export const dayAfter = (day: string) => daysBefore(day, -1);
+
 /** The date some days before: ("2026-03-01", 1) → "2026-02-28". */
 export function daysBefore(day: string, days: number): string {
     return new Date(Date.parse(`${day}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);

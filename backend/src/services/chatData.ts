@@ -27,7 +27,7 @@ type Records = Awaited<ReturnType<typeof attendanceService.listMyRecords>>["reco
 
 const attendanceLine = (label: string, r: Records[number]) =>
     [
-        `- ${label}: in ${clockIn(r.time_zone, r.check_in)}, out ${r.check_out ? clockIn(r.time_zone, r.check_out) : "not recorded"}`,
+        `- ${label}: ${r.periods.map((p) => `in ${clockIn(r.time_zone, p.check_in)}, out ${p.check_out ? clockIn(r.time_zone, p.check_out) : "not recorded"}`).join("; ")}`,
         r.late_minutes > 0 && `${r.late_minutes} min late`,
         r.early_minutes > 0 && `left ${r.early_minutes} min early`,
         r.by_hand && "written by hand",

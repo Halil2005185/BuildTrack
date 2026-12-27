@@ -18,14 +18,15 @@ export const recordParams = z.object({
 export const workHoursSchema = z.object({
     workStart: time,
     workEnd: time,
-}).refine((hours) => hours.workEnd > hours.workStart, "The end of work must be after the start");
+}).refine((hours) => hours.workEnd !== hours.workStart, "The start and the end of work can't be the same");
 
 export const byHandSchema = z.object({
     day,
     workerIds: z.array(z.string().uuid("Invalid worker id")).min(1, "Choose at least one worker").max(10_000),
-    checkIn: time,
-    checkOut: time.nullable(),
-}).refine((v) => !v.checkOut || v.checkOut > v.checkIn, "Check-out must be after check-in");
+    // More than one when someone left and came back. A time earlier than the one before is on the next day (night shift).
+    periods: z.array(z.object({ checkIn: time, checkOut: time.nullable() })).min(1).max(10)
+        .refine((periods) => periods.every((period, i) => period.checkOut || i === periods.length - 1), "Only the last period can be without an end"),
+});
 
 export type ByHandInput = z.infer<typeof byHandSchema>;
 

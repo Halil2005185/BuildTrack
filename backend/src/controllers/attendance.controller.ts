@@ -30,14 +30,20 @@ export const setWorkHours = asyncHandler(async (req: Request, res: Response) => 
     res.status(204).end();
 });
 
-// PUT /projects/:projectId/attendance/records { day, workerIds, checkIn, checkOut }: written by hand
+// PUT /projects/:projectId/attendance/records { day, workerIds, periods: [{ checkIn, checkOut }] }: written by hand
 export const saveByHand = asyncHandler(async (req: Request, res: Response) => {
     const { projectId } = projectIdParam.parse(req.params);
     await attendanceService.saveByHand(req.user!, projectId, byHandSchema.parse(req.body));
     res.status(204).end();
 });
 
-// DELETE /projects/:projectId/attendance/:recordId
+// GET /projects/:projectId/attendance/at-work: how many are at work now
+export const getAtWork = asyncHandler(async (req: Request, res: Response) => {
+    const { projectId } = projectIdParam.parse(req.params);
+    res.json({ count: await attendanceService.countAtWork(req.user!, projectId) });
+});
+
+// DELETE /projects/:projectId/attendance/:recordId: the whole day of that person
 export const removeRecord = asyncHandler(async (req: Request, res: Response) => {
     const { projectId, recordId } = recordParams.parse(req.params);
     await attendanceService.deleteRecord(req.user!, projectId, recordId);

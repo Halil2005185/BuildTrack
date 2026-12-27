@@ -1,3 +1,4 @@
+/** One period of work. Who leaves and comes back on the same day has more than one. */
 export interface AttendanceRow {
     id: string;
     user_id: string | null;       // null if that account was deleted
@@ -11,7 +12,10 @@ export interface AttendanceRow {
     time_zone: string;            // of the project: the pages show the clock of the site
 }
 
+/** The day of one person: check_in is the first, check_out the last (null = still at work, or forgotten). */
 export interface AttendanceRecord extends AttendanceRow {
+    periods: { check_in: Date; check_out: Date | null; by_hand: boolean }[];
+    minutes: number;              // of all periods with a check-out
     late_minutes: number;         // came after work_start
     early_minutes: number;        // left before work_end
 }
@@ -27,4 +31,5 @@ export interface AttendanceCode {
     company_id: string;
     time_zone: string;
     day: string;
+    archived: boolean;
 }
