@@ -1009,11 +1009,11 @@
     "Too early": "ما زال مبكراً",
     "Shown when 10% is done. One floor says little about the whole project.": "يظهر عندما ينجز 10%. طابق واحد لا يكفي للحكم على المشروع كله.",
     "Too early: less than 10% is done": "ما زال مبكراً: المنجز أقل من 10%",
-    "Move the stages that have not started 1 day later too": "تأخير المراحل التي لم تبدأ يوماً واحداً أيضاً",
-    "Move the stages that have not started {0} days later too": "تأخير المراحل التي لم تبدأ يوماً واحداً أيضاً|تأخير المراحل التي لم تبدأ يومين أيضاً|تأخير المراحل التي لم تبدأ {0} أيام أيضاً|تأخير المراحل التي لم تبدأ {0} يوماً أيضاً",
-    "Move the stages that have not started 1 day earlier too": "تقديم المراحل التي لم تبدأ يوماً واحداً أيضاً",
-    "Move the stages that have not started {0} days earlier too": "تقديم المراحل التي لم تبدأ يوماً واحداً أيضاً|تقديم المراحل التي لم تبدأ يومين أيضاً|تقديم المراحل التي لم تبدأ {0} أيام أيضاً|تقديم المراحل التي لم تبدأ {0} يوماً أيضاً",
-    "Stages with a finished floor or a cost keep their dates.": "المراحل التي فيها طابق منتهٍ أو تكلفة تحتفظ بتواريخها."
+    "{0} of {1}": "{0} من {1}",
+    "No estimate": "لا يوجد تقدير",
+    "No cost estimate yet": "لا يوجد تقدير للتكلفة بعد",
+    "Fit the stages that have not started into the new dates": "ملاءمة المراحل التي لم تبدأ مع التواريخ الجديدة",
+    "A shorter project makes them shorter. Stages with a finished floor or a cost keep their dates.": "إذا قصُر المشروع قصُرت المراحل. المراحل التي فيها طابق منتهٍ أو تكلفة تحتفظ بتواريخها."
   },
   "server": {
     "Please log in first": "سجّل دخولك أولاً",
@@ -1209,6 +1209,10 @@
     "From {0} to {1} is more than {2} hours": "من {0} إلى {1} أكثر من {2} ساعة",
     "The start and the end of work can't be the same": "لا يمكن أن تكون بداية العمل ونهايته متساويتين",
     "Only the last period can be without an end": "يمكن ترك نهاية الفترة الأخيرة فقط فارغة",
+    "These times overlap: {0} is before {1}": "الفترتان متداخلتان: {0} قبل {1}",
+    "{0}: planned to finish after the project": "{0}: مخطط أن تنتهي بعد المشروع",
+    "{0} stages are planned to finish after the project": "مراحل مخطط أن تنتهي بعد المشروع: {0}",
+    "The project ends {0}, the last of these stages {1}. Change the dates of the stages or of the project.": "ينتهي المشروع في {0} وآخر هذه المراحل في {1}. غيّر تواريخ المراحل أو تاريخ المشروع.",
     "{0}, {1}: {2}": "{0}، {1}: {2}",
     "{0} on {1}": "{0} ({1})"
   }

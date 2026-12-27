@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { before, beforeEach, test } from "node:test";
-import { clockIn, dateIn, daysBefore, momentIn } from "../utils/time";
+import { clockIn, dateIn, daysBefore, momentIn, shiftDay } from "../utils/time";
 import { addCompany, addPerson, addProject, call, Company, Person, pool, setEmployees, startApp } from "./helpers/app";
 
 await startApp();
@@ -284,4 +284,53 @@ test("who is at work can still leave when the project is archived, but nobody ca
     assert.ok((await scan(khalil, "out")).body.record.check_out);
     assert.equal((await scan(khalil, "in")).status, 404);
     assert.ok((await call(company.admin.token, "POST", `${path}/restore`)).status < 300);
+});
+
+// ----- Night shifts that start after midnight -----
+
+test("on a site with night shifts, after midnight is still the shift of the evening before", () => {
+    const night = { workStart: "22:00", workEnd: "06:00" };
+    const at = (time: string) => shiftDay("Europe/Istanbul", night, momentIn("Europe/Istanbul", "2026-03-10", time));
+    assert.deepEqual([at("00:30"), at("05:59"), at("06:00"), at("21:30")], ["2026-03-09", "2026-03-09", "2026-03-10", "2026-03-10"]);
+    assert.equal(shiftDay("Europe/Istanbul", { workStart: "08:00", workEnd: "17:00" }, momentIn("Europe/Istanbul", "2026-03-10", "00:30")), "2026-03-10");
+    assert.equal(shiftDay("Europe/Istanbul", { workStart: null, workEnd: null }, momentIn("Europe/Istanbul", "2026-03-10", "00:30")), "2026-03-10");
+});
+
+test("who scans late in the night is on the shift of yesterday", async () => {
+    // A place where it is morning now, with a shift that ends in an hour.
+    const zone = [...Array(24).keys()].map((i) => `Etc/GMT${i < 12 ? "+" : "-"}${i < 12 ? i : i - 11}`).find((name) => /^0[3-9]/.test(clockIn(name, new Date())))!;
+    const hour = Number(clockIn(zone, new Date()).slice(0, 2));
+    await call(company.engineer.token, "PATCH", `/projects/${project}`, { timeZone: zone });
+    await engineer("PUT", "/hours", { workStart: "22:00", workEnd: `${String(hour + 1).padStart(2, "0")}:00` });
+    const today = dateIn(zone);
+    const night = (await engineer("POST", "/code")).body.code;
+    const { record } = (await scan(khalil, "in", night)).body;
+    assert.equal(record.day, daysBefore(today, 1));
+    assert.ok(record.late_minutes >= 300 && record.at_work, JSON.stringify(record));
+    const page = (await engineer("GET", "?show=late")).body;
+    assert.deepEqual([page.today, page.counts.late, page.rows.length, page.lastScan.name], [daysBefore(today, 1), 1, 1, "Khalil"], "the page shows the shift that is going on");
+    assert.equal((await scan(khalil, "out", night)).body.record.day, daysBefore(today, 1));
+    assert.equal((await scan(khalil, "in", night)).body.record.periods.length, 2, "back after a break, still the same shift");
+    await call(company.engineer.token, "PATCH", `/projects/${project}`, { timeZone: "Europe/Istanbul" });
+    await engineer("PUT", "/hours", { workStart: "08:00", workEnd: "17:00" });
+});
+
+test("two night shifts are two days of pay, also when one started after midnight", async () => {
+    await engineer("PUT", "/hours", { workStart: "22:00", workEnd: "06:00" });
+    const write = (ago: number, checkIn: string) => engineer("PUT", "/records", { day: day(ago), workerIds: [khalil.id], periods: [{ checkIn, checkOut: "06:00" }] });
+    assert.equal((await write(4, "00:30")).status, 204);
+    assert.equal((await write(3, "22:00")).status, 204);
+    const [late] = recordsOf(await engineer("GET", `?day=${day(4)}`));
+    assert.deepEqual([late.minutes, late.late_minutes, dateIn("Europe/Istanbul", new Date(late.check_in))], [330, 150, day(3)]);
+    const { rows: [{ days }] } = await pool.query("SELECT COUNT(DISTINCT day)::int AS days FROM attendance WHERE user_id = $1", [khalil.id]);
+    assert.equal(days, 2);
+    await engineer("PUT", "/hours", { workStart: "08:00", workEnd: "17:00" });
+});
+
+test("times that overlap say so", async () => {
+    const write = async (...periods: string[]) => (await engineer("PUT", "/records", {
+        day: day(3), workerIds: [khalil.id], periods: periods.map((period) => ({ checkIn: period.slice(0, 5), checkOut: period.slice(6) })),
+    })).body.message;
+    assert.equal(await write("08:00-12:00", "11:00-15:00"), "These times overlap: 11:00 is before 12:00");
+    assert.equal(await write("20:00-04:00", "03:00-05:00"), "These times overlap: 03:00 is before 04:00");
 });

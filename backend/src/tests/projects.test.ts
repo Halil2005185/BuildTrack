@@ -119,19 +119,40 @@ test("there is no forecast and no alert about it before 10% is done", async () =
     assert.ok(later.overallProgress >= 10 && later.forecastCost > 1500, JSON.stringify(later));
 });
 
-test("a new start date moves the stages that have not started, when it is wanted", async () => {
-    const id = await addProject(company, "Moving Tower");
+test("new dates move the stages that have not started, when it is wanted", async () => {
+    const id = await addProject(company, "Moving Tower");   // 2026-01-01 to 2027-01-01
     const dates = async () => Object.fromEntries((await engineer("GET", `/projects/${id}/stages`)).body.stages.map((s: { type: string; start_date: string; end_date: string }) => [s.type, [s.start_date, s.end_date]]));
     const { stages: [first, second] } = (await engineer("GET", `/projects/${id}/stages`)).body;
     await engineer("PATCH", `/projects/${id}/stages/${first.id}/floors/0`, { isDone: true });
     await engineer("POST", `/projects/${id}/stages/${second.id}/costs`, { amount: 5 });
     const before = await dates();
-    await engineer("PATCH", `/projects/${id}`, { startDate: "2026-01-11" });
-    assert.deepEqual(await dates(), before, "not asked for");
-    await engineer("PATCH", `/projects/${id}`, { startDate: "2026-01-21", moveStages: true });
-    const after = await dates();
-    assert.deepEqual([after.CARPENTRY, after.STEEL], [before.CARPENTRY, before.STEEL], "these have started");
-    assert.deepEqual(after.CONCRETE, before.CONCRETE.map((date: string) => daysBefore(date, -10)));
+    await engineer("PATCH", `/projects/${id}`, { startDate: "2026-01-21", endDate: "2027-01-21", fitStages: true });
+    const moved = await dates();
+    assert.deepEqual([moved.CARPENTRY, moved.STEEL], [before.CARPENTRY, before.STEEL], "these have started");
+    assert.deepEqual(moved.CONCRETE, before.CONCRETE.map((date: string) => daysBefore(date, -20)), "the same length: all by the same days");
+
+    await engineer("PATCH", `/projects/${id}`, { endDate: "2026-07-21" });
+    assert.deepEqual(await dates(), moved, "not asked for");
+    const alert = async () => (await engineer("GET", `/projects/${id}/health`)).body.alerts.find((a: { type: string }) => a.type === "STAGES_AFTER_END");
+    assert.match((await alert()).detail, /^The project ends 2026-07-21/);
+    await engineer("PATCH", `/projects/${id}`, { endDate: "2026-12-21", fitStages: true });
+    for (const [type, [start, end]] of Object.entries(await dates()) as [string, string[]][]) assert.ok(start <= end && end <= "2026-12-21", type);
+    assert.equal(await alert(), undefined);
+});
+
+test("without a cost estimate the finish still follows the progress", async () => {
+    const id = await addProject(company, "No Estimate");
+    const year = Number(dateIn("Europe/Istanbul").slice(0, 4));
+    await engineer("PATCH", `/projects/${id}`, { startDate: `${year - 1}-01-01`, endDate: `${year + 1}-12-31`, fitStages: true });
+    const { stages: all } = (await engineer("GET", `/projects/${id}/stages`)).body;
+    const of = (type: string) => all.find((s: { type: string }) => s.type === type).id;
+    for (const type of ["CARPENTRY", "STEEL"]) await engineer("PATCH", `/projects/${id}/stages/${of(type)}/floors/0`, { isDone: true });
+    await engineer("POST", `/projects/${id}/stages/${of("STEEL")}/costs`, { amount: 100 });
+    await engineer("PATCH", `/projects/${id}/stages/${of("CONCRETE")}/floors`, { isDone: true });
+    const { forecast } = (await engineer("GET", `/projects/${id}/health`)).body;
+    assert.ok(forecast.overallProgress >= 10 && forecast.overallProgress < forecast.plannedProgress, JSON.stringify(forecast));
+    assert.deepEqual([forecast.cpi, forecast.forecastCost], [null, null]);
+    assert.ok(forecast.spi < 1 && forecast.slipDays > 0, "late, although no money is planned");
 });
 
 test("dates that don't exist and broken requests are the mistake of the request, not of the server", async () => {

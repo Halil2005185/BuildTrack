@@ -6,7 +6,6 @@ import { Project } from "../types/project.types";
 import { findUserByEmail } from "../repositories/user.repository";
 import * as projectRepo from "../repositories/project.repository";
 import * as stageRepo from "../repositories/stage.repository";
-import { daysBetween } from "../utils/time";
 import { isOnProject } from "../repositories/projectEmployee.repository";
 import { CreateProjectInput, UpdateProjectInput } from "../validators/project.validator";
 
@@ -99,10 +98,12 @@ export async function updateProject(user: TokenPayload, id: string, data: Update
     const ownerId = await resolveOwnerId(user, data.ownerEmail);
 
     // Floors are changed per building (see building.service.ts).
-    const { ownerEmail, moveStages, ...fields } = data;
+    const { ownerEmail, fitStages, ...fields } = data;
     await withTransaction(async (client) => {
         await projectRepo.updateProject(client, id, { ...fields, ownerId });
-        if (moveStages && start !== project.start_date) await stageRepo.moveUnstartedStages(client, id, daysBetween(project.start_date, start));
+        if (fitStages && (start !== project.start_date || end !== project.end_date)) {
+            await stageRepo.fitUnstartedStages(client, id, { start: project.start_date, end: project.end_date }, { start, end });
+        }
     });
 
     return projectRepo.findProjectById(id);

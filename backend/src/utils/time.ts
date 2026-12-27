@@ -1,3 +1,4 @@
+import { WorkHours } from "../types/attendance.types";
 import { AppError } from "./AppError";
 
 // Days and clock times of a place, for example "Europe/Istanbul". Never the clock of the server:
@@ -42,13 +43,19 @@ export function momentIn(timeZone: string, day: string, time: string): Date {
     return new Date(wanted - offsetAt(first));   // asked again, for the day the clocks change
 }
 
+/** "22:00" to "06:00": the work ends on the next day. */
+export const isNight = ({ workStart, workEnd }: WorkHours) => !!workStart && !!workEnd && workEnd < workStart;
+
+/** The day of the shift that is going on. On a site with night shifts, 00:30 still belongs to the evening before. */
+export function shiftDay(timeZone: string, hours: WorkHours, at = new Date()): string {
+    const day = dateIn(timeZone, at);
+    return isNight(hours) && clockIn(timeZone, at) < hours.workEnd! ? daysBefore(day, 1) : day;
+}
+
 /** For things that already happened, like a report or a payment. */
 export function checkNotFuture(timeZone: string, day: string | undefined) {
     if (day && day > dateIn(timeZone)) throw new AppError("The date can't be in the future", 400);
 }
-
-/** ("2026-03-01", "2026-03-04") → 3 */
-export const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
 export const dayAfter = (day: string) => daysBefore(day, -1);
 

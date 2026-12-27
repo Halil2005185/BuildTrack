@@ -2,7 +2,8 @@ import { randomBytes } from "crypto";
 import { AppError } from "../utils/AppError";
 import { TokenPayload } from "../utils/jwt";
 import { periodsOf } from "../utils/periods";
-import { clockIn, dateIn, dayAfter, momentIn } from "../utils/time";
+import { Project } from "../types/project.types";
+import { clockIn, dateIn, dayAfter, isNight, momentIn, shiftDay } from "../utils/time";
 import { AttendanceCode, AttendanceRecord, AttendanceRow, WorkHours } from "../types/attendance.types";
 import { canEdit, getProject } from "./project.service";
 import { AttendanceQuery, ByHandInput } from "../validators/attendance.validator";
@@ -26,14 +27,15 @@ function toDays(rows: AttendanceRow[]): AttendanceRecord[] {
         const last = periods[periods.length - 1];
         const { day, time_zone, work_start, work_end } = first;
         // Work hours like 20:00 to 04:00 end on the next day.
-        const endDay = work_start && work_end && work_end < work_start ? dayAfter(day) : day;
+        const endDay = isNight({ workStart: work_start, workEnd: work_end }) ? dayAfter(day) : day;
         return {
             ...first,
             check_out: last.check_out,
             by_hand: periods.some((period) => period.by_hand),
             periods: periods.map(({ check_in, check_out, by_hand }) => ({ check_in, check_out, by_hand })),
             minutes: periods.reduce((sum, { check_in, check_out }) => sum + (check_out ? Math.floor((check_out.getTime() - check_in.getTime()) / 60_000) : 0), 0),
-            late_minutes: work_start && dateIn(time_zone, first.check_in) === day ? minutesBetween(momentIn(time_zone, day, work_start), first.check_in) : 0,
+            at_work: !last.check_out && Date.now() - last.check_in.getTime() < LONGEST_SHIFT_HOURS * 3_600_000,
+            late_minutes: work_start ? minutesBetween(momentIn(time_zone, day, work_start), first.check_in) : 0,
             early_minutes: work_end && last.check_out ? minutesBetween(last.check_out, momentIn(time_zone, endDay, work_end)) : 0,
         };
     });
@@ -47,15 +49,18 @@ async function getManagedProject(user: TokenPayload, projectId: string) {
     return project;
 }
 
+/** The day of the shift that is going on: after midnight it can still be the one of yesterday. */
+const getToday = async (project: Project) => shiftDay(project.time_zone, await attendanceRepo.findWorkHours(project.id));
+
 /** One page of a day: who came and who did not, the numbers of the whole day, and today's QR code if there is one. */
 export async function getDay(user: TokenPayload, projectId: string, { day: wantedDay, search, show, page, size }: AttendanceQuery) {
     const project = await getManagedProject(user, projectId);
-    const today = dateIn(project.time_zone);
+    const hours = await attendanceRepo.findWorkHours(projectId);
+    const today = shiftDay(project.time_zone, hours);
     const day = wantedDay ?? today;
     const filter = { projectId, day, timeZone: project.time_zone, search, show };
-    const [code, hours, people, { matching: total, choosable, ...counts }, lastScan] = await Promise.all([
+    const [code, people, { matching: total, choosable, ...counts }, lastScan] = await Promise.all([
         attendanceRepo.findDayCode(projectId, today),
-        attendanceRepo.findWorkHours(projectId),
         attendanceRepo.findDayPeople(filter, { page, size }),
         attendanceRepo.countDayPeople(filter),
         attendanceRepo.findLastScan(projectId, today),
@@ -85,17 +90,17 @@ function newestScan(record: AttendanceRecord | undefined) {
 /** For "select everyone": all who match, not only the page. */
 export async function getDayIds(user: TokenPayload, projectId: string, { day, search, show }: AttendanceQuery) {
     const project = await getManagedProject(user, projectId);
-    return attendanceRepo.findDayPeopleIds({ projectId, day: day ?? dateIn(project.time_zone), timeZone: project.time_zone, search, show });
+    return attendanceRepo.findDayPeopleIds({ projectId, day: day ?? await getToday(project), timeZone: project.time_zone, search, show });
 }
 
 /** For the AI: everyone who can come, and who came on a day. */
 export async function getWholeDay(user: TokenPayload, projectId: string, wantedDay?: string) {
     const project = await getManagedProject(user, projectId);
-    const today = dateIn(project.time_zone);
+    const hours = await attendanceRepo.findWorkHours(projectId);
+    const today = shiftDay(project.time_zone, hours);
     const day = wantedDay ?? today;
-    const [code, hours, workers, rows] = await Promise.all([
+    const [code, workers, rows] = await Promise.all([
         attendanceRepo.findDayCode(projectId, today),
-        attendanceRepo.findWorkHours(projectId),
         attendanceRepo.findWorkers(projectId),
         attendanceRepo.findDayRecords(projectId, day),
     ]);
@@ -104,13 +109,13 @@ export async function getWholeDay(user: TokenPayload, projectId: string, wantedD
 
 export async function setWorkHours(user: TokenPayload, projectId: string, hours: WorkHours) {
     const project = await getManagedProject(user, projectId);
-    await attendanceRepo.saveWorkHours(projectId, dateIn(project.time_zone), hours);
+    await attendanceRepo.saveWorkHours(projectId, await getToday(project), hours);
 }
 
 /** When the QR code was forgotten, or a time is wrong: the engineer writes the times. */
 export async function saveByHand(user: TokenPayload, projectId: string, { day, workerIds, periods: written }: ByHandInput) {
     const project = await getManagedProject(user, projectId);
-    const periods = periodsOf(project.time_zone, day, written, LONGEST_SHIFT_HOURS);
+    const periods = periodsOf(project.time_zone, day, written, await attendanceRepo.findWorkHours(projectId), LONGEST_SHIFT_HOURS);
     const last = periods[periods.length - 1];
     if ((last.checkOut ?? last.checkIn) > new Date()) throw new AppError("This time is still in the future", 400);
     const saved = await attendanceRepo.saveByHand(projectId, day, [...new Set(workerIds)], periods, LONGEST_SHIFT_HOURS);
@@ -128,7 +133,7 @@ export async function saveByHand(user: TokenPayload, projectId: string, { day, w
 export async function createCode(user: TokenPayload, projectId: string) {
     const project = await getManagedProject(user, projectId);
     const code = randomBytes(16).toString("base64url");
-    await attendanceRepo.saveDayCode(projectId, dateIn(project.time_zone), code, user.userId);
+    await attendanceRepo.saveDayCode(projectId, await getToday(project), code, user.userId);
     return code;
 }
 
@@ -160,13 +165,15 @@ async function readCode(user: TokenPayload, code: string) {
     if (!found || found.company_id !== user.companyId || (found.archived && !openDay)) {
         throw new AppError("This QR code is not valid. Scan the code of today again.", 404);
     }
-    const isToday = found.day === dateIn(found.time_zone);
+    const today = shiftDay(found.time_zone, found);
+    // After midnight there can be two: the code of the shift, and one that was made for the new day.
+    const isToday = found.day === today || found.day === dateIn(found.time_zone);
     if (!isToday && found.day !== openDay) throw new AppError("This QR code is from another day. Scan the code of today.", 410);
     // Someone taken off the project can still check out of the work they started.
     if (!openDay && !(await isOnProject(found.project_id, user.userId))) {
         throw new AppError(`You are not on the project ${found.project_name}. Ask your company admin to add you.`, 403);
     }
-    return { found, day: openDay ?? found.day };
+    return { found, day: openDay ?? today };
 }
 
 const answer = async (user: TokenPayload, found: AttendanceCode, day: string) => ({

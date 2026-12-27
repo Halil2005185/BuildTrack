@@ -32,8 +32,10 @@ export function calcForecast(project: Project, summary: StagesResult["summary"])
     const ev = (bac * summary.overallProgress) / 100;   
     const pv = (bac * summary.plannedProgress) / 100;  
 
-    const cpi = ac > 0 ? ev / ac : 1;              
-    const spi = pv > 0 ? ev / pv : 1;            
+    // Without an estimate the value of the work is not known.
+    const cpi = bac === 0 ? null : ac > 0 ? ev / ac : 1;
+    // The same as EV / PV, and it also works without an estimate.
+    const spi = summary.plannedProgress > 0 ? summary.overallProgress / summary.plannedProgress : 1;
     // The speed of the first few floors says nothing about the whole project: no forecast yet.
     const isKnown = summary.overallProgress >= ALERT_RULES.forecastFromPercent;
 
@@ -48,10 +50,10 @@ export function calcForecast(project: Project, summary: StagesResult["summary"])
         actualCost: r2(ac),
         earnedValue: r2(ev),
         plannedValue: r2(pv),
-        cpi: r2(cpi),
+        cpi: cpi === null ? null : r2(cpi),   // null = no estimate
         spi: r2(spi),
-        // null = too early to say
-        forecastCost: isKnown ? r2(bac / cpi) : null,
+        // null = too early to say (the cost: also without an estimate)
+        forecastCost: isKnown && cpi ? r2(bac / cpi) : null,
         forecastFinish: isKnown ? finish : null,
         slipDays: isKnown ? toDays(finish) - toDays(project.end_date) : null,
         overallProgress: summary.overallProgress,
@@ -111,6 +113,16 @@ export function buildAlerts(
                 detail: `Planned ${s.planned}% by today, actual ${s.progress}% (${s.doneFloors} of ${s.totalFloors} floors).`,
             });
         }
+    }
+
+    const outside = stages.filter((s) => s.progress < 100 && s.end_date > project.end_date);
+    if (outside.length > 0) {
+        const last = outside.map((s) => s.end_date).sort().at(-1);
+        alerts.push({
+            severity: "WARNING", type: "STAGES_AFTER_END",
+            title: outside.length === 1 ? `${outside[0].fullName}: planned to finish after the project` : `${outside.length} stages are planned to finish after the project`,
+            detail: `The project ends ${project.end_date}, the last of these stages ${last}. Change the dates of the stages or of the project.`,
+        });
     }
 
     const { forecastCost, slipDays } = forecast;

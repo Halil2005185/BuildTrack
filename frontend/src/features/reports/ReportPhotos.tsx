@@ -66,7 +66,7 @@ export function ReportPhotos({ report, canDelete }: { report: Report; canDelete:
           <ReportPhoto key={ids[at]} report={report} photoId={ids[at]} alt={alt(at)} now className="block max-h-[60vh] min-h-40 w-full object-contain" />
           <div className="mt-4 flex items-center gap-2">
             <Button aria-label={t('Photo before')} disabled={at === 0} onClick={() => setShown(at - 1)}><ChevronLeft size={16} className="rtl:-scale-x-100" aria-hidden /></Button>
-            <span className="text-sm text-muted tabular-nums">{at + 1} / {ids.length}</span>
+            <span className="text-sm text-muted tabular-nums">{t('{0} of {1}', at + 1, ids.length)}</span>
             <Button aria-label={t('Next photo')} disabled={at === ids.length - 1} onClick={() => setShown(at + 1)}><ChevronRight size={16} className="rtl:-scale-x-100" aria-hidden /></Button>
             {canDelete && (
               <Button variant="danger" className="ms-auto" disabled={remove.isPending}

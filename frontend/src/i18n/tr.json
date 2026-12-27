@@ -1009,11 +1009,11 @@
     "Too early": "Henüz erken",
     "Shown when 10% is done. One floor says little about the whole project.": "%10 tamamlanınca gösterilir. Bir kat tüm proje hakkında az şey söyler.",
     "Too early: less than 10% is done": "Henüz erken: %10’dan azı tamam",
-    "Move the stages that have not started 1 day later too": "Başlamamış aşamaları da 1 gün ileri al",
-    "Move the stages that have not started {0} days later too": "Başlamamış aşamaları da {0} gün ileri al",
-    "Move the stages that have not started 1 day earlier too": "Başlamamış aşamaları da 1 gün geri al",
-    "Move the stages that have not started {0} days earlier too": "Başlamamış aşamaları da {0} gün geri al",
-    "Stages with a finished floor or a cost keep their dates.": "Biten katı veya maliyeti olan aşamalar tarihlerini korur."
+    "{0} of {1}": "{0} / {1}",
+    "No estimate": "Keşif yok",
+    "No cost estimate yet": "Henüz keşif yok",
+    "Fit the stages that have not started into the new dates": "Başlamamış aşamaları yeni tarihlere sığdır",
+    "A shorter project makes them shorter. Stages with a finished floor or a cost keep their dates.": "Proje kısalırsa aşamalar da kısalır. Biten katı veya maliyeti olan aşamalar tarihlerini korur."
   },
   "server": {
     "Please log in first": "Lütfen önce giriş yapın",
@@ -1209,6 +1209,10 @@
     "From {0} to {1} is more than {2} hours": "{0} – {1} arası {2} saatten fazla",
     "The start and the end of work can't be the same": "İşin başlangıcı ve bitişi aynı olamaz",
     "Only the last period can be without an end": "Yalnızca son aralığın bitişi boş olabilir",
+    "These times overlap: {0} is before {1}": "Bu süreler çakışıyor: {0}, {1} saatinden önce",
+    "{0}: planned to finish after the project": "{0}: projeden sonra bitecek şekilde planlanmış",
+    "{0} stages are planned to finish after the project": "{0} aşama projeden sonra bitecek şekilde planlanmış",
+    "The project ends {0}, the last of these stages {1}. Change the dates of the stages or of the project.": "Proje {0} tarihinde, bu aşamaların sonuncusu {1} tarihinde bitiyor. Aşamaların veya projenin tarihlerini değiştirin.",
     "{0}, {1}: {2}": "{0}, {1}: {2}",
     "{0} on {1}": "{0} ({1})"
   }

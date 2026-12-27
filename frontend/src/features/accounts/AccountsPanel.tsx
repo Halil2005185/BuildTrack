@@ -84,7 +84,7 @@ export function AccountsPanel({ companyId }: { companyId?: string }) {
                     <td className="whitespace-nowrap">
                       <button type="button" onClick={() => setAiFor(account)} aria-label={t('AI messages of {0}', account.name)} title={t('Change how many AI messages this person may use')}
                         className={`inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-md border px-2 font-mono text-xs tabular-nums ${aiUsedUp(account) ? 'border-danger-border bg-danger-light !text-danger' : 'border-line bg-surface !text-primary hover:bg-surface-subtle'}`}>
-                        {account.ai_monthly_messages === 0 ? t('Off') : `${account.ai_used} / ${account.ai_monthly_messages}`}
+                        {account.ai_monthly_messages === 0 ? t('Off') : t('{0} of {1}', account.ai_used, account.ai_monthly_messages)}
                         {aiUsedUp(account) ? <span className="font-sans font-semibold">{t('Give more')}</span> : <Pencil size={12} aria-hidden />}
                       </button>
                     </td>

@@ -16,6 +16,7 @@ export interface AttendanceRow {
 export interface AttendanceRecord extends AttendanceRow {
     periods: { check_in: Date; check_out: Date | null; by_hand: boolean }[];
     minutes: number;              // of all periods with a check-out
+    at_work: boolean;             // now; false when the check-out was forgotten
     late_minutes: number;         // came after work_start
     early_minutes: number;        // left before work_end
 }
@@ -25,7 +26,7 @@ export interface WorkHours {
     workEnd: string | null;
 }
 
-export interface AttendanceCode {
+export interface AttendanceCode extends WorkHours {
     project_id: string;
     project_name: string;
     company_id: string;
