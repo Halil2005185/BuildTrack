@@ -53,7 +53,8 @@ export async function getChatStatus(user: TokenPayload) {
 
 const limitMessages = {
     company: "The AI messages of your company are used up. Here is a ready answer; the company admin can order more.",
-    person: "You have no AI messages left this month. Here is a ready answer; your company admin can raise your limit.",
+    person: "You have no AI messages left this month. Here is a ready answer; your company admin can give you more in Team.",
+    admin: "You have no AI messages left this month. Here is a ready answer; you can give yourself more in Team.",
 };
 
 export async function answer(user: TokenPayload, { question, projectId, guide, history }: ChatInput): Promise<string> {
@@ -69,7 +70,7 @@ export async function answer(user: TokenPayload, { question, projectId, guide, h
     ];
 
     const taken = await aiRepo.takeMessage(user.companyId, user.userId, ai.model);
-    if (typeof taken === "string") throw new AppError(limitMessages[taken], 402);
+    if (typeof taken === "string") throw new AppError(limitMessages[taken === "person" && user.role === "COMPANY_ADMIN" ? "admin" : taken], 402);
     try {
         const { text, inputTokens, outputTokens } = await askAi(RULES, messages);
         await aiRepo.saveTokens(taken.id, inputTokens, outputTokens, (inputTokens * ai.inputPrice + outputTokens * ai.outputPrice) / 1_000_000);

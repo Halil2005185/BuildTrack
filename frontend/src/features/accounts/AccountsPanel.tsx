@@ -14,6 +14,7 @@ import { CredentialsBox, PasswordField } from './PasswordTools';
 import { fieldClass } from './formHelpers';
 
 const roles = Object.keys(roleLabels) as CompanyRole[];
+const aiUsedUp = (account: Account) => account.ai_monthly_messages > 0 && account.ai_used >= account.ai_monthly_messages;
 
 // The accounts of one company: list, add, edit, stop / restart, reset password, delete.
 // companyId: set when the platform admin manages a company; empty for a company admin's own team.
@@ -24,6 +25,7 @@ export function AccountsPanel({ companyId }: { companyId?: string }) {
   const deleteAccount = useDeleteAccount(companyId);
   const [addOpen, setAddOpen] = useState(false);
   const [editing, setEditing] = useState<Account | null>(null);
+  const [aiFor, setAiFor] = useState<Account | null>(null);
   const [resetFor, setResetFor] = useState<Account | null>(null);
   const [deleting, setDeleting] = useState<Account | null>(null);
   const [error, setError] = useState('');
@@ -61,7 +63,13 @@ export function AccountsPanel({ companyId }: { companyId?: string }) {
                         ? <span className="inline-flex rounded-full border border-success-border bg-success-light px-2 py-0.5 text-[10px] font-semibold text-success">Active</span>
                         : <span className="inline-flex rounded-full border border-danger-border bg-danger-light px-2 py-0.5 text-[10px] font-semibold text-danger">Stopped</span>}
                     </td>
-                    <td className="whitespace-nowrap font-mono text-xs tabular-nums">{account.ai_monthly_messages === 0 ? 'Off' : `${account.ai_used} / ${account.ai_monthly_messages}`}</td>
+                    <td className="whitespace-nowrap">
+                      <button type="button" onClick={() => setAiFor(account)} aria-label={`AI messages of ${account.name}`} title="Change how many AI messages this person may use"
+                        className={`inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-md border px-2 font-mono text-xs tabular-nums ${aiUsedUp(account) ? 'border-danger-border bg-danger-light !text-danger' : 'border-line bg-surface !text-primary hover:bg-surface-subtle'}`}>
+                        {account.ai_monthly_messages === 0 ? 'Off' : `${account.ai_used} / ${account.ai_monthly_messages}`}
+                        {aiUsedUp(account) ? <span className="font-sans font-semibold">Give more</span> : <Pencil size={12} aria-hidden />}
+                      </button>
+                    </td>
                     <td className="whitespace-nowrap font-mono text-xs tabular-nums">{formatDate(account.created_at)}</td>
                     <td>
                       <div className="flex justify-end gap-1.5">
@@ -85,6 +93,7 @@ export function AccountsPanel({ companyId }: { companyId?: string }) {
 
       {addOpen && <AddAccountDialog companyId={companyId} onClose={() => setAddOpen(false)} />}
       {editing && <EditAccountDialog companyId={companyId} account={editing} isMe={editing.id === myId} onClose={() => setEditing(null)} />}
+      {aiFor && <AiMessagesDialog companyId={companyId} account={aiFor} onClose={() => setAiFor(null)} />}
       {resetFor && <ResetPasswordDialog companyId={companyId} account={resetFor} onClose={() => setResetFor(null)} />}
       {deleting && (
         <ConfirmDialog
@@ -123,6 +132,43 @@ function AiLimitField({ value, onChange }: { value: string; onChange: (value: st
       <input required type="number" inputMode="numeric" min={0} max={100000} step={1} value={value} onChange={(e) => onChange(e.target.value)} />
       <small className="font-normal text-muted">They are taken from the company's package. 0 turns the AI off for this person.</small>
     </label>
+  );
+}
+
+/** Give one person more AI messages, for example when theirs are used up in the middle of the month. */
+function AiMessagesDialog({ companyId, account, onClose }: { companyId?: string; account: Account; onClose: () => void }) {
+  const updateAccount = useUpdateAccount(companyId);
+  const [limit, setLimit] = useState(String(account.ai_monthly_messages));
+  const [error, setError] = useState('');
+  const left = Math.max(0, Number(limit) - account.ai_used);
+
+  // "+10" must always give 10 more, also when the limit was set below what is already used.
+  const add = (more: number) => {
+    setError('');
+    setLimit((now) => String(Math.min(100_000, Math.max(Number(now), account.ai_used) + more)));
+  };
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try {
+      await updateAccount.mutateAsync({ id: account.id, data: { aiMonthlyMessages: Number(limit) } });
+      onClose();
+    } catch (caught) {
+      setError(getErrorMessage(caught));
+    }
+  }
+
+  return (
+    <Modal title={`AI messages · ${account.name}`} onClose={onClose} onSubmit={submit} submitLabel={updateAccount.isPending ? 'Saving…' : 'Save'} submitDisabled={updateAccount.isPending}>
+      <p className="mt-0 mb-3 text-sm text-primary">Used this month: <strong className="tabular-nums">{account.ai_used}</strong> of {account.ai_monthly_messages}</p>
+      <div className="mb-3.5 flex flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold text-muted">Give more</span>
+        {[10, 30, 50].map((more) => <Button key={more} type="button" size="sm" onClick={() => add(more)}>+{more}</Button>)}
+      </div>
+      <AiLimitField value={limit} onChange={(value) => { setLimit(value); setError(''); }} />
+      <p className="mt-3 mb-0 text-xs text-muted" role="status">{Number(limit) === 0 ? 'The AI will be off for this person.' : `${left} left for this month after saving. The new limit also counts for the next months.`}</p>
+      {error && <p className="text-xs text-danger" role="alert">{error}</p>}
+    </Modal>
   );
 }
 

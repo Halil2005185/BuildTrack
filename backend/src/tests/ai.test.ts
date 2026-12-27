@@ -93,6 +93,11 @@ test("a person stops at their own monthly limit, the others go on", async () => 
     assert.match(second.body.message ?? second.body.error, /this month/);
     assert.equal((await ask(company.engineer)).status, 200);
 
+    await setLimit(company.employee, 2);
+    assert.equal((await ask(company.employee)).status, 200, "goes on at once when the company admin gives more");
+    const byEngineer = await call(company.engineer.token, "PATCH", `/team/${company.employee.id}`, { aiMonthlyMessages: 100 });
+    assert.equal(byEngineer.status, 403, "only the company admin gives more");
+
     await setLimit(company.engineer, 0);
     assert.equal((await ask(company.engineer)).status, 402, "0 turns the AI off");
 });
