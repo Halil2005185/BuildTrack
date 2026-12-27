@@ -86,10 +86,11 @@ export async function insertDefaultStages(db: Db, projectId: string, buildingId:
     }
 }
 
-// Deletes the building; its stages, floors and costs go with it.
+// Deletes the building; its stages and floors go with it. A building with costs stays: false.
 export async function deleteBuilding(projectId: string, buildingId: string): Promise<boolean> {
     const { rowCount } = await pool.query(
-        `DELETE FROM buildings WHERE id = $1 AND project_id = $2`,
+        `DELETE FROM buildings b WHERE id = $1 AND project_id = $2
+        AND NOT EXISTS (SELECT 1 FROM stages s JOIN stage_costs c ON c.stage_id = s.id WHERE s.building_id = b.id)`,
         [buildingId, projectId]
     );
     return (rowCount ?? 0) > 0;

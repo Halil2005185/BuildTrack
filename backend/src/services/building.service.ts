@@ -100,5 +100,7 @@ export async function updateBuilding(
 export async function deleteBuilding(user: TokenPayload, projectId: string, buildingId: string) {
     await getEditableProject(user, projectId);
     await getBuildingOrFail(projectId, buildingId);
-    await buildingRepo.deleteBuilding(projectId, buildingId);
+    if (!(await buildingRepo.deleteBuilding(projectId, buildingId))) {
+        throw new AppError("This building has recorded costs, so it can't be deleted. Delete the costs on its stages first.", 409);
+    }
 }

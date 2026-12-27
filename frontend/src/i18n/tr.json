@@ -312,7 +312,6 @@
     "Delete building": "Binayı sil",
     "Floors = above ground, the ground floor included. Floor names: B2, B1 (basements), Ground, Floor 1, Floor 2…": "Katlar = zemin kat dahil yer üstü katlar. Kat adları: B2, B1 (bodrum), Zemin, 1. kat, 2. kat…",
     "Delete the building {0}?": "{0} binası silinsin mi?",
-    "Its stages, finished floors and recorded costs are deleted too. Reports about its stages are kept and marked “General”. This cannot be undone.": "Aşamaları, biten katları ve kayıtlı maliyetleri de silinir. Aşamalarıyla ilgili raporlar saklanır ve “Genel” olarak işaretlenir. Bu işlem geri alınamaz.",
     "Building {0}": "Bina {0}",
     "Building": "Bina",
     "Adding {0} of {1}…": "Ekleniyor: {0} / {1}…",
@@ -618,7 +617,6 @@
     "This also deletes: {0}.": "Bunlar da silinir: {0}.",
     "1 finished floor": "1 biten kat",
     "{0} finished floors": "{0} biten kat",
-    "{0} of recorded costs": "{0} kayıtlı maliyet",
     "Reports linked to this stage are kept and marked “General”. This cannot be undone.": "Bu aşamaya bağlı raporlar saklanır ve “Genel” olarak işaretlenir. Bu işlem geri alınamaz.",
     "Add stage · {0}": "Aşama ekle · {0}",
     "Add site stage": "Saha işi ekle",
@@ -984,7 +982,20 @@
     "All stages": "Tüm aşamalar",
     "All authors": "Tüm yazarlar",
     "From": "Başlangıç",
-    "Until": "Bitiş"
+    "Until": "Bitiş",
+    "Costs · {0}": "Maliyetler · {0}",
+    "Loading the costs…": "Maliyetler yükleniyor…",
+    "No costs recorded on this stage.": "Bu aşamada kayıtlı maliyet yok.",
+    "Delete the cost of {0}": "{0} tutarındaki maliyeti sil",
+    "Show the costs": "Maliyetleri göster",
+    "Show the costs of {0}": "{0} için maliyetleri göster",
+    "Open the building": "Binayı aç",
+    "{0} has {1} of recorded costs, so it can’t be deleted: the money would be missing in the project. If the costs are wrong, delete them first.": "{0} için {1} maliyet kayıtlı, bu yüzden silinemez: para projede eksik görünürdü. Maliyetler yanlışsa önce onları silin.",
+    "Its stages and finished floors are deleted too. Reports about its stages are kept and marked “General”. This cannot be undone.": "Aşamaları ve biten katları da silinir. Aşamalarıyla ilgili raporlar saklanır ve “Genel” olarak işaretlenir. Bu işlem geri alınamaz.",
+    "How do I delete a wrong cost?": "Yanlış bir maliyeti nasıl silerim?",
+    "Click the amount under “Spent” on the stage. All its costs are listed.": "Aşamada “Harcanan” altındaki tutara tıklayın. Tüm maliyetleri listelenir.",
+    "Click the red button next to the wrong cost, then “Delete”.": "Yanlış maliyetin yanındaki kırmızı düğmeye, sonra “Sil”e tıklayın.",
+    "Engineers can delete the costs they recorded, the company admin all of them. A stage or building with costs can’t be deleted.": "Mühendisler kendi kaydettikleri maliyetleri, şirket yöneticisi hepsini silebilir. Maliyeti olan aşama veya bina silinemez."
   },
   "server": {
     "Please log in first": "Lütfen önce giriş yapın",
@@ -1175,6 +1186,9 @@
     "floor {0}": "{0}. kat",
     "Finish {0} on {1} first": "Önce şunu bitirin: {0} ({1})",
     "Untick {0} first": "Önce işareti kaldırın: {0}",
+    "This stage has recorded costs. Delete the costs first, or keep the stage.": "Bu aşamada kayıtlı maliyetler var. Önce maliyetleri silin ya da aşamayı koruyun.",
+    "This building has recorded costs, so it can't be deleted. Delete the costs on its stages first.": "Bu binada kayıtlı maliyetler var, bu yüzden silinemez. Önce aşamalarındaki maliyetleri silin.",
+    "Only the company admin can delete a cost that someone else recorded": "Başkasının kaydettiği maliyeti yalnızca şirket yöneticisi silebilir",
     "{0}, {1}: {2}": "{0}, {1}: {2}",
     "{0} on {1}": "{0} ({1})"
   }

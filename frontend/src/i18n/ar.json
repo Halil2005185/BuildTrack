@@ -312,7 +312,6 @@
     "Delete building": "حذف المبنى",
     "Floors = above ground, the ground floor included. Floor names: B2, B1 (basements), Ground, Floor 1, Floor 2…": "الطوابق = فوق الأرض مع الطابق الأرضي. أسماء الطوابق: B2 وB1 (أقبية)، الأرضي، طابق 1، طابق 2…",
     "Delete the building {0}?": "حذف المبنى {0}؟",
-    "Its stages, finished floors and recorded costs are deleted too. Reports about its stages are kept and marked “General”. This cannot be undone.": "تُحذف أيضاً مراحله وطوابقه المنتهية وتكاليفه المسجّلة. التقارير عن مراحله تبقى وتُعلَّم «عام». لا يمكن التراجع عن هذا.",
     "Building {0}": "مبنى {0}",
     "Building": "مبنى",
     "Adding {0} of {1}…": "جارٍ إضافة {0} من {1}…",
@@ -618,7 +617,6 @@
     "This also deletes: {0}.": "يُحذف أيضاً: {0}.",
     "1 finished floor": "طابق واحد منتهٍ",
     "{0} finished floors": "طابق واحد منتهٍ|طابقان منتهيان|{0} طوابق منتهية|{0} طابقاً منتهياً",
-    "{0} of recorded costs": "{0} من التكاليف المسجّلة",
     "Reports linked to this stage are kept and marked “General”. This cannot be undone.": "التقارير المرتبطة بهذه المرحلة تبقى وتُعلَّم «عام». لا يمكن التراجع عن هذا.",
     "Add stage · {0}": "إضافة مرحلة · {0}",
     "Add site stage": "إضافة عمل للموقع",
@@ -984,7 +982,20 @@
     "All stages": "كل المراحل",
     "All authors": "كل الكتّاب",
     "From": "من",
-    "Until": "حتى"
+    "Until": "حتى",
+    "Costs · {0}": "التكاليف · {0}",
+    "Loading the costs…": "جارٍ تحميل التكاليف…",
+    "No costs recorded on this stage.": "لا توجد تكاليف مسجّلة على هذه المرحلة.",
+    "Delete the cost of {0}": "حذف التكلفة {0}",
+    "Show the costs": "إظهار التكاليف",
+    "Show the costs of {0}": "إظهار تكاليف {0}",
+    "Open the building": "فتح المبنى",
+    "{0} has {1} of recorded costs, so it can’t be deleted: the money would be missing in the project. If the costs are wrong, delete them first.": "على {0} تكاليف مسجّلة بقيمة {1}، لذلك لا يمكن الحذف: سينقص المال من المشروع. إذا كانت التكاليف خاطئة فاحذفها أولاً.",
+    "Its stages and finished floors are deleted too. Reports about its stages are kept and marked “General”. This cannot be undone.": "تُحذف أيضاً مراحله وطوابقه المنتهية. التقارير عن مراحله تبقى وتُعلَّم «عام». لا يمكن التراجع عن هذا.",
+    "How do I delete a wrong cost?": "كيف أحذف تكلفة خاطئة؟",
+    "Click the amount under “Spent” on the stage. All its costs are listed.": "اضغط المبلغ تحت «المصروف» على المرحلة. تظهر كل تكاليفها.",
+    "Click the red button next to the wrong cost, then “Delete”.": "اضغط الزر الأحمر بجانب التكلفة الخاطئة ثم «حذف».",
+    "Engineers can delete the costs they recorded, the company admin all of them. A stage or building with costs can’t be deleted.": "يحذف المهندس التكاليف التي سجّلها، ومدير الشركة كلها. لا يمكن حذف مرحلة أو مبنى عليه تكاليف."
   },
   "server": {
     "Please log in first": "سجّل دخولك أولاً",
@@ -1175,6 +1186,9 @@
     "floor {0}": "طابق {0}",
     "Finish {0} on {1} first": "أنهِ أولاً: {0} ({1})",
     "Untick {0} first": "أزل العلامة أولاً عن: {0}",
+    "This stage has recorded costs. Delete the costs first, or keep the stage.": "على هذه المرحلة تكاليف مسجّلة. احذف التكاليف أولاً أو أبقِ المرحلة.",
+    "This building has recorded costs, so it can't be deleted. Delete the costs on its stages first.": "على هذا المبنى تكاليف مسجّلة، لذلك لا يمكن حذفه. احذف التكاليف على مراحله أولاً.",
+    "Only the company admin can delete a cost that someone else recorded": "مدير الشركة فقط يستطيع حذف تكلفة سجّلها شخص آخر",
     "{0}, {1}: {2}": "{0}، {1}: {2}",
     "{0} on {1}": "{0} ({1})"
   }

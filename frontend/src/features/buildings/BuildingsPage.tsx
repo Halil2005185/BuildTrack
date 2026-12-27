@@ -17,6 +17,7 @@ import { useImportBuildings } from '../../hooks/useModels';
 import { useProject } from '../../hooks/useProjects';
 import { useCreateBuilding, useDeleteBuilding, useStages, useUpdateBuilding } from '../../hooks/useStages';
 import { buildingProgress, floorRange, siteSize } from '../../utils/floors';
+import { formatCurrency } from '../../utils/format';
 import { ifcFileProblem } from '../../utils/ifcFile';
 import type { Building } from '../../types/stage';
 
@@ -49,6 +50,7 @@ export function BuildingsPage() {
 
   const site = project.data;
   const buildings = stages.data.buildings;
+  const spentOn = (building: Building) => stages.data.stages.filter((stage) => stage.building_id === building.id).reduce((sum, stage) => sum + stage.spent, 0);
   const addButton = canEdit && (
     <div className="flex flex-wrap justify-end gap-2">
       <Button size="sm" icon={<FileBox size={14} aria-hidden />} onClick={() => setImportOpen(true)}>{t('Add from IFC file')}</Button>
@@ -126,7 +128,13 @@ export function BuildingsPage() {
       {addOpen && <AddBuildingsDialog projectId={site.id} buildings={buildings} onClose={() => setAddOpen(false)} />}
       {importOpen && <ImportDialog projectId={site.id} onClose={() => setImportOpen(false)} />}
       {editing && <EditBuildingDialog projectId={site.id} building={editing} onClose={() => setEditing(null)} />}
-      {deleting && (
+      {deleting && spentOn(deleting) > 0 && (
+        <Modal title={t('Delete building')} onClose={() => setDeleting(null)}>
+          <p className="m-0 text-sm"><Rich text="{0} has {1} of recorded costs, so it can’t be deleted: the money would be missing in the project. If the costs are wrong, delete them first." values={[<strong>{deleting.name}</strong>, formatCurrency(spentOn(deleting))]} /></p>
+          <div className="mt-4 flex justify-end"><Button variant="primary" onClick={() => navigate(`/projects/${site.id}/management/${deleting.id}`)}>{t('Open the building')}</Button></div>
+        </Modal>
+      )}
+      {deleting && spentOn(deleting) === 0 && (
         <ConfirmDialog
           title={t('Delete building')}
           isPending={deleteBuilding.isPending}
@@ -137,7 +145,7 @@ export function BuildingsPage() {
           }}
         >
           <p><Rich text="Delete the building {0}?" values={[<strong>{deleting.name}</strong>]} /></p>
-          <p className="text-xs text-muted">{t('Its stages, finished floors and recorded costs are deleted too. Reports about its stages are kept and marked “General”. This cannot be undone.')}</p>
+          <p className="text-xs text-muted">{t('Its stages and finished floors are deleted too. Reports about its stages are kept and marked “General”. This cannot be undone.')}</p>
         </ConfirmDialog>
       )}
     </div>

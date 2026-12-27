@@ -120,11 +120,11 @@ export async function setStageOrder(db: Db, projectId: string, stageIds: string[
     }
 }
 
-// Deletes a stage (its floors and costs go with it; reports keep existing as "General")
-// and closes the gap in its building's numbering.
+// Deletes a stage (its floors go with it; reports keep existing as "General")
+// and closes the gap in its building's numbering. A stage with costs stays: false.
 export async function deleteStage(db: Db, projectId: string, stageId: string): Promise<boolean> {
     const { rows } = await db.query<{ stage_order: number; building_id: string | null }>(
-        `DELETE FROM stages WHERE id = $1 AND project_id = $2 RETURNING stage_order, building_id`,
+        `DELETE FROM stages s WHERE id = $1 AND project_id = $2 AND NOT EXISTS (SELECT 1 FROM stage_costs c WHERE c.stage_id = s.id) RETURNING stage_order, building_id`,
         [stageId, projectId]
     );
     if (!rows[0]) return false;
@@ -169,6 +169,11 @@ export async function findCostsByStage(stageId: string): Promise<StageCost[]> {
         [stageId]
     );
     return rows;
+}
+
+export async function findCost(stageId: string, costId: string): Promise<{ created_by: string | null } | null> {
+    const { rows } = await pool.query<{ created_by: string | null }>(`SELECT created_by FROM stage_costs WHERE id = $1 AND stage_id = $2`, [costId, stageId]);
+    return rows[0] ?? null;
 }
 
 export async function insertCost(

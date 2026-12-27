@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { dateIn, daysBefore } from "../utils/time";
-import { addCompany, addProject, call, callFile, Company, startApp } from "./helpers/app";
+import { addCompany, addPerson, addProject, call, callFile, Company, startApp } from "./helpers/app";
 
 await startApp();
 
@@ -70,6 +70,25 @@ test("spending more than the budget gives a critical alert", async () => {
     await engineer("POST", `/projects/${project}/stages/${concrete.id}/costs`, { amount: 5000 });
     const { alerts } = (await engineer("GET", `/projects/${project}/health`)).body;
     assert.ok(alerts.some((a: { severity: string; title: string }) => a.severity === "CRITICAL" && /budget/i.test(a.title)), JSON.stringify(alerts));
+});
+
+test("recorded money can't disappear with a stage or a building", async () => {
+    const site = await addProject(company, "Costly Tower");
+    const base = `/projects/${site}`;
+    const { stages: [first, second], buildings: [building] } = (await engineer("GET", `${base}/stages`)).body;
+    const costs = `${base}/stages/${first.id}/costs`;
+    const { cost } = (await engineer("POST", costs, { amount: 700 })).body;
+    assert.equal((await engineer("DELETE", `${base}/buildings/${building.id}`)).status, 409);
+    assert.equal((await engineer("DELETE", `${base}/stages/${first.id}`)).status, 409);
+    assert.equal((await engineer("GET", base)).body.project.spent, 700);
+    assert.ok((await engineer("DELETE", `${base}/stages/${second.id}`)).status < 300, "a stage without costs");
+
+    const colleague = await addPerson("ENGINEER", company.id);
+    assert.equal((await call(colleague.token, "DELETE", `${costs}/${cost.id}`)).status, 403, "someone else recorded it");
+    assert.equal((await engineer("DELETE", `${costs}/${cost.id}`)).status, 200);
+    const again = (await engineer("POST", costs, { amount: 5 })).body.cost;
+    assert.equal((await call(company.admin.token, "DELETE", `${costs}/${again.id}`)).status, 200);
+    assert.ok((await engineer("DELETE", `${base}/buildings/${building.id}`)).status < 300);
 });
 
 test("deleting a project removes everything in it", async () => {

@@ -237,6 +237,19 @@ export const helpTopics: HelpTopic[] = [
     views: ['management', 'estimation'],
     roles: MANAGERS,
   },
+  {
+    id: 'cost-delete',
+    question: t('How do I delete a wrong cost?'),
+    keywords: 'cost expense wrong mistake remove correct undo list spent',
+    steps: [
+      t('Open “Project management” and click the building.'),
+      t('Click the amount under “Spent” on the stage. All its costs are listed.'),
+      t('Click the red button next to the wrong cost, then “Delete”.'),
+    ],
+    note: t('Engineers can delete the costs they recorded, the company admin all of them. A stage or building with costs can’t be deleted.'),
+    views: ['management'],
+    roles: MANAGERS,
+  },
 
   // ---- Estimation ----
   {
