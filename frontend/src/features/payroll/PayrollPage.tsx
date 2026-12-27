@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, FileSpreadsheet, Lock, Pencil } from 'lucide
 import { Button } from '../../components/ui/Button';
 import { PageIntro } from '../../components/ui/PageIntro';
 import { Panel } from '../../components/ui/Panel';
+import { useFirstRows } from '../../hooks/useFirstRows';
 import { ErrorState, LoadingState } from '../../components/ui/QueryState';
 import { useIsCompanyAdmin } from '../../hooks/useCanEdit';
 import { usePayroll } from '../../hooks/usePayroll';
@@ -28,14 +29,19 @@ export function PayrollPage() {
   const [editing, setEditing] = useState<PayrollRow[] | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [excel, setExcel] = useState<'' | 'making' | 'failed'>('');
+  const [search, setSearch] = useState('');
+  const rows = payroll.data?.people ?? [];
+  const wanted = search.trim().toLowerCase();
+  const shown = rows.filter((row) => row.name.toLowerCase().includes(wanted));
+  const { first, more } = useFirstRows(shown);
 
   const intro = <PageIntro eyebrow={t('COMPANY')} title={`${companyName} · ${t('Payroll')}`} subtitle={t('Calculated from the attendance of all your projects. You decide for each employee: paid per day or per hour.')} />;
   if (!isCompanyAdmin) return <div className="flex flex-col gap-5">{intro}<Panel><p className="m-0 text-sm text-muted">{t('Only the company admin can see the payroll.')}</p></Panel></div>;
 
-  const rows = payroll.data?.people ?? [];
   const closed = payroll.data?.closed ?? null;
   const loading = payroll.isPlaceholderData;   // another month is still on the screen
   const canChoose = closed ? [] : rows.filter((row) => row.user_id);
+  const canChooseShown = closed ? [] : shown.filter((row) => row.user_id);
   const chosenRows = canChoose.filter((row) => chosen.has(row.user_id!));
   const notSet = rows.filter((row) => row.amount === null && row.minutes > 0).length;
   const noCheckOut = rows.reduce((sum, row) => sum + row.no_check_out, 0);
@@ -91,6 +97,8 @@ export function PayrollPage() {
         <Panel title={t('Employees')} action={!closed && payroll.data && <Button size="sm" onClick={() => setRulesOpen(true)}>{t('Rules for a day')}</Button>}>
           {rows.length === 0 ? <p className="m-0 text-sm text-muted">{t('Your company has no employees yet. Add them in “Team”.')}</p> : (
             <>
+              {rows.length > 6 && <input type="search" aria-label={t('Search by name')} placeholder={t('Search by name')} value={search} onChange={(event) => setSearch(event.target.value)}
+                className="mb-3 h-10 w-full max-w-sm rounded-md border border-line bg-surface px-3 text-sm text-primary max-sm:max-w-none max-sm:text-base" />}
               {!closed && <div className="mb-2 flex min-h-10 flex-wrap items-center gap-3 rounded-md bg-surface-subtle px-3 py-1.5 text-sm">
                 <span className="text-muted">{chosenRows.length === 0 ? t('Select employees who earn the same, and set their pay together.') : t('{0} selected', chosenRows.length)}</span>
                 <Button size="sm" variant="primary" className="ms-auto" disabled={chosenRows.length === 0} onClick={() => setEditing(chosenRows)}>{t('Set the pay')}</Button>
@@ -99,12 +107,12 @@ export function PayrollPage() {
                 <table className={`${tableClass} min-w-[640px]`}>
                   <thead>
                     <tr>
-                      <th className="w-8">{!closed && <input type="checkbox" className="size-4 accent-brand" aria-label={t('Select everyone')} checked={canChoose.length > 0 && chosenRows.length === canChoose.length} onChange={(event) => choose(canChoose.map((row) => row.user_id!), event.target.checked)} />}</th>
+                      <th className="w-8">{!closed && <input type="checkbox" className="size-4 accent-brand" aria-label={t('Select everyone')} checked={canChooseShown.length > 0 && canChooseShown.every((row) => chosen.has(row.user_id!))} onChange={(event) => choose(canChooseShown.map((row) => row.user_id!), event.target.checked)} />}</th>
                       <th>{t('EMPLOYEE')}</th><th>{t('PAY')}</th><th>{t('DAYS')}</th><th>{t('HOURS')}</th><th className="!text-end">{t('TOTAL')}</th><th aria-label={t('Actions')} />
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((row) => (
+                    {first.map((row) => (
                       <tr key={row.user_id ?? `deleted-${row.name}`}>
                         <td>{!closed && row.user_id && <input type="checkbox" className="size-4 accent-brand" aria-label={t('Select {0}', row.name)} checked={chosen.has(row.user_id)} onChange={(event) => choose([row.user_id!], event.target.checked)} />}</td>
                         <td className="font-semibold">{row.name}{!row.user_id && <span className="block text-xs font-normal text-muted">{t('account deleted')}</span>}</td>
@@ -117,7 +125,9 @@ export function PayrollPage() {
                     ))}
                   </tbody>
                 </table>
+                {shown.length === 0 && <p className="m-0 p-3 text-sm text-muted">{t('No employee matches.')}</p>}
               </div>
+              {more}
             </>
           )}
         </Panel>

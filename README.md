@@ -295,9 +295,10 @@ psql -U postgres -d buildtrack -f backend/src/sql/attendance.sql
 psql -U postgres -d buildtrack -f backend/src/sql/ai.sql
 psql -U postgres -d buildtrack -f backend/src/sql/site_tools.sql
 psql -U postgres -d buildtrack -f backend/src/sql/work_rules.sql
+psql -U postgres -d buildtrack -f backend/src/sql/indexes.sql
 ```
 
-**Updating an older database?** The last six files are safe to run on it, also more than once. The `*_migration*.sql` files are only for databases from before those changes. After `site_tools.sql`, employees keep the projects where they already have attendance; put the others on their projects.
+**Updating an older database?** The last seven files are safe to run on it, also more than once. The `*_migration*.sql` files are only for databases from before those changes. After `site_tools.sql`, employees keep the projects where they already have attendance; put the others on their projects.
 
 **2. Backend:** copy `backend/.env.example` to `backend/.env` and fill in `PGPASSWORD` and `JWT_SECRET` (a long random text).
 
@@ -307,6 +308,16 @@ npm install
 npm run create-admin -- admin@example.com "Admin"   # prints the password once
 npm run dev
 ```
+
+**Demo data (optional).** To try the site with a lot of data, run this in `backend` (about a minute, 600 MB):
+
+```bash
+npm run demo-data              # 200,000 accounts in 391 companies with 1,990 projects
+npm run demo-data -- 20000     # another number of accounts
+npm run demo-data -- remove    # deletes the demo data again
+```
+
+It prints the accounts to log in with. Your own companies are not touched, and it only runs on a database on your own computer.
 
 **3. Frontend:** create `frontend/.env`
 

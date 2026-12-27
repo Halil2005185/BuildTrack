@@ -8,6 +8,7 @@ import { CheckList } from '../../components/ui/CheckList';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { Modal } from '../../components/ui/Modal';
 import { Panel } from '../../components/ui/Panel';
+import { useFirstRows } from '../../hooks/useFirstRows';
 import { ErrorState, LoadingState } from '../../components/ui/QueryState';
 import { useAccounts, useCreateAccount, useDeleteAccount, useResetAiUsage, useResetPassword, useUpdateAccount } from '../../hooks/useAccounts';
 import { useProjects } from '../../hooks/useProjects';
@@ -33,6 +34,10 @@ export function AccountsPanel({ companyId }: { companyId?: string }) {
   const [resetFor, setResetFor] = useState<Account | null>(null);
   const [deleting, setDeleting] = useState<Account | null>(null);
   const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const wanted = search.trim().toLowerCase();
+  const shown = (accounts.data ?? []).filter((account) => account.name.toLowerCase().includes(wanted) || account.email.includes(wanted));
+  const { first, more } = useFirstRows(shown);
 
   function setActive(account: Account, isActive: boolean) {
     setError('');
@@ -48,6 +53,8 @@ export function AccountsPanel({ companyId }: { companyId?: string }) {
       {error && <p className="mt-0 mb-3 text-xs text-danger" role="alert">{error}</p>}
       {accounts.isPending && <LoadingState label={t('Loading accounts…')} />}
       {accounts.isError && <ErrorState error={accounts.error} onRetry={() => void accounts.refetch()} />}
+      {accounts.isSuccess && accounts.data.length > 6 && <input type="search" aria-label={t('Search by name or email')} placeholder={t('Search by name or email')} value={search} onChange={(event) => setSearch(event.target.value)}
+        className="mb-3 h-10 w-full max-w-sm rounded-md border border-line bg-surface px-3 text-sm text-primary max-sm:max-w-none max-sm:text-base" />}
       {accounts.isSuccess && (
         <div className="w-full overflow-x-auto">
           <table className="w-full min-w-[840px] border-collapse text-sm text-primary [&_td]:border-b [&_td]:border-line [&_td]:px-2 [&_td]:py-3 [&_th]:border-b [&_th]:border-line [&_th]:px-2 [&_th]:py-2.5 [&_th]:text-start [&_th]:text-[10px] [&_th]:font-bold [&_th]:tracking-[.09em] [&_th]:text-muted">
@@ -55,7 +62,7 @@ export function AccountsPanel({ companyId }: { companyId?: string }) {
               <tr><th>{t('NAME')}</th><th>{t('EMAIL')}</th><th>{t('ROLE')}</th><th>{t('STATUS')}</th><th>{t('AI THIS MONTH')}</th><th>{t('ADDED')}</th><th /></tr>
             </thead>
             <tbody>
-              {accounts.data.map((account) => {
+              {first.map((account) => {
                 const isMe = account.id === myId;
                 return (
                   <tr key={account.id} className={account.is_active ? '' : 'text-muted'}>
@@ -92,6 +99,8 @@ export function AccountsPanel({ companyId }: { companyId?: string }) {
               })}
             </tbody>
           </table>
+          {shown.length === 0 && <p className="m-0 p-3 text-sm text-muted">{t('Nothing matches.')}</p>}
+          {more}
         </div>
       )}
 

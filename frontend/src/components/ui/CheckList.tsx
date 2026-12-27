@@ -1,5 +1,6 @@
 import { t } from '../../i18n';
 import { useState } from 'react';
+import { useFirstRows } from '../../hooks/useFirstRows';
 
 interface CheckListProps {
   label: string;
@@ -14,6 +15,7 @@ export function CheckList({ label, items, chosen, onChange, empty }: CheckListPr
   const [search, setSearch] = useState('');
   const wanted = search.trim().toLowerCase();
   const shown = items.filter((item) => item.name.toLowerCase().includes(wanted));
+  const { first, more } = useFirstRows(shown);
 
   function choose(ids: string[], on: boolean) {
     const next = new Set(chosen);
@@ -39,13 +41,14 @@ export function CheckList({ label, items, chosen, onChange, empty }: CheckListPr
         <span className="ms-auto text-xs font-normal text-muted">{t('{0} of {1} selected', chosen.size, items.length)}</span>
       </label>
       <div className="max-h-64 overflow-y-auto">
-        {shown.map((item) => (
+        {first.map((item) => (
           <label key={item.id} className={row}>
             <input type="checkbox" className={box} checked={chosen.has(item.id)} onChange={(event) => choose([item.id], event.target.checked)} />
             <span className="min-w-0 break-words">{item.name}</span>
             {item.note && <span className="ms-auto text-xs text-muted">{item.note}</span>}
           </label>
         ))}
+        {more}
         {shown.length === 0 && <p className="m-0 p-3 text-sm text-muted">{t('Nothing matches.')}</p>}
       </div>
     </fieldset>

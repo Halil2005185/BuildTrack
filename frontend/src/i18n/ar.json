@@ -960,7 +960,10 @@
     "Move {0} down": "تحريك {0} لأسفل",
     "The design of {0} could not be shown. Try exporting it again as glTF Binary (.glb).": "تعذّر عرض تصميم {0}. جرّب تصديره مرة أخرى كـ glTF Binary (.glb).",
     "How do I change the language?": "كيف أغيّر اللغة؟",
-    "Choose English, Turkish or Arabic next to “Log out” or on the login page. It is kept in this browser, so everyone chooses their own. Names and texts that people wrote stay as they are.": "اختر الإنجليزية أو التركية أو العربية بجانب «تسجيل الخروج» أو في صفحة الدخول. يُحفظ الاختيار في هذا المتصفح، فيختار كل شخص لغته. الأسماء والنصوص التي كتبها الناس تبقى كما هي."
+    "Choose English, Turkish or Arabic next to “Log out” or on the login page. It is kept in this browser, so everyone chooses their own. Names and texts that people wrote stay as they are.": "اختر الإنجليزية أو التركية أو العربية بجانب «تسجيل الخروج» أو في صفحة الدخول. يُحفظ الاختيار في هذا المتصفح، فيختار كل شخص لغته. الأسماء والنصوص التي كتبها الناس تبقى كما هي.",
+    "Showing {0} of {1}": "يظهر {0} من {1}",
+    "Show more": "عرض المزيد",
+    "Search by name or email": "ابحث بالاسم أو البريد"
   },
   "server": {
     "Please log in first": "سجّل دخولك أولاً",
