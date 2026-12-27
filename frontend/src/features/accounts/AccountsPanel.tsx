@@ -2,11 +2,13 @@ import { useState, type FormEvent } from 'react';
 import { KeyRound, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { getErrorMessage } from '../../api/client';
 import { Button } from '../../components/ui/Button';
+import { CheckList } from '../../components/ui/CheckList';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { Modal } from '../../components/ui/Modal';
 import { Panel } from '../../components/ui/Panel';
 import { ErrorState, LoadingState } from '../../components/ui/QueryState';
 import { useAccounts, useCreateAccount, useDeleteAccount, useResetAiUsage, useResetPassword, useUpdateAccount } from '../../hooks/useAccounts';
+import { useProjects } from '../../hooks/useProjects';
 import { useAuthStore } from '../../store/authStore';
 import { roleDescriptions, roleLabels, type Account, type CompanyRole } from '../../types/account';
 import { formatDate } from '../../utils/format';
@@ -57,7 +59,7 @@ export function AccountsPanel({ companyId }: { companyId?: string }) {
                   <tr key={account.id} className={account.is_active ? '' : 'text-muted'}>
                     <td className="font-semibold">{account.name}{isMe && <span className="ml-1.5 text-xs font-normal text-muted">(you)</span>}</td>
                     <td className="text-muted">{account.email}</td>
-                    <td className="whitespace-nowrap">{roleLabels[account.role]}</td>
+                    <td className="whitespace-nowrap">{roleLabels[account.role]}{account.role === 'EMPLOYEE' && <span className={`block text-xs ${account.project_ids.length ? 'text-muted' : 'text-warning'}`}>{account.project_ids.length === 0 ? 'No project' : account.project_ids.length === 1 ? '1 project' : `${account.project_ids.length} projects`}</span>}</td>
                     <td>
                       {account.is_active
                         ? <span className="inline-flex rounded-full border border-success-border bg-success-light px-2 py-0.5 text-[10px] font-semibold text-success">Active</span>
@@ -73,7 +75,7 @@ export function AccountsPanel({ companyId }: { companyId?: string }) {
                     <td className="whitespace-nowrap font-mono text-xs tabular-nums">{formatDate(account.created_at)}</td>
                     <td>
                       <div className="flex justify-end gap-1.5">
-                        <Button size="sm" aria-label={`Edit ${account.name}`} title="Edit name, role and AI messages" onClick={() => setEditing(account)}><Pencil size={14} aria-hidden /></Button>
+                        <Button size="sm" aria-label={`Edit ${account.name}`} title="Edit name, role, projects and AI messages" onClick={() => setEditing(account)}><Pencil size={14} aria-hidden /></Button>
                         <Button size="sm" aria-label={`Reset password of ${account.name}`} title="Reset password" onClick={() => setResetFor(account)}><KeyRound size={14} aria-hidden /></Button>
                         {!isMe && (
                           account.is_active
@@ -106,7 +108,7 @@ export function AccountsPanel({ companyId }: { companyId?: string }) {
           }}
         >
           <p>Delete the account of <strong>{deleting.name}</strong> ({deleting.email})?</p>
-          <p className="text-xs text-muted">They can't log in anymore. Projects they created stay with the company, and the floors, costs and reports they recorded are kept. To block someone for a while, use “Stop” instead. This cannot be undone.</p>
+          <p className="text-xs text-muted">They can't log in anymore. Projects they created stay with the company, and the floors, costs, reports and attendance they recorded are kept. Their pay is deleted, so finish their payroll first. To block someone for a while, use “Stop” instead. This cannot be undone.</p>
         </ConfirmDialog>
       )}
     </Panel>
@@ -122,6 +124,19 @@ function RoleSelect({ value, onChange, disabled }: { value: CompanyRole; onChang
       </select>
       <small className="font-normal text-muted">{roleDescriptions[value]}</small>
     </label>
+  );
+}
+
+/** The projects an employee sees. Not for the platform admin: they don't see the projects of a company. */
+function ProjectsField({ chosen, onChange }: { chosen: ReadonlySet<string>; onChange: (chosen: ReadonlySet<string>) => void }) {
+  const projects = useProjects();
+  return (
+    <div>
+      <p className="mt-0 mb-1.5 text-xs font-semibold text-muted">Projects this employee sees</p>
+      {projects.isPending ? <LoadingState label="Loading projects…" /> : projects.isError ? <ErrorState error={projects.error} onRetry={() => void projects.refetch()} /> : (
+        <CheckList label="Projects" items={projects.data} chosen={chosen} onChange={onChange} empty="No projects yet. You can choose them later." />
+      )}
+    </div>
   );
 }
 
@@ -195,6 +210,8 @@ function AddAccountDialog({ companyId, onClose }: { companyId?: string; onClose:
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<CompanyRole>('EMPLOYEE');
   const [aiMessages, setAiMessages] = useState('30');
+  const [projects, setProjects] = useState<ReadonlySet<string>>(new Set());
+  const choosesProjects = role === 'EMPLOYEE' && !companyId;
   const [error, setError] = useState('');
   const [created, setCreated] = useState(false);
 
@@ -205,7 +222,7 @@ function AddAccountDialog({ companyId, onClose }: { companyId?: string; onClose:
       return;
     }
     try {
-      await createAccount.mutateAsync({ name: name.trim(), email: email.trim(), password, role, aiMonthlyMessages: Number(aiMessages) });
+      await createAccount.mutateAsync({ name: name.trim(), email: email.trim(), password, role, aiMonthlyMessages: Number(aiMessages), ...(choosesProjects && { projectIds: [...projects] }) });
       setCreated(true);
     } catch (caught) {
       setError(getErrorMessage(caught));
@@ -229,6 +246,7 @@ function AddAccountDialog({ companyId, onClose }: { companyId?: string; onClose:
         <label className={fieldClass}><span>Email (used to log in)</span><input required type="email" autoComplete="off" value={email} onChange={(e) => { setEmail(e.target.value); setError(''); }} placeholder="name@example.com" /></label>
         <PasswordField label="Password" value={password} onChange={(value) => { setPassword(value); setError(''); }} />
         <RoleSelect value={role} onChange={setRole} />
+        {choosesProjects && <ProjectsField chosen={projects} onChange={setProjects} />}
         <AiLimitField value={aiMessages} onChange={(value) => { setAiMessages(value); setError(''); }} />
       </div>
       {error && <p className="text-xs text-danger" role="alert">{error}</p>}
@@ -241,12 +259,14 @@ function EditAccountDialog({ companyId, account, isMe, onClose }: { companyId?: 
   const [name, setName] = useState(account.name);
   const [role, setRole] = useState<CompanyRole>(account.role);
   const [aiMessages, setAiMessages] = useState(String(account.ai_monthly_messages));
+  const [projects, setProjects] = useState<ReadonlySet<string>>(() => new Set(account.project_ids));
+  const choosesProjects = role === 'EMPLOYEE' && !companyId;
   const [error, setError] = useState('');
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try {
-      await updateAccount.mutateAsync({ id: account.id, data: { name: name.trim(), role, aiMonthlyMessages: Number(aiMessages) } });
+      await updateAccount.mutateAsync({ id: account.id, data: { name: name.trim(), role, aiMonthlyMessages: Number(aiMessages), ...(choosesProjects && { projectIds: [...projects] }) } });
       onClose();
     } catch (caught) {
       setError(getErrorMessage(caught));
@@ -259,6 +279,7 @@ function EditAccountDialog({ companyId, account, isMe, onClose }: { companyId?: 
         <label className={fieldClass}><span>Full name</span><input autoFocus required minLength={2} maxLength={100} value={name} onChange={(e) => { setName(e.target.value); setError(''); }} /></label>
         <RoleSelect value={role} onChange={(value) => { setRole(value); setError(''); }} disabled={isMe} />
         {isMe && <p className="m-0 text-xs text-muted">You can't change your own role.</p>}
+        {choosesProjects && <ProjectsField chosen={projects} onChange={setProjects} />}
         <AiLimitField value={aiMessages} onChange={(value) => { setAiMessages(value); setError(''); }} />
       </div>
       {error && <p className="text-xs text-danger" role="alert">{error}</p>}

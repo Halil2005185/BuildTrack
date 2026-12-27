@@ -9,7 +9,7 @@ import { AccountsPanel } from './AccountsPanel';
 vi.mock('../../api/accounts');
 
 const person = (id: string, name: string, ai_used: number, ai_monthly_messages: number) =>
-  ({ id, name, email: `${id}@example.com`, role: 'EMPLOYEE', is_active: true, created_at: '2026-12-25T10:00:00Z', ai_used, ai_monthly_messages }) as Account;
+  ({ id, name, email: `${id}@example.com`, role: 'EMPLOYEE', company_id: 'c', company_name: 'Noor', is_active: true, created_at: '2026-12-25T10:00:00Z', ai_used, ai_monthly_messages, project_ids: [] }) satisfies Account;
 
 beforeEach(() => {
   logInAs('COMPANY_ADMIN');

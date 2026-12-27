@@ -6,14 +6,20 @@ import { useDeleteReport, useReports } from '../../hooks/useReports';
 import { useAuthStore } from '../../store/authStore';
 import type { Report } from '../../types/report';
 import { formatDate } from '../../utils/format';
+import { AddPhotosDialog } from './AddPhotosDialog';
+import { MAX_PHOTOS } from './PhotoPicker';
+import { ReportPhotos } from './ReportPhotos';
 
-// The reports of a project. Authors can delete their own.
+const linkClass = 'cursor-pointer border-0 bg-transparent px-0.5 py-1 text-xs text-muted hover:underline disabled:cursor-not-allowed disabled:opacity-50';
+
+// The reports of a project. Authors can delete their own, and add photos.
 export function ReportList({ projectId }: { projectId: string }) {
   const userId = useAuthStore((state) => state.user?.id);
   const canWrite = useCanWriteReports();
   const reports = useReports(projectId);
   const deleteReport = useDeleteReport(projectId);
   const [error, setError] = useState('');
+  const [addingTo, setAddingTo] = useState<Report | null>(null);
 
   function removeReport(report: Report) {
     if (!window.confirm(`Delete the report “${report.title}”?`)) return;
@@ -39,15 +45,20 @@ export function ReportList({ projectId }: { projectId: string }) {
                 <span>{report.author_name ?? 'Unknown author'}</span>
                 <span>{report.stageNameEn}</span>
                 {canWrite && report.author_id === userId && (
-                  <button className="ml-auto cursor-pointer border-0 bg-transparent px-0.5 py-1 text-xs text-muted hover:text-danger hover:underline disabled:cursor-not-allowed disabled:opacity-50" disabled={deleteReport.isPending} onClick={() => removeReport(report)}>Delete</button>
+                  <span className="ml-auto flex gap-3">
+                    {report.photo_ids.length < MAX_PHOTOS && <button className={`${linkClass} hover:text-primary`} onClick={() => setAddingTo(report)}>Add photos</button>}
+                    <button className={`${linkClass} hover:text-danger`} disabled={deleteReport.isPending} onClick={() => removeReport(report)}>Delete</button>
+                  </span>
                 )}
               </div>
-              <h3 className="mt-2 mb-1 text-sm">{report.title}</h3>
-              <p className="m-0 whitespace-pre-wrap leading-normal text-muted">{report.content}</p>
+              <h3 className="mt-2 mb-1 text-sm [unicode-bidi:plaintext]">{report.title}</h3>
+              <p className="m-0 whitespace-pre-wrap leading-normal text-muted [unicode-bidi:plaintext]">{report.content}</p>
+              <ReportPhotos report={report} canDelete={canWrite && report.author_id === userId} />
             </article>
           ))}
         </div>
       )}
+      {addingTo && <AddPhotosDialog report={addingTo} onClose={() => setAddingTo(null)} />}
     </Panel>
   );
 }

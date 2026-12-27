@@ -24,3 +24,18 @@ export function signToken(payload: TokenPayload): string {
 export function verifyToken(token: string): TokenPayload {
     return jwt.verify(token, SECRET) as TokenPayload;
 }
+
+// Opens one plan for a few minutes. It has no user in it, so it can't be used to log in.
+export function signPlanToken(planId: string): string {
+    return jwt.sign({ planId }, SECRET, { expiresIn: "5m" });
+}
+
+/** The plan this key opens, or null when the key is wrong or too old. */
+export function readPlanToken(key: string): string | null {
+    try {
+        const { planId } = jwt.verify(key, SECRET) as { planId?: string };
+        return planId ?? null;
+    } catch {
+        return null;
+    }
+}

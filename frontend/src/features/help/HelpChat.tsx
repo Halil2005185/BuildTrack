@@ -18,8 +18,8 @@ const noMessages: Message[] = [];
 const MAX_QUESTION = 500;
 
 const pageNames: Record<AppView, string> = {
-  overview: 'All projects', team: 'Team', companies: 'Companies', buildings: 'Buildings', model: '3D model',
-  estimation: 'Cost & quantity estimation', management: 'Project management', reports: 'Reports', attendance: 'Attendance', alerts: 'Alerts',
+  overview: 'All projects', team: 'Team', payroll: 'Payroll', companies: 'Companies', buildings: 'Buildings', model: '3D model',
+  estimation: 'Cost & quantity estimation', management: 'Project management', reports: 'Reports', plans: 'Plans', attendance: 'Attendance', alerts: 'Alerts',
 };
 
 /** The help button in the corner of every page. It stays mounted, so the chat is kept while moving between pages. */
@@ -119,13 +119,13 @@ function Chat({ user, pathname }: { user: User; pathname: string }) {
     <>
       <button ref={button} type="button" aria-label="Help" title="Help" aria-expanded={open}
         onClick={() => (open ? close() : setOpen(true))}
-        className="fixed right-5 bottom-5 z-50 grid size-12 cursor-pointer place-items-center rounded-full border-0 bg-primary !text-white shadow-lg hover:bg-primary/90 max-sm:right-3 max-sm:bottom-3">
+        className="fixed right-5 bottom-5 z-50 grid print:hidden size-12 cursor-pointer place-items-center rounded-full border-0 bg-primary !text-white shadow-lg hover:bg-primary/90 max-sm:right-3 max-sm:bottom-3">
         {open ? <X size={22} aria-hidden /> : <MessageCircleQuestionMark size={24} aria-hidden />}
       </button>
 
       {open && (
         <section role="dialog" aria-label="Help" onKeyDown={(event) => event.key === 'Escape' && close()}
-          className="fixed right-5 bottom-20 z-50 flex h-[min(560px,calc(100dvh-110px))] w-[380px] flex-col overflow-hidden rounded-lg border border-line bg-surface text-primary shadow-2xl max-sm:right-3 max-sm:bottom-[68px] max-sm:w-[calc(100%-24px)]">
+          className="fixed right-5 bottom-20 z-50 flex print:hidden h-[min(560px,calc(100dvh-110px))] w-[380px] flex-col overflow-hidden rounded-lg border border-line bg-surface text-primary shadow-2xl max-sm:right-3 max-sm:bottom-[68px] max-sm:w-[calc(100%-24px)]">
           <header className="border-b border-line px-4 py-3">
             <h2 className="m-0 text-base font-bold">Help</h2>
             <p className="mt-0.5 mb-0 text-xs text-muted">{ai.data?.enabled ? `Answers by ${ai.data.name}. They can be wrong, so check important numbers. ${ai.data.left} ${ai.data.left === 1 ? 'message' : 'messages'} left.` : 'Ready answers about using SITEBOARD'}</p>

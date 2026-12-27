@@ -80,6 +80,9 @@ textarea:focus-visible {
     background: var(--color-brand);
   }
 }
+@page {
+  margin: 15mm;
+}
 /* Printing the QR code: only the code and its title. */
 @media print {
   body:has(.print-area) * {

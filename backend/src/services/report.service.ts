@@ -64,3 +64,28 @@ export async function deleteReport(user: TokenPayload, projectId: string, report
     await getOwnReport(user, projectId, reportId);
     await reportRepo.deleteReport(reportId);
 }
+
+// ----- Photos -----
+
+const MAX_PHOTOS = 10;
+
+/** Only who may change the report adds or deletes its photos. */
+export async function addPhoto(user: TokenPayload, projectId: string, reportId: string, photo: unknown) {
+    await getOwnReport(user, projectId, reportId);
+    if (!Buffer.isBuffer(photo) || photo.length < 4 || photo.readUIntBE(0, 3) !== 0xffd8ff) throw new AppError("This is not a JPEG photo", 422);
+    const id = await reportRepo.insertPhoto(reportId, photo, MAX_PHOTOS);
+    if (!id) throw new AppError(`A report has ${MAX_PHOTOS} photos at most`, 400);
+    return id;
+}
+
+export async function getPhoto(user: TokenPayload, projectId: string, reportId: string, photoId: string) {
+    await getProject(user, projectId);
+    const photo = await reportRepo.findPhoto(projectId, reportId, photoId);
+    if (!photo) throw new AppError("Photo not found", 404);
+    return photo;
+}
+
+export async function deletePhoto(user: TokenPayload, projectId: string, reportId: string, photoId: string) {
+    await getOwnReport(user, projectId, reportId);
+    if (!(await reportRepo.deletePhoto(reportId, photoId))) throw new AppError("Photo not found", 404);
+}

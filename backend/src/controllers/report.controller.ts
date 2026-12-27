@@ -2,7 +2,7 @@ import { Request, Response } from "express";
 import asyncHandler from "express-async-handler";
 import * as reportService from "../services/report.service";
 import {
-    projectIdParam, reportParams, createReportSchema, updateReportSchema,
+    photoParams, projectIdParam, reportParams, createReportSchema, updateReportSchema,
 } from "../validators/report.validator";
 
 // GET /reports
@@ -30,4 +30,25 @@ export const remove = asyncHandler(async (req: Request, res: Response) => {
     const { projectId, reportId } = reportParams.parse(req.params);
     await reportService.deleteReport(req.user!, projectId, reportId);
     res.status(204).send();
+});
+
+// POST /reports/:reportId/photos: the body is the JPEG itself
+export const addPhoto = asyncHandler(async (req: Request, res: Response) => {
+    const { projectId, reportId } = reportParams.parse(req.params);
+    res.status(201).json({ id: await reportService.addPhoto(req.user!, projectId, reportId, req.body) });
+});
+
+// GET /reports/:reportId/photos/:photoId
+export const getPhoto = asyncHandler(async (req: Request, res: Response) => {
+    const { projectId, reportId, photoId } = photoParams.parse(req.params);
+    const photo = await reportService.getPhoto(req.user!, projectId, reportId, photoId);
+    res.set({ "Content-Type": "image/jpeg", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-cache" });
+    res.send(photo);
+});
+
+// DELETE /reports/:reportId/photos/:photoId
+export const removePhoto = asyncHandler(async (req: Request, res: Response) => {
+    const { projectId, reportId, photoId } = photoParams.parse(req.params);
+    await reportService.deletePhoto(req.user!, projectId, reportId, photoId);
+    res.status(204).end();
 });

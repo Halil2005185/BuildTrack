@@ -5,6 +5,7 @@ import { MANAGERS, REPORT_WRITERS } from "../constants/roles";
 import { Project } from "../types/project.types";
 import { findUserByEmail } from "../repositories/user.repository";
 import * as projectRepo from "../repositories/project.repository";
+import { isOnProject } from "../repositories/projectEmployee.repository";
 import { CreateProjectInput, UpdateProjectInput } from "../validators/project.validator";
 
 
@@ -20,7 +21,7 @@ async function resolveOwnerId(user: TokenPayload, ownerEmail?: string): Promise<
 }
 
 // Everyone only sees projects of their own company.
-// Owners (clients) only see the projects they own.
+// Owners (clients) only see the projects they own; employees only those they are on (see getProject).
 function canView(user: TokenPayload, project: Project): boolean {
     if (project.company_id !== user.companyId) return false;
     if (user.role === "OWNER") return project.owner_id === user.userId;
@@ -52,7 +53,7 @@ export async function listProjects(user: TokenPayload) {
 
 export async function getProject(user: TokenPayload, id: string) {
     const project = await projectRepo.findProjectById(id);
-    if (!project || !canView(user, project)) {
+    if (!project || !canView(user, project) || (user.role === "EMPLOYEE" && !(await isOnProject(id, user.userId)))) {
         throw new AppError("Project not found", 404);
     }
     return project;

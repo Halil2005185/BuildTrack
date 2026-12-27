@@ -19,6 +19,9 @@ export function errorHandler(err: any, req: Request, res: Response, next: NextFu
         return res.status(err.statusCode).json({ message: err.message });
     }
 
+    // A body over the limit of its route (express.json, express.raw)
+    if (err.type === "entity.too.large") return res.status(413).json({ message: "The file is too big" });
+
     // PostgreSQL 
     switch (err.code) {
         case "23505": 

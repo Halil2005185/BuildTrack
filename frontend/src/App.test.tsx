@@ -14,7 +14,7 @@ const project = { id: 'p1', name: 'Garden Tower', location: 'Istanbul', client: 
 const answers: Record<string, unknown> = {
   '/projects': { projects: [project] },
   '/projects/p1': { project },
-  '/projects/p1/reports': { reports: [{ id: 'r1', title: 'Slab poured', content: 'Done', report_date: '2026-03-01', author_id: 'x', author_name: 'Lina', stage_name_en: null }] },
+  '/projects/p1/reports': { reports: [{ id: 'r1', title: 'Slab poured', content: 'Done', report_date: '2026-03-01', author_id: 'x', author_name: 'Lina', stage_name_en: null, photo_ids: [] }] },
   '/projects/p1/attendance/me': { records: [] },
 };
 const asked: string[] = [];
@@ -46,10 +46,10 @@ describe('App', () => {
     expect(asked).toEqual([]);
   });
 
-  it('shows employees only the reports and their attendance', async () => {
+  it('shows employees only the reports, the plans and their attendance', async () => {
     open('EMPLOYEE', '/projects/p1/reports');
     expect(await screen.findByText('Slab poured')).toBeTruthy();
-    expect((await menu()).filter((label) => label !== 'All projects')).toEqual(['Reports', 'Attendance']);
+    expect((await menu()).filter((label) => label !== 'All projects')).toEqual(['Reports', 'Plans', 'Attendance']);
     expect(screen.queryByRole('button', { name: 'Publish report' })).toBeNull();
     // Nothing about money or progress is even asked for.
     expect(asked.filter((url) => !(url in answers))).toEqual([]);

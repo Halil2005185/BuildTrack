@@ -1,6 +1,6 @@
 import type { ReactNode, SVGProps } from 'react';
 
-export type IconName = 'grid' | 'estimate' | 'management' | 'reports' | 'alerts' | 'menu' | 'close' | 'chevron' | 'plus' | 'calendar' | 'edit' | 'trash' | 'check' | 'arrow' | 'users' | 'building' | 'cube' | 'qr';
+export type IconName = 'grid' | 'estimate' | 'management' | 'reports' | 'alerts' | 'menu' | 'close' | 'chevron' | 'plus' | 'calendar' | 'edit' | 'trash' | 'check' | 'arrow' | 'users' | 'building' | 'cube' | 'qr' | 'plan' | 'money';
 
 interface IconProps extends SVGProps<SVGSVGElement> {
   name: IconName;
@@ -25,6 +25,8 @@ const icons: Record<IconName, ReactNode> = {
   building: <><rect x="4" y="3" width="11" height="18" rx="1" /><path d="M15 9h5v12h-5M8 7h3M8 11h3M8 15h3M3 21h18" /></>,
   cube: <><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z" /><path d="m4 7.5 8 4.5 8-4.5M12 12v9" /></>,
   qr: <><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><path d="M14 14h3v3M21 14v7h-7M17.5 21v-1" /></>,
+  plan: <><path d="M3 5h18v14H3z" /><path d="M9 5v6h5M14 8v3M9 15v4M14 15h7" /></>,
+  money: <><rect x="3" y="6" width="18" height="12" rx="1.5" /><circle cx="12" cy="12" r="2.5" /><path d="M6.5 12h.01M17.5 12h.01" /></>,
   users: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5" /></>,
 };
 

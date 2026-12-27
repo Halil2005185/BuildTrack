@@ -20,7 +20,7 @@ const roleNames: Record<string, string> = {
   OWNER: 'OWNER',
 };
 
-export type AppView = 'overview' | 'team' | 'companies' | 'buildings' | 'model' | 'estimation' | 'management' | 'reports' | 'attendance' | 'alerts';
+export type AppView = 'overview' | 'team' | 'payroll' | 'companies' | 'buildings' | 'model' | 'estimation' | 'management' | 'reports' | 'plans' | 'attendance' | 'alerts';
 
 interface SidebarProps {
   view: AppView;
@@ -30,7 +30,7 @@ interface SidebarProps {
   onSelectProject: (id: string) => void;
   user: SidebarUser | null;
   onLogout: () => void;
-  /** Show the Team page link (company admins only). */
+  /** Show the links to Team and Payroll (company admins only). */
   showTeam?: boolean;
   /** Project pages this user can open. */
   canOpen: (view: AppView) => boolean;
@@ -42,6 +42,7 @@ type NavItem = { id: AppView; label: string; icon: IconName };
 
 const overviewItem: NavItem = { id: 'overview', label: 'All projects', icon: 'grid' };
 const teamItem: NavItem = { id: 'team', label: 'Team', icon: 'users' };
+const payrollItem: NavItem = { id: 'payroll', label: 'Payroll', icon: 'money' };
 const companiesItem: NavItem = { id: 'companies', label: 'Companies', icon: 'grid' };
 const projectItems: NavItem[] = [
   { id: 'buildings', label: 'Buildings', icon: 'building' },
@@ -49,6 +50,7 @@ const projectItems: NavItem[] = [
   { id: 'estimation', label: 'Cost & quantity estimation', icon: 'estimate' },
   { id: 'management', label: 'Project management', icon: 'management' },
   { id: 'reports', label: 'Reports', icon: 'reports' },
+  { id: 'plans', label: 'Plans', icon: 'plan' },
   { id: 'attendance', label: 'Attendance', icon: 'qr' },
   { id: 'alerts', label: 'Alerts', icon: 'alerts' },
 ];
@@ -157,6 +159,7 @@ export function Sidebar({ view, onNavigate, projects, activeProjectId, onSelectP
         <div className="mt-2.5 mx-1 mb-2 text-[10px] leading-none font-bold tracking-[.08em] text-muted">COMPANY</div>
         <NavigationItem item={overviewItem} active={view === overviewItem.id} onNavigate={onNavigate} />
         {showTeam && <NavigationItem item={teamItem} active={view === teamItem.id} onNavigate={onNavigate} />}
+        {showTeam && <NavigationItem item={payrollItem} active={view === payrollItem.id} onNavigate={onNavigate} />}
 
         <div className="mt-4.5 mx-1 mb-2 text-[10px] leading-none font-bold tracking-[.08em] text-muted">PROJECT</div>
         <ProjectSelector projects={projects} activeProjectId={activeProjectId} onSelectProject={onSelectProject} />
@@ -172,6 +175,7 @@ export function Sidebar({ view, onNavigate, projects, activeProjectId, onSelectP
         <div className="flex gap-1">
           <NavigationItem item={overviewItem} active={view === overviewItem.id} mobile onNavigate={onNavigate} />
           {showTeam && <NavigationItem item={teamItem} active={view === teamItem.id} mobile onNavigate={onNavigate} />}
+          {showTeam && <NavigationItem item={payrollItem} active={view === payrollItem.id} mobile onNavigate={onNavigate} />}
         </div>
         <ProjectSelector projects={projects} activeProjectId={activeProjectId} onSelectProject={onSelectProject} mobile />
         <div className="-mx-1 mt-2 overflow-x-auto px-1 pb-1">

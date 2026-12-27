@@ -69,6 +69,14 @@ Company
 - **Late, left early or missing:** calculated from the work hours of the project.
 - **By hand:** when the code was forgotten, the times of one employee or of all of them are written together. These rows are marked.
 - Search by name, filters and every past day.
+- **Employees per project:** an employee only sees, and only checks in on, the projects they were put on. The engineer chooses them on the attendance page, the company admin also in the account.
+
+### Payroll
+
+- **Calculated from the attendance** of all projects, month by month. Only the company admin sees it.
+- **Per day or per hour:** chosen for each employee, or for many together. Per hour pays the time between check-in and check-out.
+- **A new pay counts from its month on** and never changes the months before.
+- Warns about people without a pay and days without check-out, and makes an **Excel file**.
 
 ![Attendance of one day](docs/screenshots/attendance.png)
 
@@ -81,7 +89,9 @@ Company
 - **Cost tracking:** costs recorded on each stage, compared with the budget.
 - **Earned value management:** PV, EV, AC, CPI, SPI, forecast cost and finish date.
 - **Alerts:** when the budget is exceeded, a stage falls behind or the finish date is expected to slip.
-- **Reports:** site reports linked to stages, with progress and spending charts.
+- **Reports:** site reports linked to stages, with up to 10 photos each, and progress and spending charts.
+- **PDF report:** progress of every building and the site reports of chosen dates, with or without photos and costs. The browser saves it as PDF.
+- **Plans:** PDF drawings of the project, opened on a computer or on a phone at the site.
 
 ### Companies and help
 
@@ -111,12 +121,14 @@ Checked on the server on every request, not only hidden in the pages.
 | Create and edit projects, buildings, stages, estimation, 3D files | | ✅ | ✅ | | |
 | Tick floors and record costs | | ✅ | ✅ | | |
 | See progress, costs, alerts and the 3D model | | ✅ | ✅ | | own projects |
-| Read reports | | ✅ | ✅ | ✅ | own projects |
-| Write reports | | ✅ | ✅ | | own projects |
-| Manage the attendance | | ✅ | ✅ | | |
+| Read reports and open plans | | ✅ | ✅ | projects they are on | own projects |
+| Write reports, with photos | | ✅ | ✅ | | own projects |
+| Add plans | | ✅ | ✅ | | |
+| Manage the attendance and choose the employees of a project | | ✅ | ✅ | | |
+| Payroll | | ✅ | | | |
 | Check in and out, see their own days | | | | ✅ | |
 
-The roles in the code are `ADMIN`, `COMPANY_ADMIN`, `ENGINEER`, `EMPLOYEE` and `OWNER`. Employees never receive the project's costs.
+The roles in the code are `ADMIN`, `COMPANY_ADMIN`, `ENGINEER`, `EMPLOYEE` and `OWNER`. Employees never receive the project's costs, and only the company admin receives what people earn.
 
 ## More screenshots
 
@@ -176,7 +188,7 @@ The roles in the code are `ADMIN`, `COMPANY_ADMIN`, `ENGINEER`, `EMPLOYEE` and `
 
 ### Database and tools
 
-- **PostgreSQL** (developed on 18, needs 15 or newer): 15 tables, foreign keys, triggers for `updated_at`
+- **PostgreSQL** (developed on 18, needs 15 or newer): 19 tables, foreign keys, triggers for `updated_at`
 - **Git and GitHub**, with GitHub Actions running the lint, tests, build and type checks on every push to `main`
 - **VS Code** as the editor
 - **AI assistants** for discussion and help during development
@@ -226,7 +238,8 @@ BuildTrack/
 | Companies and accounts | `companies` · `users` |
 | Projects | `projects` · `buildings` · `stages` · `stage_floors` · `stage_costs` · `cost_items` · `reports` |
 | 3D files | `building_models` · `building_designs` |
-| Attendance | `attendance_codes` · `attendance` |
+| Reports and plans | `report_photos` · `project_plans` |
+| Attendance and payroll | `attendance_codes` · `attendance` · `project_employees` · `pay_rates` |
 | AI assistant | `ai_packages` · `ai_usage` |
 
 ### How the numbers are calculated
@@ -272,9 +285,10 @@ psql -U postgres -d buildtrack -f backend/src/sql/building_models.sql
 psql -U postgres -d buildtrack -f backend/src/sql/building_designs.sql
 psql -U postgres -d buildtrack -f backend/src/sql/attendance.sql
 psql -U postgres -d buildtrack -f backend/src/sql/ai.sql
+psql -U postgres -d buildtrack -f backend/src/sql/site_tools.sql
 ```
 
-**Updating an older database?** The last four files are safe to run on it, also more than once. The `*_migration*.sql` files are only for databases from before those changes.
+**Updating an older database?** The last five files are safe to run on it, also more than once. The `*_migration*.sql` files are only for databases from before those changes. After `site_tools.sql`, employees keep the projects where they already have attendance; put the others on their projects.
 
 **2. Backend:** copy `backend/.env.example` to `backend/.env` and fill in `PGPASSWORD` and `JWT_SECRET` (a long random text).
 
@@ -351,23 +365,28 @@ All paths start with `/api`. Everything except `/health` and `/auth/login` needs
 | `/projects/:projectId/buildings` | Buildings |
 | `/projects/:projectId/stages` | Stages, floors and costs |
 | `/projects/:projectId/items` | Estimation items |
-| `/projects/:projectId/reports` | Reports |
+| `/projects/:projectId/reports` | Reports and their photos |
+| `/projects/:projectId/plans` | PDF plans |
+| `/projects/:projectId/employees` | Employees of the project |
 | `/projects/:projectId/models` | IFC models |
 | `/projects/:projectId/designs` | GLB designs |
 | `/projects/:projectId/attendance` | QR code of the day, work hours and records |
 | `/attendance/:code` | Check in and out with a scanned code |
+| `/plans/:key` | One PDF plan, with a key that works for 5 minutes |
+| `/payroll` | Payroll of the company (company admin) |
 | `/chat` | AI assistant |
 
 ## Known limitations
 
 - The AI assistant can be wrong. Its cost is an estimate from the used tokens; the real bill is at the provider.
 - AI packages are paid outside the app and added by hand.
-- Employees belong to the company, not to one project, so the attendance page lists all of them.
+- The payroll has no breaks, overtime or taxes, and shows amounts without a currency.
+- Photos, plans and 3D files are kept in the database. A big installation should move them to a file storage.
 - The attendance code stays the same for the whole day. Someone has to watch the screen to notice a code that was sent to a friend.
 - Scanning inside the app takes a photo. Live video needs the site to run on https.
 - Alert limits are set in the backend code and can't be changed from the app yet.
 - The frontend still contains an unused mock data layer from early development.
-- The automated tests cover login, permissions, company separation, project rules, attendance, AI messages and the main pages. Reading IFC files, the 3D view and the management pages are still tested by hand.
+- The automated tests cover login, permissions, company separation, project rules, attendance, payroll, photos, plans, AI messages and the main pages. Reading IFC files, the 3D view and the management pages are still tested by hand.
 
 ## Contributors
 

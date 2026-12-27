@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { before, beforeEach, test } from "node:test";
-import { addCompany, addPerson, addProject, call, Company, Person, pool, startApp } from "./helpers/app";
+import { addCompany, addPerson, addProject, call, Company, Person, pool, setEmployees, startApp } from "./helpers/app";
 
 await startApp();
 
@@ -24,6 +24,7 @@ before(async () => {
     other = await addCompany("Amal");
     khalil = await addPerson("EMPLOYEE", company.id, "Khalil");
     project = await addProject(company);
+    await setEmployees(company, project, [khalil, company.employee]);
 });
 
 beforeEach(async () => {
@@ -121,7 +122,27 @@ test("a wrong record can be deleted, but not from another company", async () => 
 
 test("the record stays when the account is deleted", async () => {
     const omar = await addPerson("EMPLOYEE", company.id, "Omar");
+    await setEmployees(company, project, [khalil, company.employee, omar]);
     await scan(omar, "in");
     assert.ok((await call(company.admin.token, "DELETE", `/team/${omar.id}`)).status < 300);
     assert.equal((await engineer("GET", "")).body.records[0].worker_name, "Omar");
+});
+
+test("only the employees of the project are listed and can scan", async () => {
+    const omar = await addPerson("EMPLOYEE", company.id, "Omar");
+    const refused = await scan(omar, "in");
+    assert.equal(refused.status, 403);
+    assert.match(JSON.stringify(refused.body), /not on the project Garden Tower/);
+    const names = (await engineer("GET", "")).body.workers.map((w: { name: string }) => w.name);
+    assert.deepEqual(names.sort(), ["EMPLOYEE", "Khalil"]);
+    assert.equal((await engineer("PUT", "/records", { day: day(1), workerIds: [omar.id], checkIn: "08:00", checkOut: "17:00" })).status, 404);
+});
+
+test("someone taken off the project during the day can still check out", async () => {
+    await scan(khalil, "in");
+    await setEmployees(company, project, [company.employee]);
+    assert.ok((await scan(khalil, "out")).body.record.check_out);
+    assert.equal((await scan(khalil, "in")).status, 403);
+    assert.equal((await engineer("GET", "")).body.records.length, 1, "the day stays recorded");
+    await setEmployees(company, project, [khalil, company.employee]);
 });

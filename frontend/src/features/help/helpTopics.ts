@@ -16,7 +16,7 @@ export interface HelpTopic {
   note?: string;
   /** Pages where the question is suggested. The first one is the page the answer is about. */
   views: AppView[];
-  /** Who can do this. Left out = everyone in the company, except employees: they only have reports and attendance. */
+  /** Who can do this. Left out = everyone in the company, except employees: they only have reports, plans and attendance. */
   roles?: UserRole[];
   /** Also for employees. */
   employees?: true;
@@ -263,15 +263,44 @@ export const helpTopics: HelpTopic[] = [
   {
     id: 'report-write',
     question: 'How do I write a site report?',
-    keywords: 'publish daily create add new reports owner',
+    keywords: 'publish daily create add new reports owner photo photos picture camera image',
     steps: [
       'Open “Reports”.',
-      'Fill in the date, title, stage and text.',
+      'Fill in the date, title, stage and text. “Add photos” takes up to 10 photos.',
       'Click “Publish report”. Everyone who can open the project can read it on the same page.',
     ],
-    note: 'You can delete your own reports.',
+    note: 'On your own reports you can add or delete photos later, or delete the whole report.',
     views: ['reports'],
     roles: REPORT_WRITERS,
+  },
+  {
+    id: 'report-pdf',
+    question: 'How do I make a PDF report?',
+    keywords: 'pdf print export send client download paper progress report',
+    steps: [
+      'Open “Reports” and click “PDF report”.',
+      'Choose the dates, and if the photos and the costs are shown.',
+      'Click “Save as PDF”, and choose “Save as PDF” as the printer.',
+    ],
+    note: 'It has the progress of every building and the site reports of these dates.',
+    views: ['reports'],
+  },
+  {
+    id: 'plans',
+    question: 'How do I open a plan?',
+    keywords: 'pdf plan plans drawing drawings blueprint autocad dwg floor open phone',
+    text: 'Open “Plans” in the project and press the plan. It opens in a new tab as a PDF, on a phone too.',
+    views: ['plans'],
+    employees: true,
+  },
+  {
+    id: 'plan-add',
+    question: 'How do I add a plan?',
+    keywords: 'pdf plan upload add drawing drawings autocad dwg revit export',
+    steps: ['Open “Plans” in the project and click “Add plan”.', 'Choose a PDF file, up to 50 MB.', 'Give it a clear name, for example “Ground floor, electrical”, then save.'],
+    note: 'A DWG file can’t be opened here. Export it as PDF from AutoCAD first.',
+    views: ['plans'],
+    roles: MANAGERS,
   },
   {
     id: 'cpi-spi',
@@ -289,6 +318,18 @@ export const helpTopics: HelpTopic[] = [
   },
 
   // ---- Attendance ----
+  {
+    id: 'project-employees',
+    question: 'How do I choose who sees a project?',
+    keywords: 'employee employees worker workers project permission access assign add remove see choose site',
+    steps: [
+      'Open “Attendance” in the project and click “Choose employees”.',
+      'Select the employees who work on this project, then save.',
+    ],
+    note: 'An employee only sees the projects they are on, and can only check in there. The company admin can also choose the projects of one employee in “Team”.',
+    views: ['attendance', 'team'],
+    roles: MANAGERS,
+  },
   {
     id: 'attendance-qr',
     question: 'How do I record the attendance of the workers?',
@@ -353,10 +394,31 @@ export const helpTopics: HelpTopic[] = [
     keywords: 'account user employee engineer worker invite new login create member',
     steps: [
       'Open “Team” and click “Add account”.',
-      'Write the name and email, choose a role and set a password.',
+      'Write the name and email, choose a role and set a password. For an employee, also select their projects.',
       'Give the person the login details. The password is not shown again.',
     ],
     views: ['team', 'overview'],
+    roles: COMPANY_ADMIN,
+  },
+  {
+    id: 'payroll',
+    question: 'How do I calculate the pay of the workers?',
+    keywords: 'payroll salary wage pay money hour hourly day daily month excel worker employee total',
+    steps: [
+      'Open “Payroll” and select the employees who earn the same.',
+      'Click “Set the pay”, choose “Per day” or “Per hour”, and write the amount.',
+      'The total of the month comes from the attendance. “Download Excel” makes a file of it.',
+    ],
+    note: 'Per day pays every day they came. Per hour pays the time between check-in and check-out. A new pay counts from the shown month on and doesn’t change the months before.',
+    views: ['payroll', 'team'],
+    roles: COMPANY_ADMIN,
+  },
+  {
+    id: 'payroll-missing',
+    question: 'Why are some hours not paid?',
+    keywords: 'payroll missing hours check out without not paid zero pay wrong',
+    text: 'The employee forgot to check out, so the time is not known. Open “Attendance” in the project, choose the day, and write the time with the pencil next to the name. The payroll is right after that.',
+    views: ['payroll'],
     roles: COMPANY_ADMIN,
   },
   {
@@ -364,9 +426,9 @@ export const helpTopics: HelpTopic[] = [
     question: 'What can each role do?',
     keywords: 'permission permissions rights access admin engineer employee owner allowed cannot see button missing',
     steps: [
-      'Company admin: everything, and the accounts in “Team”.',
-      'Engineer: projects, buildings, stages, costs, estimation, 3D files, reports and attendance.',
-      'Employee (site worker): records their attendance and reads the project reports.',
+      'Company admin: everything, also the accounts in “Team” and the pay in “Payroll”.',
+      'Engineer: projects, buildings, stages, costs, estimation, 3D files, plans, reports, attendance, and which employees are on a project.',
+      'Employee (site worker): only on their projects, records their attendance, reads the reports and opens the plans.',
       'Owner (the client): sees their own projects and can write reports on them.',
     ],
     note: 'If a button is missing, your role can’t use it.',

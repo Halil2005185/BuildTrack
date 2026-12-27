@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Trash2, Users } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { Panel } from '../../components/ui/Panel';
@@ -9,6 +9,7 @@ import type { AttendanceRecord } from '../../types/attendance';
 import { formatDate } from '../../utils/format';
 import { ByHandDialog } from './ByHandDialog';
 import { DayCode } from './DayCode';
+import { EmployeesDialog } from './EmployeesDialog';
 import { LastScan } from './LastScan';
 import { clock, delays, tableClass, workedTime } from './times';
 import { WorkHours } from './WorkHours';
@@ -38,6 +39,7 @@ export function SiteDay({ projectId, projectName }: { projectId: string; project
   const [filter, setFilter] = useState<Filter>('all');
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());   // user ids
   const [editing, setEditing] = useState<Row[] | null>(null);
+  const [choosing, setChoosing] = useState(false);
   const [removing, setRemoving] = useState<AttendanceRecord | null>(null);
 
   if (attendance.isPending) return <LoadingState label="Loading attendance…" />;
@@ -77,9 +79,12 @@ export function SiteDay({ projectId, projectName }: { projectId: string; project
           title="Employees"
           description={`${records.length} of ${rows.length} came`}
           action={
-            <input type="date" aria-label="Day" value={shownDay} max={today}
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button icon={<Users size={16} aria-hidden />} onClick={() => setChoosing(true)}>Choose employees</Button>
+              <input type="date" aria-label="Day" value={shownDay} max={today}
               onChange={(event) => { setDay(event.target.value && event.target.value !== today ? event.target.value : undefined); setChosen(new Set()); }}
               className="h-10 rounded-md border border-line bg-surface px-3 text-sm text-primary" />
+            </div>
           }
         >
           <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -101,7 +106,7 @@ export function SiteDay({ projectId, projectName }: { projectId: string; project
           </div>
 
           {rows.length === 0 ? (
-            <p className="my-6 text-sm text-muted">Your company has no employees yet. The company admin adds them in “Team”.</p>
+            <p className="my-6 text-sm text-muted">No employees on this project yet. Press “Choose employees”.</p>
           ) : shown.length === 0 ? (
             <p className="my-6 text-sm text-muted">No employee matches.</p>
           ) : (
@@ -149,6 +154,7 @@ export function SiteDay({ projectId, projectName }: { projectId: string; project
           workStart={workStart} workEnd={workEnd} onClose={() => setEditing(null)}
           onSaved={(savedDay) => { setEditing(null); setChosen(new Set()); setDay(savedDay === today ? undefined : savedDay); }} />
       )}
+      {choosing && <EmployeesDialog projectId={projectId} onClose={() => setChoosing(false)} />}
       {removing && (
         <ConfirmDialog title="Delete this attendance" isPending={remove.isPending} onClose={() => setRemoving(null)}
           onConfirm={async () => { await remove.mutateAsync(removing.id); setRemoving(null); }}>
