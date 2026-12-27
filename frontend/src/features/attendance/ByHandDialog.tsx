@@ -22,9 +22,9 @@ export function ByHandDialog({ projectId, people, day: firstDay, today, workStar
   const save = useSaveByHand(projectId);
   const one = people.length === 1 ? people[0].record : undefined;
   const [day, setDay] = useState(firstDay);
-  const [checkIn, setCheckIn] = useState(one ? clock(one.check_in) : workStart ?? '08:00');
+  const [checkIn, setCheckIn] = useState(one ? clock(one.check_in, one.time_zone) : workStart ?? '08:00');
   // Today the work is not over yet: leave the end empty.
-  const [checkOut, setCheckOut] = useState(one ? (one.check_out ? clock(one.check_out) : '') : firstDay === today ? '' : workEnd ?? '17:00');
+  const [checkOut, setCheckOut] = useState(one ? (one.check_out ? clock(one.check_out, one.time_zone) : '') : firstDay === today ? '' : workEnd ?? '17:00');
   const replaced = day === firstDay ? people.filter((person) => person.record).length : 0;
 
   async function submit(event: FormEvent<HTMLFormElement>) {

@@ -8,6 +8,7 @@ import { useIsCompanyAdmin, useIsEmployee } from '../../hooks/useCanEdit';
 import { useDashboard } from '../../hooks/useDashboard';
 import { useAuthStore } from '../../store/authStore';
 import { AiNotice } from '../ai/AiNotice';
+import { ArchivedProjects } from './ArchivedProjects';
 import { NoProjectState } from './NoProjectState';
 import { ProjectCard } from './ProjectCard';
 import { ReportsProjects } from './ReportsProjects';
@@ -61,6 +62,7 @@ function AllProjects() {
       />
       <AiNotice balance={ai.data} />
       {content}
+      {openCreateProject && <ArchivedProjects />}
     </div>
   );
 }

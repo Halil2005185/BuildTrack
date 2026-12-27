@@ -41,7 +41,19 @@ export const update = asyncHandler(async (req: Request, res: Response) => {
     res.json({ project });
 });
 
-// DELETE /api/projects/:id
+// GET /api/projects/archived
+export const listArchived = asyncHandler(async (req: Request, res: Response) => {
+    res.json({ projects: await projectService.listArchivedProjects(req.user!) });
+});
+
+// POST /api/projects/:id/restore
+export const restore = asyncHandler(async (req: Request, res: Response) => {
+    const { id } = idParam.parse(req.params);
+    await projectService.restoreProject(req.user!, id);
+    res.status(204).end();
+});
+
+// DELETE /api/projects/:id: moves it to the archive, nothing is lost
 export const remove = asyncHandler(async (req: Request, res: Response) => {
     const { id } = idParam.parse(req.params);
     await projectService.deleteProject(req.user!, id);

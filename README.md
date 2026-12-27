@@ -67,6 +67,7 @@ Company
 - **A new code for each day and project**, shown on a screen or printed. Workers scan it to check in and check out.
 - **The name appears on the engineer's screen** within a few seconds, so nobody can check in for someone else unnoticed.
 - **Late, left early or missing:** calculated from the work hours of the project.
+- **On the clock of the site:** every project has a time zone, so late arrivals are right wherever the server is.
 - **By hand:** when the code was forgotten, the times of one employee or of all of them are written together. These rows are marked.
 - Search by name, filters and every past day.
 - **Employees per project:** an employee only sees, and only checks in on, the projects they were put on. The engineer chooses them on the attendance page, the company admin also in the account.
@@ -75,6 +76,9 @@ Company
 
 - **Calculated from the attendance** of all projects, month by month. Only the company admin sees it.
 - **Per day or per hour:** chosen for each employee, or for many together. Per hour pays the time between check-in and check-out.
+- **Half days:** by default a day under 4 hours is half a day and under 1 hour is not paid. Each company sets its own limits.
+- **Close the month** after paying: its numbers are saved and don't change anymore, and the page says when the attendance was changed later.
+- **Nobody is paid twice:** a worker can't check in at a second site before leaving the first, and times written by hand can't overlap.
 - **A new pay counts from its month on** and never changes the months before.
 - Warns about people without a pay and days without check-out, and makes an **Excel file**.
 
@@ -95,6 +99,7 @@ Company
 
 ### Companies and help
 
+- **Archive:** a project is archived instead of deleted, and can be brought back. A deleted account can't log in anymore, but its name and pay stay in the payroll.
 - **Multi-tenant:** each company has its own projects and accounts and can't see another company's data. Stopping an account or a company takes effect immediately.
 - **Help chat:** a help button on every page with ready answers for the page and the role of the user. They work without AI; they are in `frontend/src/features/help/helpTopics.ts`.
 - **AI assistant (optional):** with an API key, the chat answers questions in the user's language, also about the project: "who was late today?". Every project has its own chat, and the assistant knows its name, owner, dates and state. It only reads, it gets only the data this user can open, and it refuses other subjects. Without a key, or when the AI fails, the ready answers are used.
@@ -188,7 +193,7 @@ The roles in the code are `ADMIN`, `COMPANY_ADMIN`, `ENGINEER`, `EMPLOYEE` and `
 
 ### Database and tools
 
-- **PostgreSQL** (developed on 18, needs 15 or newer): 19 tables, foreign keys, triggers for `updated_at`
+- **PostgreSQL** (developed on 18, needs 15 or newer): 20 tables, foreign keys, triggers for `updated_at`
 - **Git and GitHub**, with GitHub Actions running the lint, tests, build and type checks on every push to `main`
 - **VS Code** as the editor
 - **AI assistants** for discussion and help during development
@@ -239,7 +244,7 @@ BuildTrack/
 | Projects | `projects` · `buildings` · `stages` · `stage_floors` · `stage_costs` · `cost_items` · `reports` |
 | 3D files | `building_models` · `building_designs` |
 | Reports and plans | `report_photos` · `project_plans` |
-| Attendance and payroll | `attendance_codes` · `attendance` · `project_employees` · `pay_rates` |
+| Attendance and payroll | `attendance_codes` · `attendance` · `project_employees` · `pay_rates` · `payroll_closings` |
 | AI assistant | `ai_packages` · `ai_usage` |
 
 ### How the numbers are calculated
@@ -286,9 +291,10 @@ psql -U postgres -d buildtrack -f backend/src/sql/building_designs.sql
 psql -U postgres -d buildtrack -f backend/src/sql/attendance.sql
 psql -U postgres -d buildtrack -f backend/src/sql/ai.sql
 psql -U postgres -d buildtrack -f backend/src/sql/site_tools.sql
+psql -U postgres -d buildtrack -f backend/src/sql/work_rules.sql
 ```
 
-**Updating an older database?** The last five files are safe to run on it, also more than once. The `*_migration*.sql` files are only for databases from before those changes. After `site_tools.sql`, employees keep the projects where they already have attendance; put the others on their projects.
+**Updating an older database?** The last six files are safe to run on it, also more than once. The `*_migration*.sql` files are only for databases from before those changes. After `site_tools.sql`, employees keep the projects where they already have attendance; put the others on their projects.
 
 **2. Backend:** copy `backend/.env.example` to `backend/.env` and fill in `PGPASSWORD` and `JWT_SECRET` (a long random text).
 

@@ -53,7 +53,7 @@ export async function listProjects(user: TokenPayload) {
 
 export async function getProject(user: TokenPayload, id: string) {
     const project = await projectRepo.findProjectById(id);
-    if (!project || !canView(user, project) || (user.role === "EMPLOYEE" && !(await isOnProject(id, user.userId)))) {
+    if (!project || project.archived_at || !canView(user, project) || (user.role === "EMPLOYEE" && !(await isOnProject(id, user.userId)))) {
         throw new AppError("Project not found", 404);
     }
     return project;
@@ -70,6 +70,7 @@ export async function createProject(user: TokenPayload, data: CreateProjectInput
             startDate: data.startDate,
             endDate: data.endDate,
             contingency: data.contingency,
+            timeZone: data.timeZone,
             ownerId,
             createdBy: user.userId,
             companyId: user.companyId!,
@@ -107,5 +108,13 @@ export async function deleteProject(user: TokenPayload, id: string) {
     if (!canEdit(user, project)) {
         throw new AppError("You do not have permission to delete this project", 403);
     }
-    await projectRepo.deleteProject(id);
+    await projectRepo.archiveProject(id);
+}
+
+export async function listArchivedProjects(user: TokenPayload) {
+    return projectRepo.findArchivedProjects(user.companyId!);
+}
+
+export async function restoreProject(user: TokenPayload, id: string) {
+    if (!(await projectRepo.restoreProject(user.companyId!, id))) throw new AppError("Project not found", 404);
 }

@@ -8,6 +8,8 @@ export interface Project {
     start_date: string;      
     end_date: string;
     contingency: number;
+    time_zone: string;       // "Europe/Istanbul": the clock of the site
+    archived_at: Date | null;
     company_id: string;
     owner_id: string | null;
     created_by: string | null;   // null if that account was deleted

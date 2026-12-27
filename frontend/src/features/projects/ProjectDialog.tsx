@@ -14,7 +14,11 @@ interface ProjectDialogProps {
   onSaved?: (project: Project) => void;
 }
 
-const fieldClass = 'flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-muted [&_input]:h-10 [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-md [&_input]:border [&_input]:border-line [&_input]:bg-surface [&_input]:px-3 [&_input]:text-sm [&_input]:font-normal [&_input]:text-primary [&_input::placeholder]:text-muted';
+// The browser knows its own time zone, which is nearly always the one of the site.
+const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const timeZones = Intl.supportedValuesOf('timeZone');
+
+const fieldClass = 'flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-muted [&_input]:h-10 [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-md [&_input]:border [&_input]:border-line [&_input]:bg-surface [&_input]:px-3 [&_input]:text-sm [&_input]:font-normal [&_input]:text-primary [&_input::placeholder]:text-muted [&_select]:h-10 [&_select]:w-full [&_select]:min-w-0 [&_select]:rounded-md [&_select]:border [&_select]:border-line [&_select]:bg-surface [&_select]:px-3 [&_select]:text-sm [&_select]:font-normal [&_select]:text-primary';
 
 export function ProjectDialog({ project, onClose, onSaved }: ProjectDialogProps) {
   const [name, setName] = useState(project?.name ?? '');
@@ -23,6 +27,7 @@ export function ProjectDialog({ project, onClose, onSaved }: ProjectDialogProps)
   const [startDate, setStartDate] = useState(project?.start_date ?? todayInput());
   const [endDate, setEndDate] = useState(project?.end_date ?? '');
   const [contingency, setContingency] = useState(project?.contingency ?? 10);
+  const [timeZone, setTimeZone] = useState(project?.time_zone ?? here);
   const [ownerEmail, setOwnerEmail] = useState('');
   const [error, setError] = useState('');
   const createProject = useCreateProject();
@@ -69,7 +74,6 @@ export function ProjectDialog({ project, onClose, onSaved }: ProjectDialogProps)
       setError('Planned finish must be after the start date.');
       return;
     }
-    // Always send every field (including contingency): the backend PATCH would otherwise reset it to 10.
     const values = {
       name: name.trim(),
       location: location.trim(),
@@ -77,6 +81,7 @@ export function ProjectDialog({ project, onClose, onSaved }: ProjectDialogProps)
       startDate,
       endDate,
       contingency,
+      timeZone,
       ...(ownerEmail.trim() ? { ownerEmail: ownerEmail.trim() } : {}),
     };
     try {
@@ -144,6 +149,12 @@ export function ProjectDialog({ project, onClose, onSaved }: ProjectDialogProps)
         <label className={fieldClass}>
           <span>Contingency (%)</span>
           <input type="number" min="0" max="50" step="any" required value={contingency} onChange={(event) => setContingency(Number(event.target.value))} />
+        </label>
+        <label className={fieldClass}>
+          <span>Time zone of the site</span>
+          <select value={timeZone} onChange={(event) => setTimeZone(event.target.value)}>
+            {[...new Set([timeZone, ...timeZones])].sort().map((zone) => <option key={zone} value={zone}>{zone.replaceAll('_', ' ')}</option>)}
+          </select>
         </label>
         <label className={`col-span-full max-sm:col-auto ${fieldClass}`}>
           <span>Owner email (optional)</span>

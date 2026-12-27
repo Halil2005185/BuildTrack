@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isTimeZone } from "../utils/time";
 
 // تاريخ بصيغة YYYY-MM-DD، مثل 2026-10-29
 const dateString = z
@@ -11,12 +12,17 @@ const projectFields = z.object({
   client: z.string().trim().min(2, "Client is required").max(150),
   startDate: dateString,
   endDate: dateString,
-  contingency: z.number().min(0).max(50).default(10),
+  contingency: z.number().min(0).max(50),
+  timeZone: z.string().max(64).refine(isTimeZone, "Unknown time zone"),
   ownerEmail: z.string().trim().toLowerCase().email("Invalid owner email").optional(),
 });
 
 // The buildings and their floors are added after the project is created (Buildings page).
-export const createProjectSchema = projectFields.refine(
+// The defaults are only for a new project: in an update they would overwrite what is saved.
+export const createProjectSchema = projectFields.extend({
+  contingency: projectFields.shape.contingency.default(10),
+  timeZone: projectFields.shape.timeZone.default("Europe/Istanbul"),
+}).refine(
   (data) => data.endDate > data.startDate,
   { message: "End date must be after start date", path: ["endDate"] }
 );

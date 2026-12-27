@@ -53,7 +53,7 @@ function Scanned({ code }: { code: string }) {
   if (today?.check_out) {
     return (
       <Card eyebrow={projectName} title="Checked out">
-        <Done>{clock(today.check_in)} to {clock(today.check_out)} · {workedTime(today)}</Done>
+        <Done>{clock(today.check_in, today.time_zone)} to {clock(today.check_out, today.time_zone)} · {workedTime(today)}</Done>
         {delays(today) && <p className="m-0 text-sm font-semibold text-danger">{delays(today)}</p>}
         {history}
       </Card>
@@ -62,7 +62,7 @@ function Scanned({ code }: { code: string }) {
   if (saved && today) {
     return (
       <Card eyebrow={projectName} title="Checked in">
-        <Done>Your work started at {clock(today.check_in)}.</Done>
+        <Done>Your work started at {clock(today.check_in, today.time_zone)}.</Done>
         {today.late_minutes > 0 && <p className="m-0 text-sm font-semibold text-danger">You are {duration(today.late_minutes)} late.</p>}
         <p className="m-0 text-sm text-muted">Scan the code again when you leave.</p>
         {history}
@@ -73,7 +73,7 @@ function Scanned({ code }: { code: string }) {
   const action = today ? 'out' : 'in';
   return (
     <Card eyebrow={projectName} title={`Hi ${name}`}>
-      <p className="m-0 text-sm text-muted">{today ? `You checked in at ${clock(today.check_in)}. Are you leaving now?` : 'Press the button to start your work day.'}</p>
+      <p className="m-0 text-sm text-muted">{today ? `You checked in at ${clock(today.check_in, today.time_zone)}. Are you leaving now?` : 'Press the button to start your work day.'}</p>
       <Button variant="primary" className="min-h-14 w-full !text-lg" disabled={record.isPending} onClick={() => record.mutate(action)}>
         {record.isPending ? 'Saving…' : today ? 'Check out' : 'Check in'}
       </Button>

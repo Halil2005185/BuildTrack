@@ -49,9 +49,9 @@ function MyDays({ projectId }: { projectId: string }) {
               {mine.data.map((record) => (
                 <tr key={record.id}>
                   <td className="font-semibold">{formatDate(record.day)}{delays(record) && <span className="block text-xs font-normal text-danger">{delays(record)}</span>}</td>
-                  <td className="font-mono tabular-nums">{clock(record.check_in)}</td>
-                  <td className="font-mono tabular-nums">{record.check_out ? clock(record.check_out) : '—'}</td>
-                  <td className="whitespace-nowrap tabular-nums">{workedTime(record) ?? (record.day === todayInput() ? 'At work' : <span className="text-warning">No check-out</span>)}</td>
+                  <td className="font-mono tabular-nums">{clock(record.check_in, record.time_zone)}</td>
+                  <td className="font-mono tabular-nums">{record.check_out ? clock(record.check_out, record.time_zone) : '—'}</td>
+                  <td className="whitespace-nowrap tabular-nums">{workedTime(record) ?? (record.day === todayInput(record.time_zone) ? 'At work' : <span className="text-warning">No check-out</span>)}</td>
                 </tr>
               ))}
             </tbody>

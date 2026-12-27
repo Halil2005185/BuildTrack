@@ -1,8 +1,8 @@
 import type { AttendanceRecord } from '../../types/attendance';
 
-/** "08:05" */
-export function clock(time: string): string {
-  return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }).format(new Date(time));
+/** "08:05" on the clock of the site, also when this browser is in another country. */
+export function clock(time: string, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone }).format(new Date(time));
 }
 
 /** "8 h 25 min" between checking in and out, or null without a check-out. */

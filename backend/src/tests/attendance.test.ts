@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { before, beforeEach, test } from "node:test";
+import { clockIn, dateIn, daysBefore, momentIn } from "../utils/time";
 import { addCompany, addPerson, addProject, call, Company, Person, pool, setEmployees, startApp } from "./helpers/app";
 
 await startApp();
@@ -10,12 +11,7 @@ let khalil: Person;
 let project: string;
 let code: string;
 
-const pad = (n: number) => String(n).padStart(2, "0");
-const day = (ago: number) => {
-    const d = new Date();
-    d.setDate(d.getDate() - ago);
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
+const day = (ago: number) => daysBefore(dateIn("Europe/Istanbul"), ago);
 const engineer = (method: Parameters<typeof call>[1], path: string, body?: unknown) => call(company.engineer.token, method, `/projects/${project}/attendance${path}`, body);
 const scan = (person: Person, action: "in" | "out", with_ = code) => call(person.token, "POST", `/attendance/${with_}`, { action });
 
@@ -145,4 +141,69 @@ test("someone taken off the project during the day can still check out", async (
     assert.equal((await scan(khalil, "in")).status, 403);
     assert.equal((await engineer("GET", "")).body.records.length, 1, "the day stays recorded");
     await setEmployees(company, project, [khalil, company.employee]);
+});
+
+// ----- Time zones: the server of the tests is on UTC, the site in Istanbul -----
+
+test("the clock of the site counts, not the one of the server", async () => {
+    await engineer("PUT", "/hours", { workStart: "08:00", workEnd: "17:00" });
+    await engineer("PUT", "/records", { day: day(1), workerIds: [khalil.id], checkIn: "09:00", checkOut: "17:00" });
+    const { records: [record], timeZone } = (await engineer("GET", `?day=${day(1)}`)).body;
+    assert.equal(record.check_in, `${day(1)}T06:00:00.000Z`);
+    assert.deepEqual([record.late_minutes, record.early_minutes, record.time_zone, timeZone], [60, 0, "Europe/Istanbul", "Europe/Istanbul"]);
+});
+
+test("each project has its own time zone", async () => {
+    const path = `/projects/${project}`;
+    assert.equal((await call(company.engineer.token, "PATCH", path, { timeZone: "Mars/Base" })).status, 400);
+    await call(company.engineer.token, "PATCH", path, { timeZone: "Pacific/Kiritimati" });
+    assert.equal((await engineer("GET", "")).body.today, dateIn("Pacific/Kiritimati"));
+    await call(company.engineer.token, "PATCH", path, { name: "Garden Tower" });
+    assert.equal((await engineer("GET", "")).body.timeZone, "Pacific/Kiritimati", "another change keeps it");
+    await call(company.engineer.token, "PATCH", path, { timeZone: "Europe/Istanbul" });
+});
+
+test("clocks that change in summer", () => {
+    assert.equal(momentIn("Europe/Berlin", "2026-01-15", "08:00").toISOString(), "2026-01-15T07:00:00.000Z");
+    assert.equal(momentIn("Europe/Berlin", "2026-07-15", "08:00").toISOString(), "2026-07-15T06:00:00.000Z");
+    assert.equal(momentIn("Europe/Berlin", "2026-03-29", "08:00").toISOString(), "2026-03-29T06:00:00.000Z");
+    assert.equal(clockIn("Asia/Kolkata", new Date("2026-01-01T20:00:00Z")), "01:30");
+    assert.equal(dateIn("Asia/Kolkata", new Date("2026-01-01T20:00:00Z")), "2026-01-02");
+    assert.equal(daysBefore("2026-03-01", 1), "2026-02-28");
+});
+
+// ----- Nobody works at two sites at the same time -----
+
+test("a worker can't check in at a second site before leaving the first", async () => {
+    const second = await addProject(company, "Sea Villa");
+    await setEmployees(company, second, [khalil]);
+    const { code: secondCode } = (await call(company.engineer.token, "POST", `/projects/${second}/attendance/code`)).body;
+    await scan(khalil, "in");
+    const refused = await scan(khalil, "in", secondCode);
+    assert.equal(refused.status, 409);
+    assert.match(refused.body.message, /still checked in at Garden Tower/);
+    await scan(khalil, "out");
+    assert.equal((await scan(khalil, "in", secondCode)).status, 200);
+    assert.equal((await scan(khalil, "in")).status, 200, "pressing again at the first site only shows the day");
+
+    // Two sites at exactly the same moment: one wins.
+    await pool.query("DELETE FROM attendance");
+    const both = await Promise.all([scan(khalil, "in"), scan(khalil, "in", secondCode)]);
+    assert.deepEqual(both.map((answer) => answer.status).sort(), [200, 409]);
+    await call(company.engineer.token, "DELETE", `/projects/${second}`);
+});
+
+test("times by hand can't overlap with another site", async () => {
+    const second = await addProject(company, "Hill House");
+    await setEmployees(company, second, [khalil, company.employee]);
+    const write = (on: string, checkIn: string, checkOut: string | null, people = [khalil]) =>
+        call(company.engineer.token, "PUT", `/projects/${on}/attendance/records`, { day: day(1), workerIds: people.map((p) => p.id), checkIn, checkOut });
+    assert.equal((await write(project, "08:00", "12:00")).status, 204);
+    const refused = await write(second, "11:00", "15:00", [company.employee, khalil]);
+    assert.equal(refused.status, 409);
+    assert.match(refused.body.message, /Khalil already worked at Garden Tower at this time \(08:00 to 12:00\)/);
+    assert.deepEqual((await call(company.engineer.token, "GET", `/projects/${second}/attendance?day=${day(1)}`)).body.records, [], "nobody is saved");
+    assert.equal((await write(second, "12:00", "15:00")).status, 204, "right after it is fine");
+    assert.equal((await write(project, "08:00", "11:30")).status, 204, "the same day is corrected, not compared with itself");
+    assert.equal((await write(project, "08:00", "12:30")).status, 409);
 });

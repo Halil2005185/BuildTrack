@@ -1,8 +1,10 @@
+import type pg from "pg";
 import { pool, withTransaction } from "../config/db";
 import { AttendanceCode, AttendanceRow, WorkHours } from "../types/attendance.types";
 
 const RECORD = `id, user_id, worker_name, day::text AS day, check_in, check_out,
-    to_char(work_start, 'HH24:MI') AS work_start, to_char(work_end, 'HH24:MI') AS work_end, by_hand`;
+    to_char(work_start, 'HH24:MI') AS work_start, to_char(work_end, 'HH24:MI') AS work_end, by_hand,
+    (SELECT p.time_zone FROM projects p WHERE p.id = attendance.project_id) AS time_zone`;
 
 // ----- QR codes -----
 
@@ -27,10 +29,10 @@ export async function saveDayCode(projectId: string, day: string, code: string, 
 
 export async function findCode(code: string): Promise<AttendanceCode | null> {
     const { rows } = await pool.query<AttendanceCode>(
-        `SELECT c.project_id, p.name AS project_name, p.company_id, c.day::text AS day
+        `SELECT c.project_id, p.name AS project_name, p.company_id, p.time_zone, c.day::text AS day
         FROM attendance_codes c
         JOIN projects p ON p.id = c.project_id
-        WHERE c.code = $1`,
+        WHERE c.code = $1 AND p.archived_at IS NULL`,
         [code]
     );
     return rows[0] ?? null;
@@ -71,22 +73,57 @@ export async function findWorkers(projectId: string): Promise<{ id: string; name
     return rows;
 }
 
-// Written by the engineer. Replaces the times that are already there.
-export async function saveByHand(projectId: string, day: string, workerIds: string[], checkIn: Date, checkOut: Date | null): Promise<number> {
-    const { rowCount } = await pool.query(
-        `INSERT INTO attendance (project_id, user_id, worker_name, day, check_in, check_out, work_start, work_end, by_hand)
-        SELECT p.id, u.id, u.name, $2, $4, $5, p.work_start, p.work_end, TRUE
-        FROM users u
-        JOIN projects p ON p.company_id = u.company_id
-        WHERE p.id = $1 AND u.id = ANY($3::uuid[]) AND u.role = 'EMPLOYEE'
-            -- on the project, or already recorded on this day (to correct someone who left it)
-            AND (EXISTS (SELECT 1 FROM project_employees pe WHERE pe.project_id = p.id AND pe.user_id = u.id)
-                OR EXISTS (SELECT 1 FROM attendance a WHERE a.project_id = p.id AND a.user_id = u.id AND a.day = $2))
-        ON CONFLICT (project_id, user_id, day) DO UPDATE
-        SET check_in = EXCLUDED.check_in, check_out = EXCLUDED.check_out, by_hand = TRUE`,
-        [projectId, day, workerIds, checkIn, checkOut]
-    );
-    return rowCount ?? 0;
+/** Work somewhere else at the same time. */
+export interface OtherWork {
+    worker_name: string;
+    project_name: string;
+    time_zone: string;
+    check_in: Date;
+    check_out: Date | null;
+}
+
+/**
+ * Written by the engineer. Replaces the times that are already there.
+ * Saves nobody when one of them worked somewhere else at this time: that would be paid twice.
+ */
+export async function saveByHand(
+    projectId: string, day: string, workerIds: string[], checkIn: Date, checkOut: Date | null, longestShiftHours: number
+): Promise<number | OtherWork> {
+    return withTransaction(async (client) => {
+        await lockPeople(client, workerIds);
+        const { rows: [other] } = await client.query<OtherWork>(
+            `SELECT u.name AS worker_name, p.name AS project_name, p.time_zone, a.check_in, a.check_out
+            FROM attendance a
+            JOIN projects p ON p.id = a.project_id
+            JOIN users u ON u.id = a.user_id
+            WHERE a.user_id = ANY($1::uuid[]) AND p.archived_at IS NULL AND NOT (a.project_id = $2 AND a.day = $3)
+                AND a.check_in < COALESCE($5::timestamptz, LEAST(NOW(), $4::timestamptz + make_interval(hours => $6)))
+                AND COALESCE(a.check_out, a.check_in + make_interval(hours => $6)) > $4
+            ORDER BY u.name LIMIT 1`,
+            [workerIds, projectId, day, checkIn, checkOut, longestShiftHours]
+        );
+        if (other) return other;
+
+        const { rowCount } = await client.query(
+            `INSERT INTO attendance (project_id, user_id, worker_name, day, check_in, check_out, work_start, work_end, by_hand)
+            SELECT p.id, u.id, u.name, $2, $4, $5, p.work_start, p.work_end, TRUE
+            FROM users u
+            JOIN projects p ON p.company_id = u.company_id
+            WHERE p.id = $1 AND u.id = ANY($3::uuid[]) AND u.role = 'EMPLOYEE'
+                -- on the project, or already recorded on this day (to correct someone who left it)
+                AND (EXISTS (SELECT 1 FROM project_employees pe WHERE pe.project_id = p.id AND pe.user_id = u.id)
+                    OR EXISTS (SELECT 1 FROM attendance a WHERE a.project_id = p.id AND a.user_id = u.id AND a.day = $2))
+            ON CONFLICT (project_id, user_id, day) DO UPDATE
+            SET check_in = EXCLUDED.check_in, check_out = EXCLUDED.check_out, by_hand = TRUE`,
+            [projectId, day, workerIds, checkIn, checkOut]
+        );
+        return rowCount ?? 0;
+    });
+}
+
+// Two scans at the same moment wait for each other, so both can't be the first.
+async function lockPeople(client: pg.PoolClient, userIds: string[]) {
+    await client.query(`SELECT 1 FROM users WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE`, [userIds]);
 }
 
 export async function findDayRecords(projectId: string, day: string): Promise<AttendanceRow[]> {
@@ -113,15 +150,28 @@ export async function findRecord(projectId: string, userId: string, day: string)
     return rows[0] ?? null;
 }
 
-// Pressing twice keeps the first time.
-export async function checkIn(projectId: string, userId: string, day: string) {
-    await pool.query(
-        `INSERT INTO attendance (project_id, user_id, worker_name, day, work_start, work_end)
-        SELECT p.id, u.id, u.name, $3, p.work_start, p.work_end
-        FROM users u, projects p WHERE u.id = $2 AND p.id = $1
-        ON CONFLICT (project_id, user_id, day) DO NOTHING`,
-        [projectId, userId, day]
-    );
+/** Pressing twice keeps the first time. Gives back the name of another site where this person is still at work, and saves nothing then. */
+export async function checkIn(projectId: string, userId: string, day: string, longestShiftHours: number): Promise<string | null> {
+    return withTransaction(async (client) => {
+        await lockPeople(client, [userId]);
+        const { rows: [other] } = await client.query<{ name: string }>(
+            `SELECT p.name FROM attendance a JOIN projects p ON p.id = a.project_id
+            WHERE a.user_id = $1 AND a.project_id <> $2 AND a.check_out IS NULL AND p.archived_at IS NULL
+                AND a.check_in > NOW() - make_interval(hours => $4)
+                AND NOT EXISTS (SELECT 1 FROM attendance mine WHERE mine.project_id = $2 AND mine.user_id = $1 AND mine.day = $3)
+            LIMIT 1`,
+            [userId, projectId, day, longestShiftHours]
+        );
+        if (other) return other.name;
+        await client.query(
+            `INSERT INTO attendance (project_id, user_id, worker_name, day, work_start, work_end)
+            SELECT p.id, u.id, u.name, $3, p.work_start, p.work_end
+            FROM users u, projects p WHERE u.id = $2 AND p.id = $1
+            ON CONFLICT (project_id, user_id, day) DO NOTHING`,
+            [projectId, userId, day]
+        );
+        return null;
+    });
 }
 
 export async function checkOut(projectId: string, userId: string, day: string) {

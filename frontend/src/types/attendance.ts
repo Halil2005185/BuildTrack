@@ -6,12 +6,14 @@ export interface AttendanceRecord {
   check_in: string;
   check_out: string | null;   // null = still at work, or forgot to check out
   by_hand: boolean;           // written by the engineer, not scanned
+  time_zone: string;          // of the project
   late_minutes: number;
   early_minutes: number;
 }
 
 export interface AttendanceDay {
-  today: string;
+  today: string;              // at the site
+  timeZone: string;
   day: string;
   /** Today's QR code, or null when it is not made yet. */
   code: string | null;

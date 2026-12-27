@@ -13,7 +13,7 @@ export function formatDate(date: string | null | undefined, options?: Intl.DateT
   );
 }
 
-export function todayInput(): string {
-  const today = new Date();
-  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+/** Today, YYYY-MM-DD: at the site when its time zone is given, otherwise here. */
+export function todayInput(timeZone?: string): string {
+  return new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone }).format(new Date());
 }

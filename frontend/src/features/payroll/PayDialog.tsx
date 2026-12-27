@@ -7,8 +7,8 @@ import type { PayrollRow, PayType } from '../../types/payroll';
 import { monthName } from './months';
 
 const types: { id: PayType; label: string; text: string }[] = [
-  { id: 'DAY', label: 'Per day', text: 'Every day they came is paid the same, short or long.' },
-  { id: 'HOUR', label: 'Per hour', text: 'The time between check-in and check-out is paid. A day without check-out pays nothing until you write the time.' },
+  { id: 'DAY', label: 'Per day', text: 'A short day is half a day, see “Rules for a day”. A day without check-out is not paid until you write the time.' },
+  { id: 'HOUR', label: 'Per hour', text: 'The time between check-in and check-out is paid. A day without check-out is not paid until you write the time.' },
 ];
 
 /** How some employees are paid, from this month on. */

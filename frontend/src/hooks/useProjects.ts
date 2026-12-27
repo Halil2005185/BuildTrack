@@ -52,12 +52,29 @@ export function useUpdateProject(id: string) {
     });
 }
 
-export function useDeleteProject() {
+export function useArchivedProjects() {
+    return useQuery({ queryKey: queryKeys.archivedProjects, queryFn: projectsApi.getArchivedProjects });
+}
+
+export function useRestoreProject() {
     const qc = useQueryClient();
     return useMutation({
-        mutationFn: (id: string) => projectsApi.deleteProject(id),
+        mutationFn: (id: string) => projectsApi.restoreProject(id),
+        onSuccess: () => {
+            qc.invalidateQueries({ queryKey: queryKeys.archivedProjects });
+            qc.invalidateQueries({ queryKey: queryKeys.projects });
+            qc.invalidateQueries({ queryKey: queryKeys.dashboard });
+        },
+    });
+}
+
+export function useArchiveProject() {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: (id: string) => projectsApi.archiveProject(id),
         onSuccess: (_, id) => {
             qc.removeQueries({ queryKey: queryKeys.project(id) });
+            qc.invalidateQueries({ queryKey: queryKeys.archivedProjects });
             qc.invalidateQueries({ queryKey: queryKeys.projects, exact: true });
             qc.invalidateQueries({ queryKey: queryKeys.dashboard });
         },

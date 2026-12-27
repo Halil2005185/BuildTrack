@@ -28,6 +28,8 @@ router.use("/:projectId/designs", canOpen, designRoutes);
 router.use("/:projectId/plans", planRoutes);
 router.get("/:id/health", canOpen, projectController.health);            
 router.get("/", projectController.list);
+router.get("/archived", requireRole(...MANAGERS), projectController.listArchived);
+router.post("/:id/restore", requireRole(...MANAGERS), projectController.restore);
 router.get("/:id", projectController.getOne);
 router.post("/", requireRole(...MANAGERS), projectController.create);
 router.patch("/:id", requireRole(...MANAGERS), projectController.update);

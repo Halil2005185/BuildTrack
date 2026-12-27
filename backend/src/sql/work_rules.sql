@@ -1,0 +1,25 @@
+-- Time zone and archive of projects, rules of the payroll and closed months.
+-- Safe to run on an existing database, also more than once.
+
+-- The clock of the site: when a day starts, who is late and what "08:00" means. A name, because of summer time.
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS time_zone VARCHAR(64) NOT NULL DEFAULT 'Europe/Istanbul';
+
+-- A project is archived, not deleted: its attendance is still needed for the payroll. NULL = in use.
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
+
+-- The same for people. The email is removed, so it can be used again.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+
+-- For who is paid per day: below `no_pay_below` minutes a day is not paid, below `half_day_below` it is half a day.
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS half_day_below SMALLINT NOT NULL DEFAULT 240;
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS no_pay_below SMALLINT NOT NULL DEFAULT 60;
+
+-- A closed month keeps its numbers, whatever changes later.
+CREATE TABLE IF NOT EXISTS payroll_closings (
+    company_id UUID NOT NULL REFERENCES companies (id) ON DELETE CASCADE,
+    month DATE NOT NULL CHECK (EXTRACT(DAY FROM month) = 1),
+    payroll JSONB NOT NULL,          -- the lines of all people, and the rules of that time
+    closed_by_name VARCHAR(100) NOT NULL,
+    closed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (company_id, month)
+);

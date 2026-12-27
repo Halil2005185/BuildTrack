@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, FileSpreadsheet, Pencil } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FileSpreadsheet, Lock, Pencil } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { PageIntro } from '../../components/ui/PageIntro';
 import { Panel } from '../../components/ui/Panel';
@@ -8,9 +8,12 @@ import { useIsCompanyAdmin } from '../../hooks/useCanEdit';
 import { usePayroll } from '../../hooks/usePayroll';
 import { useAuthStore } from '../../store/authStore';
 import type { PayrollRow } from '../../types/payroll';
+import { formatDate } from '../../utils/format';
 import { tableClass } from '../attendance/times';
+import { CloseMonth } from './CloseMonth';
 import { hours, money, monthName, moveMonth, thisMonth, totalOf } from './months';
 import { PayDialog } from './PayDialog';
+import { PayRulesDialog } from './PayRulesDialog';
 import { downloadPayroll } from './payrollExcel';
 
 // Company admin: what every employee earns in a month, from the attendance of all projects.
@@ -21,17 +24,20 @@ export function PayrollPage() {
   const payroll = usePayroll(month, isCompanyAdmin);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());   // user ids
   const [editing, setEditing] = useState<PayrollRow[] | null>(null);
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [excel, setExcel] = useState<'' | 'making' | 'failed'>('');
 
   const intro = <PageIntro eyebrow="COMPANY" title={`${companyName} · Payroll`} subtitle="Calculated from the attendance of all your projects. You decide for each employee: paid per day or per hour." />;
   if (!isCompanyAdmin) return <div className="flex flex-col gap-5">{intro}<Panel><p className="m-0 text-sm text-muted">Only the company admin can see the payroll.</p></Panel></div>;
 
-  const rows = payroll.data ?? [];
+  const rows = payroll.data?.people ?? [];
+  const closed = payroll.data?.closed ?? null;
   const loading = payroll.isPlaceholderData;   // another month is still on the screen
-  const canChoose = rows.filter((row) => row.user_id);
+  const canChoose = closed ? [] : rows.filter((row) => row.user_id);
   const chosenRows = canChoose.filter((row) => chosen.has(row.user_id!));
-  const notSet = rows.filter((row) => row.amount === null && row.days > 0).length;
-  const noCheckOut = rows.reduce((sum, row) => sum + (row.pay_type === 'HOUR' ? row.no_check_out : 0), 0);
+  const notSet = rows.filter((row) => row.amount === null && row.minutes > 0).length;
+  const noCheckOut = rows.reduce((sum, row) => sum + row.no_check_out, 0);
+  const short = rows.reduce((sum, row) => sum + (row.pay_type === 'DAY' ? row.short_days : 0), 0);
 
   function choose(ids: string[], on: boolean) {
     const next = new Set(chosen);
@@ -60,44 +66,51 @@ export function PayrollPage() {
             <Button aria-label="Next month" disabled={month >= thisMonth()} onClick={() => setMonth(moveMonth(month, 1))}><ChevronRight size={16} aria-hidden /></Button>
           </div>
           <div>
-            <div className="text-xs text-muted">{month === thisMonth() ? 'Total until now' : 'Total'}</div>
+            <div className="text-xs text-muted">{month === thisMonth() && !closed ? 'Total until now' : 'Total'}</div>
             <div className="text-2xl leading-tight font-bold tabular-nums">{payroll.isSuccess && !loading ? money(totalOf(rows)) : '…'}</div>
           </div>
-          <Button variant="primary" className="ml-auto max-sm:ml-0 max-sm:w-full" icon={<FileSpreadsheet size={16} aria-hidden />} disabled={rows.length === 0 || loading || excel === 'making'} onClick={() => void makeExcel()}>
+          <div className="ml-auto flex flex-wrap gap-2 max-sm:ml-0 max-sm:w-full max-sm:[&>button]:w-full">
+          {payroll.data && <CloseMonth key={month} month={month} payroll={payroll.data} disabled={loading} />}
+          <Button variant="primary" icon={<FileSpreadsheet size={16} aria-hidden />} disabled={rows.length === 0 || loading || excel === 'making'} onClick={() => void makeExcel()}>
             {excel === 'making' ? 'Making the file…' : 'Download Excel'}
           </Button>
+          </div>
         </div>
         {excel === 'failed' && <p className="mt-3 mb-0 text-xs text-danger" role="alert">The Excel file could not be made. Try again.</p>}
-        {!loading && notSet > 0 && <p className="mt-3 mb-0 text-sm text-warning">{notSet === 1 ? '1 person worked but has no pay set.' : `${notSet} people worked but have no pay set.`} They are not in the total.</p>}
-        {!loading && noCheckOut > 0 && <p className="mt-3 mb-0 text-sm text-warning">{noCheckOut === 1 ? '1 day has no check-out, so its hours are not paid.' : `${noCheckOut} days have no check-out, so their hours are not paid.`} Write the time on the Attendance page of the project.</p>}
+        {!loading && closed && (
+          <p className="mt-3 mb-0 flex items-start gap-2 text-sm"><Lock size={16} className="mt-0.5 shrink-0" aria-hidden /><span>Closed by {closed.by} on {formatDate(closed.at)}. The numbers don’t change anymore.{closed.changed && <span className="text-warning"> The attendance was changed after that. To count it, open the month again.</span>}</span></p>
+        )}
+        {!loading && !closed && notSet > 0 && <p className="mt-3 mb-0 text-sm text-warning">{notSet === 1 ? '1 person worked but has no pay set.' : `${notSet} people worked but have no pay set.`} They are not in the total.</p>}
+        {!loading && !closed && noCheckOut > 0 && <p className="mt-3 mb-0 text-sm text-warning">{noCheckOut === 1 ? '1 day has no check-out, so it is not paid.' : `${noCheckOut} days have no check-out, so they are not paid.`} Write the time on the Attendance page of the project.</p>}
+        {!loading && !closed && short > 0 && <p className="mt-3 mb-0 text-sm text-warning">{short === 1 ? '1 day was too short to be paid.' : `${short} days were too short to be paid.`} See “Rules for a day”.</p>}
       </Panel>
 
       {payroll.isPending ? <LoadingState label="Loading the payroll…" /> : payroll.isError ? <ErrorState error={payroll.error} onRetry={() => void payroll.refetch()} /> : (
-        <Panel title="Employees">
+        <Panel title="Employees" action={!closed && payroll.data && <Button size="sm" onClick={() => setRulesOpen(true)}>Rules for a day</Button>}>
           {rows.length === 0 ? <p className="m-0 text-sm text-muted">Your company has no employees yet. Add them in “Team”.</p> : (
             <>
-              <div className="mb-2 flex min-h-10 flex-wrap items-center gap-3 rounded-md bg-surface-subtle px-3 py-1.5 text-sm">
+              {!closed && <div className="mb-2 flex min-h-10 flex-wrap items-center gap-3 rounded-md bg-surface-subtle px-3 py-1.5 text-sm">
                 <span className="text-muted">{chosenRows.length === 0 ? 'Select employees who earn the same, and set their pay together.' : `${chosenRows.length} selected`}</span>
                 <Button size="sm" variant="primary" className="ml-auto" disabled={chosenRows.length === 0} onClick={() => setEditing(chosenRows)}>Set the pay</Button>
-              </div>
+              </div>}
               <div className={`w-full overflow-x-auto ${loading ? 'opacity-50' : ''}`} aria-busy={loading}>
                 <table className={`${tableClass} min-w-[640px]`}>
                   <thead>
                     <tr>
-                      <th className="w-8"><input type="checkbox" className="size-4 accent-brand" aria-label="Select everyone" checked={canChoose.length > 0 && chosenRows.length === canChoose.length} onChange={(event) => choose(canChoose.map((row) => row.user_id!), event.target.checked)} /></th>
+                      <th className="w-8">{!closed && <input type="checkbox" className="size-4 accent-brand" aria-label="Select everyone" checked={canChoose.length > 0 && chosenRows.length === canChoose.length} onChange={(event) => choose(canChoose.map((row) => row.user_id!), event.target.checked)} />}</th>
                       <th>EMPLOYEE</th><th>PAY</th><th>DAYS</th><th>HOURS</th><th className="!text-right">TOTAL</th><th aria-label="Actions" />
                     </tr>
                   </thead>
                   <tbody>
                     {rows.map((row) => (
                       <tr key={row.user_id ?? `deleted-${row.name}`}>
-                        <td>{row.user_id && <input type="checkbox" className="size-4 accent-brand" aria-label={`Select ${row.name}`} checked={chosen.has(row.user_id)} onChange={(event) => choose([row.user_id!], event.target.checked)} />}</td>
+                        <td>{!closed && row.user_id && <input type="checkbox" className="size-4 accent-brand" aria-label={`Select ${row.name}`} checked={chosen.has(row.user_id)} onChange={(event) => choose([row.user_id!], event.target.checked)} />}</td>
                         <td className="font-semibold">{row.name}{!row.user_id && <span className="block text-xs font-normal text-muted">account deleted</span>}</td>
                         <td className="whitespace-nowrap tabular-nums">{row.rate === null ? <span className="text-muted">Not set</span> : <>{money(row.rate)} <span className="text-muted">/ {row.pay_type === 'DAY' ? 'day' : 'hour'}</span></>}</td>
-                        <td className="tabular-nums">{row.days}</td>
+                        <td className="tabular-nums">{row.days}{row.half_days > 0 && <span className="block text-xs text-muted">{row.half_days === 1 ? '1 half day' : `${row.half_days} half days`}</span>}{row.short_days > 0 && row.pay_type === 'DAY' && <span className="block text-xs text-warning">{row.short_days} too short</span>}</td>
                         <td className="whitespace-nowrap tabular-nums">{hours(row.minutes)}{row.no_check_out > 0 && <span className="block text-xs text-warning">{row.no_check_out} without check-out</span>}</td>
                         <td className="whitespace-nowrap text-right font-semibold tabular-nums">{row.amount === null ? '—' : money(row.amount)}</td>
-                        <td className="text-right">{row.user_id && <Button size="sm" aria-label={`Set the pay of ${row.name}`} title="Set the pay" onClick={() => setEditing([row])}><Pencil size={14} aria-hidden /></Button>}</td>
+                        <td className="text-right">{!closed && row.user_id && <Button size="sm" aria-label={`Set the pay of ${row.name}`} title="Set the pay" onClick={() => setEditing([row])}><Pencil size={14} aria-hidden /></Button>}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -107,6 +120,7 @@ export function PayrollPage() {
           )}
         </Panel>
       )}
+      {rulesOpen && payroll.data && <PayRulesDialog rules={payroll.data.rules} onClose={() => setRulesOpen(false)} />}
       {editing && <PayDialog month={month} people={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); setChosen(new Set()); }} />}
     </div>
   );

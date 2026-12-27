@@ -43,7 +43,7 @@ export async function findSessionUser(id: string) {
 
 export async function findCompanyAccounts(companyId: string): Promise<User[]> {
     const { rows } = await query<User>(
-        `${USER_SELECT} WHERE u.company_id = $1 ORDER BY u.created_at`,
+        `${USER_SELECT} WHERE u.company_id = $1 AND u.deleted_at IS NULL ORDER BY u.created_at`,
         [companyId]
     );
     return rows;
@@ -51,7 +51,7 @@ export async function findCompanyAccounts(companyId: string): Promise<User[]> {
 
 export async function findCompanyAccount(companyId: string, accountId: string): Promise<User | null> {
     const { rows } = await query<User>(
-        `${USER_SELECT} WHERE u.company_id = $1 AND u.id = $2`,
+        `${USER_SELECT} WHERE u.company_id = $1 AND u.id = $2 AND u.deleted_at IS NULL`,
         [companyId, accountId]
     );
     return rows[0] ?? null;
@@ -87,9 +87,13 @@ export async function updatePassword(accountId: string, passwordHash: string) {
     await query(`UPDATE users SET password_hash = $1 WHERE id = $2`, [passwordHash, accountId]);
 }
 
-// The projects they created stay with the company; their ticked floors, costs and reports are kept.
+// They can't log in and are not in any list, but their name stays on what they did, and their pay in the payroll.
 export async function deleteUser(accountId: string) {
-    await query(`DELETE FROM users WHERE id = $1`, [accountId]);
+    await query(
+        `UPDATE users SET deleted_at = NOW(), is_active = FALSE, password_hash = '', email = 'deleted-' || id || '@deleted.invalid' WHERE id = $1`,
+        [accountId]
+    );
+    await query(`DELETE FROM project_employees WHERE user_id = $1`, [accountId]);
 }
 
 // How many active company admins a company has (so the last one can't be removed).

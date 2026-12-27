@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const month = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/, "Month must be in YYYY-MM format");
 
-export const payrollQuery = z.object({ month });
+export const payrollMonth = z.object({ month });
 
 export const payRateSchema = z.object({
     month,
@@ -12,3 +12,8 @@ export const payRateSchema = z.object({
 });
 
 export type PayRateInput = z.infer<typeof payRateSchema>;
+
+const minutes = z.number().int("Write whole minutes").min(0).max(24 * 60);
+
+export const payrollRulesSchema = z.object({ halfDayBelow: minutes, noPayBelow: minutes })
+    .refine((rules) => rules.noPayBelow <= rules.halfDayBelow, "A day that is not paid must be shorter than half a day");

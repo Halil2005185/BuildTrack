@@ -1,4 +1,5 @@
 import { TokenPayload } from "../utils/jwt";
+import { clockIn, dateIn, daysBefore } from "../utils/time";
 import { Project } from "../types/project.types";
 import { findUserById } from "../repositories/user.repository";
 import { MANAGERS } from "../constants/roles";
@@ -19,7 +20,6 @@ const MAX_REPORTS = 10;
 const ATTENDANCE_DAYS = 7;
 
 const money = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
-const time = (date: Date) => `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 const list = (title: string, lines: string[], max = lines.length) =>
     `${title}:\n${lines.length === 0 ? "(none)" : lines.slice(0, max).join("\n")}${lines.length > max ? `\n(${lines.length - max} more are not in this list)` : ""}`;
 
@@ -27,7 +27,7 @@ type Records = Awaited<ReturnType<typeof attendanceService.listMyRecords>>;
 
 const attendanceLine = (label: string, r: Records[number]) =>
     [
-        `- ${label}: in ${time(r.check_in)}, out ${r.check_out ? time(r.check_out) : "not recorded"}`,
+        `- ${label}: in ${clockIn(r.time_zone, r.check_in)}, out ${r.check_out ? clockIn(r.time_zone, r.check_out) : "not recorded"}`,
         r.late_minutes > 0 && `${r.late_minutes} min late`,
         r.early_minutes > 0 && `left ${r.early_minutes} min early`,
         r.by_hand && "written by hand",
@@ -59,15 +59,11 @@ async function allProjects(user: TokenPayload): Promise<string> {
 }
 
 async function attendanceOfTheWeek(user: TokenPayload, projectId: string): Promise<string> {
-    const day = (ago: number) => {
-        const d = new Date();
-        d.setDate(d.getDate() - ago);
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    };
-    const days = await Promise.all(Array.from({ length: ATTENDANCE_DAYS }, (_, ago) => attendanceService.getDay(user, projectId, day(ago))));
+    const first = await attendanceService.getDay(user, projectId);
+    const days = [first, ...await Promise.all(Array.from({ length: ATTENDANCE_DAYS - 1 }, (_, i) => attendanceService.getDay(user, projectId, daysBefore(first.today, i + 1))))];
     const { workStart, workEnd, workers } = days[0];
     return [
-        `Work hours: ${workStart ? `${workStart} to ${workEnd}` : "not set, so nobody is marked as late"}. The company has ${workers.length} employees.`,
+        `Work hours: ${workStart ? `${workStart} to ${workEnd}` : "not set, so nobody is marked as late"}. ${workers.length} employees are on this project.`,
         ...days.map((d) => {
             const came = new Set(d.records.map((r) => r.user_id));
             const missing = d.records.length === 0 ? [] : d.workers.filter((w) => !came.has(w.id)).map((w) => w.name);
@@ -94,7 +90,7 @@ async function oneProject(user: TokenPayload, projectId: string): Promise<string
     const parts = [
         `THIS PROJECT: ${project.name}, ${project.location}.`,
         await peopleLine(project),
-        `Planned from ${project.start_date} to ${project.end_date}.`,
+        `Today at the site: ${dateIn(project.time_zone)}. Planned from ${project.start_date} to ${project.end_date}.`,
         `Progress ${forecast.overallProgress}% (planned by today ${forecast.plannedProgress}%). Estimated cost ${money(forecast.estimatedCost)}, budget with ${project.contingency}% contingency ${money(forecast.budget)}, spent ${money(forecast.actualCost)}. CPI ${forecast.cpi}, SPI ${forecast.spi}. Forecast cost ${money(forecast.forecastCost)}, forecast finish ${forecast.forecastFinish} (${forecast.slipDays} days after the planned finish).`,
         list("Buildings", buildings.map((b) => `- ${b.name}: ${b.floors} floors and ${b.basements} basements`)),
         list("Stages (building · stage)", stages.map((s) =>

@@ -108,7 +108,7 @@ export function AccountsPanel({ companyId }: { companyId?: string }) {
           }}
         >
           <p>Delete the account of <strong>{deleting.name}</strong> ({deleting.email})?</p>
-          <p className="text-xs text-muted">They can't log in anymore. Projects they created stay with the company, and the floors, costs, reports and attendance they recorded are kept. Their pay is deleted, so finish their payroll first. To block someone for a while, use “Stop” instead. This cannot be undone.</p>
+          <p className="text-xs text-muted">They can't log in anymore. Projects they created stay with the company, and the floors, costs, reports and attendance they recorded are kept, and they stay in the payroll of the months they worked. To block someone for a while, use “Stop” instead. This cannot be undone.</p>
         </ConfirmDialog>
       )}
     </Panel>

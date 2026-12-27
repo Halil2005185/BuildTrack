@@ -1,5 +1,6 @@
 export const queryKeys = {
     projects: ["projects"] as const,
+    archivedProjects: ["archived-projects"] as const,
     project: (id: string) => ["projects", id] as const,
     projectHealth: (id: string) => ["projects", id, "health"] as const,
     items: (projectId: string) => ["projects", projectId, "items"] as const,

@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Pencil, Trash2 } from 'lucide-react';
+import { Archive, ArrowLeft, Pencil } from 'lucide-react';
 import { formatCurrency, formatDate } from '../../utils/format';
 import { getErrorMessage } from '../../api/client';
 import { useLayout } from '../../app/layoutContext';
 import { useCanEdit } from '../../hooks/useCanEdit';
-import { useDeleteProject, useProject, useProjectHealth } from '../../hooks/useProjects';
+import { useArchiveProject, useProject, useProjectHealth } from '../../hooks/useProjects';
 import { useStages } from '../../hooks/useStages';
 import { Button } from '../../components/ui/Button';
 import { MetricCard } from '../../components/ui/MetricCard';
@@ -73,7 +73,7 @@ function SiteOverview({ project, buildings, stages, summary }: SiteOverviewProps
   const { openEditProject, goTo } = useLayout();
   const canEdit = useCanEdit();
   const health = useProjectHealth(project.id);
-  const deleteProject = useDeleteProject();
+  const archiveProject = useArchiveProject();
   const [deleteError, setDeleteError] = useState('');
 
   const forecast = health.data?.forecast;
@@ -81,9 +81,9 @@ function SiteOverview({ project, buildings, stages, summary }: SiteOverviewProps
   const spentPercent = summary.budget > 0 ? (summary.spent / summary.budget) * 100 : 0;
 
   function removeProject() {
-    if (!window.confirm(`Delete project “${project.name}” and all of its data? This cannot be undone.`)) return;
+    if (!window.confirm(`Archive the project “${project.name}”? Nothing is deleted. You can bring it back from “All projects”.`)) return;
     setDeleteError('');
-    deleteProject.mutate(project.id, {
+    archiveProject.mutate(project.id, {
       onSuccess: () => navigate('/', { replace: true }),
       onError: (caught) => setDeleteError(getErrorMessage(caught)),
     });
@@ -95,7 +95,7 @@ function SiteOverview({ project, buildings, stages, summary }: SiteOverviewProps
         eyebrow="PROJECT MANAGEMENT"
         title={project.name}
         subtitle={`${project.location || '—'} Client: ${project.client || '—'} ${siteSize(project)} ${formatDate(project.start_date)} → ${formatDate(project.end_date)}`}
-        action={canEdit ? <div className="flex gap-2 max-sm:w-full max-sm:[&>button]:flex-1"> <Button onClick={() => openEditProject(project)}>Edit project</Button><Button variant="danger" icon={<Trash2 size={16} aria-hidden />} onClick={removeProject} disabled={deleteProject.isPending}>{deleteProject.isPending ? 'Deleting…' : 'Delete project'}</Button></div> : undefined}
+        action={canEdit ? <div className="flex gap-2 max-sm:w-full max-sm:[&>button]:flex-1"> <Button onClick={() => openEditProject(project)}>Edit project</Button><Button variant="danger" icon={<Archive size={16} aria-hidden />} onClick={removeProject} disabled={archiveProject.isPending}>{archiveProject.isPending ? 'Archiving…' : 'Archive project'}</Button></div> : undefined}
       />
       {deleteError && <p className="m-0 text-xs text-danger" role="alert">{deleteError}</p>}
       <div className="grid grid-cols-4 gap-4 max-[980px]:grid-cols-2 max-sm:gap-2.5">

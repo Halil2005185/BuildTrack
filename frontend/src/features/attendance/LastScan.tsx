@@ -13,7 +13,7 @@ export function LastScan({ records }: { records: AttendanceRecord[] }) {
       {last ? (
         <div key={last.key} className="new-scan">
           <p className="m-0 text-3xl font-bold tracking-[-.02em] break-words max-sm:text-2xl">{last.record.worker_name}</p>
-          <p className="mt-1 mb-0 text-base text-white/85">{last.text} at {clock(last.time)}{' '}{last.delay && <strong className="ml-2 rounded-md bg-brand px-2 py-0.5 text-white">{last.delay}</strong>}</p>
+          <p className="mt-1 mb-0 text-base text-white/85">{last.text} at {clock(last.time, last.record.time_zone)}{' '}{last.delay && <strong className="ml-2 rounded-md bg-brand px-2 py-0.5 text-white">{last.delay}</strong>}</p>
         </div>
       ) : (
         <p className="m-0 text-base text-white/85">The name of each worker appears here when they scan.</p>

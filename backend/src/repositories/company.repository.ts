@@ -11,8 +11,8 @@ export interface Company {
 
 const COMPANY_SELECT = `
     SELECT c.id, c.name, c.is_active, c.created_at,
-        (SELECT COUNT(*)::int FROM users u WHERE u.company_id = c.id) AS account_count,
-        (SELECT COUNT(*)::int FROM projects p WHERE p.company_id = c.id) AS project_count
+        (SELECT COUNT(*)::int FROM users u WHERE u.company_id = c.id AND u.deleted_at IS NULL) AS account_count,
+        (SELECT COUNT(*)::int FROM projects p WHERE p.company_id = c.id AND p.archived_at IS NULL) AS project_count
     FROM companies c
 `;
 
