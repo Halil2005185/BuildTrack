@@ -1,3 +1,4 @@
+import { plural, t } from '../../i18n';
 import { useState, type FormEvent } from 'react';
 import { Modal } from '../../components/ui/Modal';
 import { useAddPhotos } from '../../hooks/useReports';
@@ -17,13 +18,13 @@ export function AddPhotosDialog({ report, onClose }: { report: Report; onClose: 
     const failed = await addPhotos.mutateAsync({ reportId: report.id, photos });
     if (failed.length === 0) return onClose();
     setPhotos(failed);   // only these are still to be sent
-    setError(failed.length === 1 ? '1 photo was not sent. Try again.' : `${failed.length} photos were not sent. Try again.`);
+    setError(plural(failed.length, '1 photo was not sent. Try again.', '{0} photos were not sent. Try again.'));
   }
 
   return (
-    <Modal title="Add photos" onClose={onClose} onSubmit={submit} submitLabel={addPhotos.isPending ? 'Sending…' : 'Save'} submitDisabled={addPhotos.isPending || photos.length === 0 || photos.length > room}>
+    <Modal title={t('Add photos')} onClose={onClose} onSubmit={submit} submitLabel={addPhotos.isPending ? t('Sending…') : t('Save')} submitDisabled={addPhotos.isPending || photos.length === 0 || photos.length > room}>
       <PhotoPicker photos={photos} onChange={setPhotos} disabled={addPhotos.isPending} />
-      {photos.length > room && <p className="mt-3 mb-0 text-xs text-danger" role="alert">This report has {report.photo_ids.length} photos. You can add {room} more.</p>}
+      {photos.length > room && <p className="mt-3 mb-0 text-xs text-danger" role="alert">{t('This report has {0} photos. You can add {1} more.', report.photo_ids.length, room)}</p>}
       {error && <p className="mt-3 mb-0 text-xs text-danger" role="alert">{error}</p>}
     </Modal>
   );

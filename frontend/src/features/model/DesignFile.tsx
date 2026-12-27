@@ -1,3 +1,5 @@
+import { t } from '../../i18n';
+import { Rich } from '../../i18n/rich';
 import { useRef, useState } from 'react';
 import { Trash2, Upload } from 'lucide-react';
 import { getErrorMessage } from '../../api/client';
@@ -26,8 +28,8 @@ export function DesignFile({ projectId, building, design, loadError, onUploaded 
 
   async function send(file: File) {
     setError('');
-    if (!file.name.toLowerCase().endsWith('.glb')) return setError('Choose a .glb file. In Blender: File → Export → glTF 2.0.');
-    if (file.size > MAX_FILE_MB * 1024 * 1024) return setError(`The file is too big (${MAX_FILE_MB} MB at most).`);
+    if (!file.name.toLowerCase().endsWith('.glb')) return setError(t('Choose a .glb file. In Blender: File → Export → glTF 2.0.'));
+    if (file.size > MAX_FILE_MB * 1024 * 1024) return setError(t('The file is too big ({0} MB at most).', MAX_FILE_MB));
     setPercent(0);
     try {
       await upload.mutateAsync({ buildingId: building.id, file, onProgress: setPercent });
@@ -39,27 +41,27 @@ export function DesignFile({ projectId, building, design, loadError, onUploaded 
 
   return (
     <section className="border-t border-line pt-4">
-      <h2 className="m-0 text-base font-bold text-primary">Realistic design</h2>
+      <h2 className="m-0 text-base font-bold text-primary">{t('Realistic design')}</h2>
       <p className="mt-1.5 mb-0 text-xs leading-normal break-words text-muted">
         {design
-          ? `${design.file_name} · ${(design.size / 1024 / 1024).toFixed(1)} MB · shown in “Finished building”`
-          : 'Optional: a .glb file with real materials, shown in “Finished building”. Progress still follows the IFC file.'}
+          ? t('{0} · {1} MB · shown in “Finished building”', design.file_name, (design.size / 1024 / 1024).toFixed(1))
+          : t('Optional: a .glb file with real materials, shown in “Finished building”. Progress still follows the IFC file.')}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <input ref={input} type="file" accept=".glb" className="hidden" aria-label="GLB file"
+        <input ref={input} type="file" accept=".glb" className="hidden" aria-label={t('GLB file')}
           onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void send(file); }} />
         <Button size="sm" icon={<Upload size={14} aria-hidden />} disabled={upload.isPending || !!loadError} onClick={() => input.current?.click()}>
-          {upload.isPending ? (percent < 100 ? `Uploading ${percent}%` : 'Saving…') : design ? 'Replace GLB file' : 'Upload GLB file'}
+          {upload.isPending ? (percent < 100 ? t('Uploading {0}%', percent) : t('Saving…')) : design ? t('Replace GLB file') : t('Upload GLB file')}
         </Button>
-        {design && !upload.isPending && <Button size="sm" variant="danger" aria-label="Delete the GLB file" title="Delete the GLB file" onClick={() => setDeleting(true)}><Trash2 size={14} aria-hidden /></Button>}
+        {design && !upload.isPending && <Button size="sm" variant="danger" aria-label={t('Delete the GLB file')} title={t('Delete the GLB file')} onClick={() => setDeleting(true)}><Trash2 size={14} aria-hidden /></Button>}
       </div>
-      {!!loadError && <p className="mt-2 mb-0 text-xs text-danger" role="alert">Designs could not be loaded: {getErrorMessage(loadError)}. If this is a new version of the app, run building_designs.sql on the database.</p>}
+      {!!loadError && <p className="mt-2 mb-0 text-xs text-danger" role="alert">{t('Designs could not be loaded: {0}. If this is a new version of the app, run building_designs.sql on the database.', getErrorMessage(loadError))}</p>}
       {error && <p className="mt-2 mb-0 text-xs text-danger" role="alert">{error}</p>}
 
       {deleting && (
-        <ConfirmDialog title="Delete the GLB file" isPending={remove.isPending} onClose={() => setDeleting(false)}
+        <ConfirmDialog title={t('Delete the GLB file')} isPending={remove.isPending} onClose={() => setDeleting(false)}
           onConfirm={async () => { await remove.mutateAsync(building.id); setDeleting(false); }}>
-          <p>Delete the realistic design of <strong>{building.name}</strong>? The building and its IFC model stay as they are.</p>
+          <p><Rich text="Delete the realistic design of {0}? The building and its IFC model stay as they are." values={[<strong>{building.name}</strong>]} /></p>
         </ConfirmDialog>
       )}
     </section>

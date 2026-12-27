@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import type { Stage } from '../../types/stage';
 import { formatDate } from '../../utils/format';
 import { progressLines } from './progressLines';
@@ -20,13 +21,13 @@ export function ProgressChart({ stages, siteFloors, startDate, endDate, today }:
   return (
     <div className="min-w-0">
       <div className="mb-2 flex items-center justify-end gap-3.5 text-xs whitespace-nowrap text-muted">
-        <span className={key}><i className="inline-block h-0.5 w-4 bg-blue" />Planned</span>
-        <span className={key}><i className="inline-block h-0.5 w-4 bg-brand" />Actual</span>
-        <span className={key}><i className="inline-block h-3 w-0.5 bg-danger-strong" />Today</span>
+        <span className={key}><i className="inline-block h-0.5 w-4 bg-blue" />{t('Planned')}</span>
+        <span className={key}><i className="inline-block h-0.5 w-4 bg-brand" />{t('Actual')}</span>
+        <span className={key}><i className="inline-block h-3 w-0.5 bg-danger-strong" />{t('Today')}</span>
       </div>
       <div className="overflow-x-auto" dir="ltr">
         <svg className="block h-52 w-full min-w-[600px] overflow-visible max-sm:h-45" viewBox="0 0 760 190" role="img"
-          aria-label={`Planned ${Math.round(lines.planned.findLast((point) => point.x <= lines.today)?.y ?? 0)}% by today, actual ${Math.round(lines.actual.at(-1)?.y ?? 0)}%`}>
+          aria-label={t('Planned {0}% by today, actual {1}%', Math.round(lines.planned.findLast((point) => point.x <= lines.today)?.y ?? 0), Math.round(lines.actual.at(-1)?.y ?? 0))}>
           {[0, 25, 50, 75, 100].map((value) => (
             <g key={value}>
               <line x1="50" x2="748" y1={y(value)} y2={y(value)} stroke="var(--color-line)" strokeWidth="1" />

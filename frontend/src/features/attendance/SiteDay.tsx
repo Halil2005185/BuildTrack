@@ -1,3 +1,5 @@
+import { t } from '../../i18n';
+import { Rich } from '../../i18n/rich';
 import { useState } from 'react';
 import { Pencil, Trash2, Users } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
@@ -23,10 +25,10 @@ interface Row {
 }
 
 const filters = {
-  all: { label: 'All', keep: () => true },
-  came: { label: 'Came', keep: (row: Row) => !!row.record },
-  late: { label: 'Late', keep: (row: Row) => !!row.record && row.record.late_minutes > 0 },
-  absent: { label: 'Not here', keep: (row: Row) => !row.record },
+  all: { label: t('All'), keep: () => true },
+  came: { label: t('Came'), keep: (row: Row) => !!row.record },
+  late: { label: t('Late'), keep: (row: Row) => !!row.record && row.record.late_minutes > 0 },
+  absent: { label: t('Not here'), keep: (row: Row) => !row.record },
 };
 type Filter = keyof typeof filters;
 
@@ -42,7 +44,7 @@ export function SiteDay({ projectId, projectName }: { projectId: string; project
   const [choosing, setChoosing] = useState(false);
   const [removing, setRemoving] = useState<AttendanceRecord | null>(null);
 
-  if (attendance.isPending) return <LoadingState label="Loading attendance…" />;
+  if (attendance.isPending) return <LoadingState label={t('Loading attendance…')} />;
   if (attendance.isError) return <ErrorState error={attendance.error} onRetry={() => void attendance.refetch()} />;
 
   const { today, code, workers, records, workStart, workEnd } = attendance.data;
@@ -76,21 +78,21 @@ export function SiteDay({ projectId, projectName }: { projectId: string; project
       <div className="flex min-w-0 flex-col gap-5">
         {isToday && <LastScan records={records} />}
         <Panel
-          title="Employees"
-          description={`${records.length} of ${rows.length} came`}
+          title={t('Employees')}
+          description={t('{0} of {1} came', records.length, rows.length)}
           action={
             <div className="flex flex-wrap justify-end gap-2">
-              <Button icon={<Users size={16} aria-hidden />} onClick={() => setChoosing(true)}>Choose employees</Button>
-              <input type="date" aria-label="Day" value={shownDay} max={today}
+              <Button icon={<Users size={16} aria-hidden />} onClick={() => setChoosing(true)}>{t('Choose employees')}</Button>
+              <input type="date" aria-label={t('Day')} value={shownDay} max={today}
               onChange={(event) => { setDay(event.target.value && event.target.value !== today ? event.target.value : undefined); setChosen(new Set()); }}
               className="h-10 rounded-md border border-line bg-surface px-3 text-sm text-primary" />
             </div>
           }
         >
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <input type="search" aria-label="Search by name" placeholder="Search by name" value={search} onChange={(event) => setSearch(event.target.value)}
+            <input type="search" aria-label={t('Search by name')} placeholder={t('Search by name')} value={search} onChange={(event) => setSearch(event.target.value)}
               className="h-10 min-w-0 flex-[1_1_200px] rounded-md border border-line bg-surface px-3 text-sm text-primary max-sm:text-base" />
-            <div className="flex gap-1" role="group" aria-label="Show">
+            <div className="flex gap-1" role="group" aria-label={t('Show')}>
               {(Object.keys(filters) as Filter[]).map((id) => (
                 <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}
                   className={`min-h-8 cursor-pointer whitespace-nowrap rounded-md border px-2.5 text-xs font-semibold ${filter === id ? 'border-primary bg-primary !text-white' : 'border-line bg-surface text-primary hover:bg-surface-subtle'}`}>
@@ -101,43 +103,43 @@ export function SiteDay({ projectId, projectName }: { projectId: string; project
           </div>
 
           <div className="mb-2 flex min-h-10 flex-wrap items-center gap-3 rounded-md bg-surface-subtle px-3 py-1.5 text-sm">
-            <span className="text-muted">{chosenRows.length === 0 ? 'Forgot the QR code? Select the employees and write their times.' : `${chosenRows.length} selected`}</span>
-            <Button size="sm" variant="primary" className="ml-auto" disabled={chosenRows.length === 0} onClick={() => setEditing(chosenRows)}>Record by hand</Button>
+            <span className="text-muted">{chosenRows.length === 0 ? t('Forgot the QR code? Select the employees and write their times.') : t('{0} selected', chosenRows.length)}</span>
+            <Button size="sm" variant="primary" className="ms-auto" disabled={chosenRows.length === 0} onClick={() => setEditing(chosenRows)}>{t('Record by hand')}</Button>
           </div>
 
           {rows.length === 0 ? (
-            <p className="my-6 text-sm text-muted">No employees on this project yet. Press “Choose employees”.</p>
+            <p className="my-6 text-sm text-muted">{t('No employees on this project yet. Press “Choose employees”.')}</p>
           ) : shown.length === 0 ? (
-            <p className="my-6 text-sm text-muted">No employee matches.</p>
+            <p className="my-6 text-sm text-muted">{t('No employee matches.')}</p>
           ) : (
             <div className="w-full overflow-x-auto">
               <table className={`${tableClass} min-w-[600px]`}>
                 <thead>
                   <tr>
-                    <th className="w-8"><input type="checkbox" className="size-4 accent-brand" aria-label="Select everyone in the list" checked={allChosen} onChange={(event) => choose(canChoose, event.target.checked)} /></th>
-                    <th>EMPLOYEE</th><th>CHECK-IN</th><th>CHECK-OUT</th><th>WORKED</th><th aria-label="Actions" />
+                    <th className="w-8"><input type="checkbox" className="size-4 accent-brand" aria-label={t('Select everyone in the list')} checked={allChosen} onChange={(event) => choose(canChoose, event.target.checked)} /></th>
+                    <th>{t('EMPLOYEE')}</th><th>{t('CHECK-IN')}</th><th>{t('CHECK-OUT')}</th><th>{t('WORKED')}</th><th aria-label={t('Actions')} />
                   </tr>
                 </thead>
                 <tbody>
                   {shown.map((row) => (
                     <tr key={row.key}>
-                      <td>{row.userId && <input type="checkbox" className="size-4 accent-brand" aria-label={`Select ${row.name}`} checked={chosen.has(row.userId)} onChange={(event) => choose([row], event.target.checked)} />}</td>
+                      <td>{row.userId && <input type="checkbox" className="size-4 accent-brand" aria-label={t('Select {0}', row.name)} checked={chosen.has(row.userId)} onChange={(event) => choose([row], event.target.checked)} />}</td>
                       <td className="font-semibold">
                         {row.name}
                         {row.record && delays(row.record) && <span className="block text-xs font-normal text-danger">{delays(row.record)}</span>}
-                        {row.record?.by_hand && <span className="block text-xs font-normal text-muted">by hand</span>}
+                        {row.record?.by_hand && <span className="block text-xs font-normal text-muted">{t('by hand')}</span>}
                       </td>
                       {row.record ? (
                         <>
                           <td className="font-mono tabular-nums">{clock(row.record.check_in, row.record.time_zone)}</td>
                           <td className="font-mono tabular-nums">{row.record.check_out ? clock(row.record.check_out, row.record.time_zone) : '—'}</td>
-                          <td className="whitespace-nowrap tabular-nums">{workedTime(row.record) ?? (isToday ? 'At work' : <span className="text-warning">No check-out</span>)}</td>
+                          <td className="whitespace-nowrap tabular-nums">{workedTime(row.record) ?? (isToday ? t('At work') : <span className="text-warning">{t('No check-out')}</span>)}</td>
                         </>
-                      ) : <td colSpan={3} className="text-muted">Not here</td>}
+                      ) : <td colSpan={3} className="text-muted">{t('Not here')}</td>}
                       <td>
                         <div className="flex justify-end gap-1.5">
-                          {row.userId && <Button size="sm" aria-label={`Write the times of ${row.name}`} title="Write the times" onClick={() => setEditing([row])}><Pencil size={14} aria-hidden /></Button>}
-                          {row.record && <Button size="sm" variant="danger" aria-label={`Delete the attendance of ${row.name}`} title="Delete" onClick={() => setRemoving(row.record!)}><Trash2 size={14} aria-hidden /></Button>}
+                          {row.userId && <Button size="sm" aria-label={t('Write the times of {0}', row.name)} title={t('Write the times')} onClick={() => setEditing([row])}><Pencil size={14} aria-hidden /></Button>}
+                          {row.record && <Button size="sm" variant="danger" aria-label={t('Delete the attendance of {0}', row.name)} title={t('Delete')} onClick={() => setRemoving(row.record!)}><Trash2 size={14} aria-hidden /></Button>}
                         </div>
                       </td>
                     </tr>
@@ -156,9 +158,9 @@ export function SiteDay({ projectId, projectName }: { projectId: string; project
       )}
       {choosing && <EmployeesDialog projectId={projectId} onClose={() => setChoosing(false)} />}
       {removing && (
-        <ConfirmDialog title="Delete this attendance" isPending={remove.isPending} onClose={() => setRemoving(null)}
+        <ConfirmDialog title={t('Delete this attendance')} isPending={remove.isPending} onClose={() => setRemoving(null)}
           onConfirm={async () => { await remove.mutateAsync(removing.id); setRemoving(null); }}>
-          <p>Delete the attendance of <strong>{removing.worker_name}</strong> on {formatDate(removing.day)}? Do this when someone else scanned with this account.</p>
+          <p><Rich text="Delete the attendance of {0} on {1}? Do this when someone else scanned with this account." values={[<strong>{removing.worker_name}</strong>, formatDate(removing.day)]} /></p>
         </ConfirmDialog>
       )}
     </div>

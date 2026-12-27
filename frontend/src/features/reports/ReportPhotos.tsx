@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { getErrorMessage } from '../../api/client';
@@ -28,7 +29,7 @@ export function ReportPhoto({ report, photoId, alt, className, now = false }: Ph
   }, [seen]);
 
   if (photo.data) return <img src={photo.data} alt={alt} className={className} />;
-  return <div ref={place} className={`grid place-items-center bg-surface-subtle text-center text-xs text-muted ${className}`}>{photo.isError ? 'Not loaded' : ''}</div>;
+  return <div ref={place} className={`grid place-items-center bg-surface-subtle text-center text-xs text-muted ${className}`}>{photo.isError ? t('Not loaded') : ''}</div>;
 }
 
 /** Small photos under a report; a click makes one big. */
@@ -38,13 +39,13 @@ export function ReportPhotos({ report, canDelete }: { report: Report; canDelete:
   const ids = report.photo_ids;
   if (ids.length === 0) return null;
   const at = shown === null ? null : Math.min(shown, ids.length - 1);   // the last one may have been deleted
-  const alt = (i: number) => `${report.title}, photo ${i + 1} of ${ids.length}`;
+  const alt = (i: number) => t('{0}, photo {1} of {2}', report.title, i + 1, ids.length);
 
   return (
     <>
       <div className="mt-3 flex flex-wrap gap-2">
         {ids.map((id, i) => (
-          <button key={id} type="button" onClick={() => setShown(i)} aria-label={`Open ${alt(i)}`} className="cursor-pointer overflow-hidden rounded-md border border-line bg-transparent p-0">
+          <button key={id} type="button" onClick={() => setShown(i)} aria-label={t('Open {0}', alt(i))} className="cursor-pointer overflow-hidden rounded-md border border-line bg-transparent p-0">
             <ReportPhoto report={report} photoId={id} alt="" className="block size-24 object-cover max-sm:size-20" />
           </button>
         ))}
@@ -53,13 +54,13 @@ export function ReportPhotos({ report, canDelete }: { report: Report; canDelete:
         <Modal title={report.title} size="lg" onClose={() => { setShown(null); remove.reset(); }}>
           <ReportPhoto key={ids[at]} report={report} photoId={ids[at]} alt={alt(at)} now className="block max-h-[60vh] min-h-40 w-full object-contain" />
           <div className="mt-4 flex items-center gap-2">
-            <Button aria-label="Photo before" disabled={at === 0} onClick={() => setShown(at - 1)}><ChevronLeft size={16} aria-hidden /></Button>
+            <Button aria-label={t('Photo before')} disabled={at === 0} onClick={() => setShown(at - 1)}><ChevronLeft size={16} className="rtl:-scale-x-100" aria-hidden /></Button>
             <span className="text-sm text-muted tabular-nums">{at + 1} / {ids.length}</span>
-            <Button aria-label="Next photo" disabled={at === ids.length - 1} onClick={() => setShown(at + 1)}><ChevronRight size={16} aria-hidden /></Button>
+            <Button aria-label={t('Next photo')} disabled={at === ids.length - 1} onClick={() => setShown(at + 1)}><ChevronRight size={16} className="rtl:-scale-x-100" aria-hidden /></Button>
             {canDelete && (
-              <Button variant="danger" className="ml-auto" disabled={remove.isPending}
-                onClick={() => { if (window.confirm('Delete this photo?')) remove.mutate(ids[at], { onSuccess: () => { if (ids.length === 1) setShown(null); } }); }}>
-                {remove.isPending ? 'Deleting…' : 'Delete photo'}
+              <Button variant="danger" className="ms-auto" disabled={remove.isPending}
+                onClick={() => { if (window.confirm(t('Delete this photo?'))) remove.mutate(ids[at], { onSuccess: () => { if (ids.length === 1) setShown(null); } }); }}>
+                {remove.isPending ? t('Deleting…') : t('Delete photo')}
               </Button>
             )}
           </div>

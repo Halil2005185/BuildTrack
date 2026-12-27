@@ -1,3 +1,4 @@
+import { t, tServer } from '../i18n';
 import axios, { AxiosError } from "axios";
 import { useAuthStore } from "../store/authStore";
 
@@ -32,11 +33,11 @@ interface ApiErrorBody {
 
 export function getErrorMessage(error: unknown): string {
     if (axios.isAxiosError<ApiErrorBody>(error)) {
-        if (!error.response) return "Cannot reach the server. Is the backend running?";
+        if (!error.response) return t('Cannot reach the server. Is the backend running?');
         const data = error.response.data;
-        if (data?.errors?.length) return data.errors.map((e) => e.message).join(", ");
-        if (data?.message) return data.message;
+        if (data?.errors?.length) return data.errors.map((e) => tServer(e.message)).join(", ");
+        if (data?.message) return tServer(data.message);
     }
     if (error instanceof Error && error.message) return error.message;
-    return "Something went wrong";
+    return t('Something went wrong');
 }

@@ -1,3 +1,4 @@
+import { locale, t } from '../../i18n';
 import { formatCurrency } from '../../utils/format';
 
 /** The month of today, "2026-12". */
@@ -15,14 +16,14 @@ export function moveMonth(month: string, by: number): string {
 
 /** "December 2026" */
 export function monthName(month: string): string {
-  return new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(new Date(`${month}-01T00:00:00`));
+  return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(new Date(`${month}-01T00:00:00`));
 }
 
 export const money = (amount: number) => formatCurrency(amount, 2);
 
 /** 750 → "12 h 30 min" */
 export function hours(minutes: number): string {
-  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`;
+  return t('{0} h {1} min', Math.floor(minutes / 60), String(minutes % 60).padStart(2, '0'));
 }
 
 export const totalOf = (rows: { amount: number | null }[]) => Math.round(rows.reduce((sum, row) => sum + (row.amount ?? 0), 0) * 100) / 100;

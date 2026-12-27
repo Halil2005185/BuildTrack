@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { useState, type FormEvent } from 'react';
 import type { CreateProjectInput, Project } from '../../types/project';
 import { IfcFileField } from '../../components/ui/IfcFileField';
@@ -71,7 +72,7 @@ export function ProjectDialog({ project, onClose, onSaved }: ProjectDialogProps)
     event.preventDefault();
     setError('');
     if (endDate <= startDate) {
-      setError('Planned finish must be after the start date.');
+      setError(t('Planned finish must be after the start date.'));
       return;
     }
     const values = {
@@ -93,20 +94,20 @@ export function ProjectDialog({ project, onClose, onSaved }: ProjectDialogProps)
   }
 
   const submitLabel = importBuildings.isPending
-    ? percent < 100 ? `Uploading ${percent}%` : 'Reading the buildings…'
-    : isPending ? 'Saving…'
-      : project ? 'Save changes'
-        : created ? file ? 'Try the file again' : 'Continue without a file'
-          : 'Create project';
+    ? percent < 100 ? t('Uploading {0}%', percent) : t('Reading the buildings…')
+    : isPending ? t('Saving…')
+      : project ? t('Save changes')
+        : created ? file ? t('Try the file again') : t('Continue without a file')
+          : t('Create project');
 
   // The project exists already: only the file is left.
   if (created) {
     return (
-      <Modal title={`New project · ${created.name}`} onClose={close} onSubmit={submit} submitLabel={submitLabel} submitDisabled={isPending}>
+      <Modal title={t('New project · {0}', created.name)} onClose={close} onSubmit={submit} submitLabel={submitLabel} submitDisabled={isPending}>
         <div className="flex flex-col gap-3.5">
-          <IfcFileField label="IFC file" hint="Or continue and add the buildings yourself" file={file} disabled={isPending} onChange={chooseFile} />
-          {importBuildings.isPending && <p className="m-0 text-xs text-muted" role="status">The project is saved. A big file can take a minute.</p>}
-          {error && <p className="m-0 text-xs text-danger" role="alert">The project is saved, but its buildings were not added. {error}</p>}
+          <IfcFileField label={t('IFC file')} hint={t('Or continue and add the buildings yourself')} file={file} disabled={isPending} onChange={chooseFile} />
+          {importBuildings.isPending && <p className="m-0 text-xs text-muted" role="status">{t('The project is saved. A big file can take a minute.')}</p>}
+          {error && <p className="m-0 text-xs text-danger" role="alert">{t('The project is saved, but its buildings were not added.')}{' '}{error}</p>}
         </div>
       </Modal>
     );
@@ -114,7 +115,7 @@ export function ProjectDialog({ project, onClose, onSaved }: ProjectDialogProps)
 
   return (
     <Modal
-      title={project ? 'Edit project' : 'New project'}
+      title={project ? t('Edit project') : t('New project')}
       onClose={close}
       onSubmit={submit}
       submitLabel={submitLabel}
@@ -123,42 +124,42 @@ export function ProjectDialog({ project, onClose, onSaved }: ProjectDialogProps)
       <div className="grid grid-cols-2 gap-3.5 max-sm:grid-cols-1">
         {!project && (
           <div className="col-span-full max-sm:col-auto">
-            <IfcFileField label="IFC file of the site (optional)" hint="Adds the buildings, floors and 3D model for you" file={file} disabled={isPending} onChange={chooseFile} />
+            <IfcFileField label={t('IFC file of the site (optional)')} hint={t('Adds the buildings, floors and 3D model for you')} file={file} disabled={isPending} onChange={chooseFile} />
           </div>
         )}
         <label className={`col-span-full max-sm:col-auto ${fieldClass}`}>
-          <span>Project name</span>
-          <input autoFocus required minLength={2} value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. North Tower" />
+          <span>{t('Project name')}</span>
+          <input autoFocus required minLength={2} value={name} onChange={(event) => setName(event.target.value)} placeholder={t('e.g. North Tower')} />
         </label>
         <label className={fieldClass}>
-          <span>Location</span>
-          <input required minLength={2} value={location} onChange={(event) => setLocation(event.target.value)} placeholder="City or site address" />
+          <span>{t('Location')}</span>
+          <input required minLength={2} value={location} onChange={(event) => setLocation(event.target.value)} placeholder={t('City or site address')} />
         </label>
         <label className={fieldClass}>
-          <span>Client</span>
-          <input required minLength={2} value={client} onChange={(event) => setClient(event.target.value)} placeholder="Client name" />
+          <span>{t('Client')}</span>
+          <input required minLength={2} value={client} onChange={(event) => setClient(event.target.value)} placeholder={t('Client name')} />
         </label>
         <label className={fieldClass}>
-          <span>Start date</span>
+          <span>{t('Start date')}</span>
           <input type="date" required value={startDate} onChange={(event) => setStartDate(event.target.value)} />
         </label>
         <label className={fieldClass}>
-          <span>Planned finish</span>
+          <span>{t('Planned finish')}</span>
           <input type="date" required value={endDate} onChange={(event) => setEndDate(event.target.value)} />
         </label>
         <label className={fieldClass}>
-          <span>Contingency (%)</span>
+          <span>{t('Contingency (%)')}</span>
           <input type="number" min="0" max="50" step="any" required value={contingency} onChange={(event) => setContingency(Number(event.target.value))} />
         </label>
         <label className={fieldClass}>
-          <span>Time zone of the site</span>
+          <span>{t('Time zone of the site')}</span>
           <select value={timeZone} onChange={(event) => setTimeZone(event.target.value)}>
             {[...new Set([timeZone, ...timeZones])].sort().map((zone) => <option key={zone} value={zone}>{zone.replaceAll('_', ' ')}</option>)}
           </select>
         </label>
         <label className={`col-span-full max-sm:col-auto ${fieldClass}`}>
-          <span>Owner email (optional)</span>
-          <input type="email" value={ownerEmail} onChange={(event) => setOwnerEmail(event.target.value)} placeholder={project ? 'Leave empty to keep the current owner' : 'Owner account that can read this project'} />
+          <span>{t('Owner email (optional)')}</span>
+          <input type="email" value={ownerEmail} onChange={(event) => setOwnerEmail(event.target.value)} placeholder={project ? t('Leave empty to keep the current owner') : t('Owner account that can read this project')} />
         </label>
         {error && <p className="col-span-full m-0 text-xs text-danger" role="alert">{error}</p>}
       </div>

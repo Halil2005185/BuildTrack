@@ -1,3 +1,4 @@
+import { language, t } from '../../i18n';
 import { useEffect, useRef, useState } from 'react';
 
 // Speaking instead of typing. The browser turns the speech into text (Chrome, Edge, Safari),
@@ -26,11 +27,11 @@ const NO_SERVICE = ['network', 'service-not-allowed', 'language-not-supported'];
 const NO_ANSWER_MS = 12_000;
 
 /** The browser can't hear the language by itself, it must be told. ar-LB is the nearest to Syrian that browsers know. */
-export const speechLanguages = { en: { label: 'EN', name: 'English', code: 'en-US' }, tr: { label: 'TR', name: 'Turkish', code: 'tr-TR' }, ar: { label: 'ع', name: 'Arabic', code: 'ar-LB' } };
+export const speechLanguages = { en: { label: 'EN', name: t('English'), code: 'en-US' }, tr: { label: 'TR', name: t('Turkish'), code: 'tr-TR' }, ar: { label: 'ع', name: t('Arabic'), code: 'ar-LB' } };
 export type SpeechLanguage = keyof typeof speechLanguages;
 
 const STORAGE_KEY = 'siteboard-speech-language';
-const known = (language: string | null | undefined): language is SpeechLanguage => Boolean(language && Object.hasOwn(speechLanguages, language));
+const known = (code: string | null | undefined): code is SpeechLanguage => Boolean(code && Object.hasOwn(speechLanguages, code));
 
 function firstLanguage(): SpeechLanguage {
   try {
@@ -39,14 +40,13 @@ function firstLanguage(): SpeechLanguage {
   } catch {
     // Private windows may not allow it.
   }
-  const browser = navigator.language.slice(0, 2);
-  return known(browser) ? browser : 'en';
+  return language;
 }
 
 const errors: Record<string, string> = {
-  'not-allowed': 'The microphone is blocked. Allow it for this site in the browser, then try again.',
-  'audio-capture': 'No microphone was found.',
-  'no-speech': 'I heard nothing. Press the microphone and speak again.',
+  'not-allowed': t('The microphone is blocked. Allow it for this site in the browser, then try again.'),
+  'audio-capture': t('No microphone was found.'),
+  'no-speech': t('I heard nothing. Press the microphone and speak again.'),
 };
 
 async function isAskingPermission(): Promise<boolean> {
@@ -90,7 +90,7 @@ export function useDictation(onText: (text: string) => void) {
     let answered = false;   // text or an error came
     const giveUp = () => {
       setBroken(true);
-      setError('This browser can’t write what you say. Type your question, or open the site in Chrome to speak.');
+      setError(t('This browser can’t write what you say. Type your question, or open the site in Chrome to speak.'));
     };
     // The first time, the browser asks the person to allow the microphone. That time doesn't count.
     const waitForAnswer = (asked: boolean) => window.setTimeout(async () => {
@@ -111,9 +111,9 @@ export function useDictation(onText: (text: string) => void) {
     recognition.onerror = (event) => {
       if (!active() || event.error === 'aborted') return;
       answered = true;
-      if (NO_SERVICE.includes(event.error) && !navigator.onLine) return setError('Speaking needs an internet connection.');
+      if (NO_SERVICE.includes(event.error) && !navigator.onLine) return setError(t('Speaking needs an internet connection.'));
       if (NO_SERVICE.includes(event.error) && !worked.current) return giveUp();
-      setError(errors[event.error] ?? 'The microphone doesn’t work right now. You can type your question.');
+      setError(errors[event.error] ?? t('The microphone doesn’t work right now. You can type your question.'));
     };
     recognition.onend = () => {
       if (!active()) return;
@@ -128,7 +128,7 @@ export function useDictation(onText: (text: string) => void) {
       waitForAnswer(false);
     } catch {
       current.current = null;
-      setError('The microphone doesn’t work right now. You can type your question.');
+      setError(t('The microphone doesn’t work right now. You can type your question.'));
     }
   }
 

@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { useState, type FormEvent } from 'react';
 import { getErrorMessage } from '../../api/client';
 import { Modal } from '../../components/ui/Modal';
@@ -38,16 +39,16 @@ export function ByHandDialog({ projectId, people, day: firstDay, today, workStar
   }
 
   return (
-    <Modal title="Record by hand" onClose={onClose} onSubmit={submit} submitLabel={save.isPending ? 'Saving…' : 'Save'} submitDisabled={save.isPending}>
+    <Modal title={t('Record by hand')} onClose={onClose} onSubmit={submit} submitLabel={save.isPending ? t('Saving…') : t('Save')} submitDisabled={save.isPending}>
       <p className="mt-0 mb-4 text-sm font-semibold break-words text-primary">
-        {people.slice(0, 3).map((person) => person.name).join(', ')}{people.length > 3 && ` and ${people.length - 3} more`}
+        {people.slice(0, 3).map((person) => person.name).join(', ')}{people.length > 3 && ` ${t('and {0} more', people.length - 3)}`}
       </p>
       <div className="grid grid-cols-3 gap-3 max-sm:grid-cols-1">
-        <label className={fieldClass}><span>Date</span><input type="date" required max={today} value={day} onChange={(event) => setDay(event.target.value)} /></label>
-        <label className={fieldClass}><span>Start of work</span><input type="time" required value={checkIn} onChange={(event) => setCheckIn(event.target.value)} /></label>
-        <label className={fieldClass}><span>End of work (optional)</span><input type="time" value={checkOut} onChange={(event) => setCheckOut(event.target.value)} /></label>
+        <label className={fieldClass}><span>{t('Date')}</span><input type="date" required max={today} value={day} onChange={(event) => setDay(event.target.value)} /></label>
+        <label className={fieldClass}><span>{t('Start of work')}</span><input type="time" required value={checkIn} onChange={(event) => setCheckIn(event.target.value)} /></label>
+        <label className={fieldClass}><span>{t('End of work (optional)')}</span><input type="time" value={checkOut} onChange={(event) => setCheckOut(event.target.value)} /></label>
       </div>
-      {replaced > 0 && <p className="mt-3 mb-0 text-xs text-warning">{replaced === 1 ? 'The times already recorded are replaced.' : `The times already recorded for ${replaced} of them are replaced.`}</p>}
+      {replaced > 0 && <p className="mt-3 mb-0 text-xs text-warning">{replaced === 1 ? t('The times already recorded are replaced.') : t('The times already recorded for {0} of them are replaced.', replaced)}</p>}
       {save.isError && <p className="mt-3 mb-0 text-xs text-danger" role="alert">{getErrorMessage(save.error)}</p>}
     </Modal>
   );

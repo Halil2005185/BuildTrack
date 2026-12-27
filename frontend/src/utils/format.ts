@@ -1,8 +1,9 @@
+import { locale, numberLocale } from '../i18n';
 import { useAuthStore } from '../store/authStore';
 
 /** An amount in the currency of the company: "₺1,200", or "₺1,200.50" with 2 decimals. */
 export function formatCurrency(value: number, decimals = 0): string {
-  return new Intl.NumberFormat('en-US', {
+  return new Intl.NumberFormat(numberLocale, {
     style: 'currency',
     currency: useAuthStore.getState().user?.company_currency ?? 'USD',
     currencyDisplay: 'narrowSymbol',
@@ -13,7 +14,7 @@ export function formatCurrency(value: number, decimals = 0): string {
 
 export function formatDate(date: string | null | undefined, options?: Intl.DateTimeFormatOptions): string {
   if (!date) return '—';
-  return new Intl.DateTimeFormat('en-GB', options ?? { day: '2-digit', month: 'short', year: 'numeric' }).format(
+  return new Intl.DateTimeFormat(locale, options ?? { day: '2-digit', month: 'short', year: 'numeric' }).format(
     new Date(`${date.slice(0, 10)}T00:00:00`),
   );
 }

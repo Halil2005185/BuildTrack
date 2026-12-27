@@ -1,9 +1,11 @@
+import { t } from '../../i18n';
+
 // Who is logging in. It only changes the words of the login page:
 // what someone can open is decided by the role of their account, on the server.
 export const loginKinds = {
-  employee: { label: 'Employee', text: 'Scan the QR code of the site and see your work days.' },
-  engineer: { label: 'Engineer / Admin', text: 'Manage your projects, costs, reports and attendance.' },
-  owner: { label: 'Project owner', text: 'Follow the progress of your project.' },
+  employee: { label: t('Employee'), text: t('Scan the QR code of the site and see your work days.') },
+  engineer: { label: t('Engineer / Admin'), text: t('Manage your projects, costs, reports and attendance.') },
+  owner: { label: t('Project owner'), text: t('Follow the progress of your project.') },
 };
 
 export type LoginKind = keyof typeof loginKinds;

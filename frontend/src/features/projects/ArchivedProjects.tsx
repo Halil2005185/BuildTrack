@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { useState } from 'react';
 import { Archive } from 'lucide-react';
 import { getErrorMessage } from '../../api/client';
@@ -15,17 +16,17 @@ export function ArchivedProjects() {
 
   return (
     <div>
-      <Button size="sm" icon={<Archive size={14} aria-hidden />} onClick={() => setOpen(true)}>Archived projects ({archived.data.length})</Button>
+      <Button size="sm" icon={<Archive size={14} aria-hidden />} onClick={() => setOpen(true)}>{t('Archived projects ({0})', archived.data.length)}</Button>
       {open && (
-        <Modal title="Archived projects" onClose={() => setOpen(false)}>
+        <Modal title={t('Archived projects')} onClose={() => setOpen(false)}>
           <ul className="m-0 flex list-none flex-col p-0">
             {archived.data.map((project) => (
               <li key={project.id} className="flex items-center gap-3 border-b border-line py-3 last:border-0">
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold break-words">{project.name}</span>
-                  <span className="mt-0.5 block text-xs text-muted">{project.location} · archived on {formatDate(project.archived_at)}</span>
+                  <span className="mt-0.5 block text-xs text-muted">{project.location} · {t('archived on {0}', formatDate(project.archived_at))}</span>
                 </span>
-                <Button size="sm" aria-label={`Restore ${project.name}`} disabled={restore.isPending} onClick={() => restore.mutate(project.id)}>Restore</Button>
+                <Button size="sm" aria-label={t('Restore {0}', project.name)} disabled={restore.isPending} onClick={() => restore.mutate(project.id)}>{t('Restore')}</Button>
               </li>
             ))}
           </ul>

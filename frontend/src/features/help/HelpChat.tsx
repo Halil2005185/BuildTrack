@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { matchPath, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -18,8 +19,8 @@ const noMessages: Message[] = [];
 const MAX_QUESTION = 500;
 
 const pageNames: Record<AppView, string> = {
-  overview: 'All projects', team: 'Team', payroll: 'Payroll', companies: 'Companies', buildings: 'Buildings', model: '3D model',
-  estimation: 'Cost & quantity estimation', management: 'Project management', reports: 'Reports', plans: 'Plans', attendance: 'Attendance', alerts: 'Alerts',
+  overview: t('All projects'), team: t('Team'), payroll: t('Payroll'), companies: t('Companies'), buildings: t('Buildings'), model: t('3D model'),
+  estimation: t('Cost & quantity estimation'), management: t('Project management'), reports: t('Reports'), plans: t('Plans'), attendance: t('Attendance'), alerts: t('Alerts'),
 };
 
 /** The help button in the corner of every page. It stays mounted, so the chat is kept while moving between pages. */
@@ -117,23 +118,23 @@ function Chat({ user, pathname }: { user: User; pathname: string }) {
 
   return (
     <>
-      <button ref={button} type="button" aria-label="Help" title="Help" aria-expanded={open}
+      <button ref={button} type="button" aria-label={t('Help')} title={t('Help')} aria-expanded={open}
         onClick={() => (open ? close() : setOpen(true))}
-        className="fixed right-5 bottom-5 z-50 grid print:hidden size-12 cursor-pointer place-items-center rounded-full border-0 bg-primary !text-white shadow-lg hover:bg-primary/90 max-sm:right-3 max-sm:bottom-3">
+        className="fixed end-5 bottom-5 z-50 grid print:hidden size-12 cursor-pointer place-items-center rounded-full border-0 bg-primary !text-white shadow-lg hover:bg-primary/90 max-sm:end-3 max-sm:bottom-3">
         {open ? <X size={22} aria-hidden /> : <MessageCircleQuestionMark size={24} aria-hidden />}
       </button>
 
       {open && (
-        <section role="dialog" aria-label="Help" onKeyDown={(event) => event.key === 'Escape' && close()}
-          className="fixed right-5 bottom-20 z-50 flex print:hidden h-[min(560px,calc(100dvh-110px))] w-[380px] flex-col overflow-hidden rounded-lg border border-line bg-surface text-primary shadow-2xl max-sm:right-3 max-sm:bottom-[68px] max-sm:w-[calc(100%-24px)]">
+        <section role="dialog" aria-label={t('Help')} onKeyDown={(event) => event.key === 'Escape' && close()}
+          className="fixed end-5 bottom-20 z-50 flex print:hidden h-[min(560px,calc(100dvh-110px))] w-[380px] flex-col overflow-hidden rounded-lg border border-line bg-surface text-primary shadow-2xl max-sm:end-3 max-sm:bottom-[68px] max-sm:w-[calc(100%-24px)]">
           <header className="border-b border-line px-4 py-3">
-            <h2 className="m-0 text-base font-bold">Help</h2>
-            <p className="mt-0.5 mb-0 text-xs text-muted">{ai.data?.enabled ? `Answers by ${ai.data.name}. They can be wrong, so check important numbers. ${ai.data.left} ${ai.data.left === 1 ? 'message' : 'messages'} left.` : 'Ready answers about using SITEBOARD'}</p>
+            <h2 className="m-0 text-base font-bold">{t('Help')}</h2>
+            <p className="mt-0.5 mb-0 text-xs text-muted">{ai.data?.enabled ? t('Answers by {0}. They can be wrong, so check important numbers. Messages left: {1}', ai.data.name, ai.data.left) : t('Ready answers about using SITEBOARD')}</p>
           </header>
 
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4" aria-live="polite">
             {messages.length === 0 && (
-              <Answer reply={{ text: `Hi ${user.name.split(' ')[0]}, ${projectName ? `ask me about ${projectName}, or how to use SITEBOARD.` : 'what do you need help with?'}`, suggestions: suggestTopics(context) }} context={context} onPick={pick} />
+              <Answer reply={{ text: t('Hi {0}, {1}', user.name.split(' ')[0], projectName ? t('ask me about {0}, or how to use SITEBOARD.', projectName) : t('what do you need help with?')), suggestions: suggestTopics(context) }} context={context} onPick={pick} />
             )}
             {messages.map((message, i) =>
               message.from === 'user' ? (
@@ -144,27 +145,27 @@ function Chat({ user, pathname }: { user: User; pathname: string }) {
                   onOpenPage={(view) => navigate(viewPath(view, projectId))} />
               ),
             )}
-            {busyChat === chatId && <p className="m-0 text-sm text-muted" role="status">Thinking…</p>}
+            {busyChat === chatId && <p className="m-0 text-sm text-muted" role="status">{t('Thinking…')}</p>}
           </div>
 
           {speech.error && <p className="m-0 border-t border-line px-4 pt-2 text-xs text-danger" role="alert">{speech.error}</p>}
           <form onSubmit={send} className="flex gap-2 border-t border-line p-3">
             <input autoFocus value={draft} maxLength={MAX_QUESTION} dir="auto" onChange={(event) => { speech.cancel(); setDraft(event.target.value); }}
-              aria-label="Your question" placeholder={speech.listening ? 'Listening…' : speech.supported ? 'Type or speak…' : 'Type a question…'}
+              aria-label={t('Your question')} placeholder={speech.listening ? t('Listening…') : speech.supported ? t('Type or speak…') : t('Type a question…')}
               className="h-10 min-w-0 flex-1 rounded-md border border-line bg-surface px-3 text-sm text-primary max-sm:text-base" />
             {speech.supported && (
               <>
-                <select aria-label="Language you speak" title="Language you speak" value={speech.language} onChange={(event) => speech.changeLanguage(event.target.value as SpeechLanguage)}
+                <select aria-label={t('Language you speak')} title={t('Language you speak')} value={speech.language} onChange={(event) => speech.changeLanguage(event.target.value as SpeechLanguage)}
                   className="h-10 w-13 shrink-0 cursor-pointer rounded-md border border-line bg-surface px-1.5 text-xs font-semibold text-primary max-sm:text-base">
                   {Object.entries(speechLanguages).map(([id, { label, name }]) => <option key={id} value={id} aria-label={name}>{label}</option>)}
                 </select>
-                <button type="button" onClick={toggleMicrophone} disabled={busy} aria-label={speech.listening ? 'Stop the microphone' : 'Speak'} title={speech.listening ? 'Stop the microphone' : 'Speak'}
+                <button type="button" onClick={toggleMicrophone} disabled={busy} aria-label={speech.listening ? t('Stop the microphone') : t('Speak')} title={speech.listening ? t('Stop the microphone') : t('Speak')}
                   className={`grid size-10 shrink-0 cursor-pointer place-items-center rounded-md border disabled:cursor-not-allowed disabled:opacity-50 ${speech.listening ? 'animate-pulse border-danger bg-danger !text-white motion-reduce:animate-none' : 'border-line bg-surface !text-primary hover:bg-surface-subtle'}`}>
                   {speech.listening ? <Square size={16} fill="currentColor" aria-hidden /> : <Mic size={18} aria-hidden />}
                 </button>
               </>
             )}
-            <button type="submit" aria-label="Send" disabled={busy || !draft.trim()}
+            <button type="submit" aria-label={t('Send')} disabled={busy || !draft.trim()}
               className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-md border-0 bg-brand !text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50">
               <SendHorizontal size={18} aria-hidden />
             </button>
@@ -193,7 +194,7 @@ function Answer({ reply, context, onPick, onOpenPage }: {
       {reply.warning && <p className="m-0 text-xs text-warning">{reply.warning}</p>}
       {text && <p dir="auto" className="m-0 break-words whitespace-pre-wrap">{text}</p>}
       {topic?.steps && (
-        <ol className="m-0 flex list-decimal flex-col gap-1.5 pl-5">
+        <ol className="m-0 flex list-decimal flex-col gap-1.5 ps-5">
           {topic.steps.map((step) => <li key={step}>{step}</li>)}
         </ol>
       )}
@@ -201,8 +202,7 @@ function Answer({ reply, context, onPick, onOpenPage }: {
       {onlyFor && <p className="m-0 font-semibold">{onlyFor}</p>}
       {canOpen && onOpenPage && (
         <button type="button" onClick={() => onOpenPage(page)}
-          className="cursor-pointer self-start border-0 bg-transparent p-0 text-sm font-semibold !text-blue underline underline-offset-2">
-          Open {pageNames[page]}
+          className="cursor-pointer self-start border-0 bg-transparent p-0 text-sm font-semibold !text-blue underline underline-offset-2">{t('Open')}{' '}{pageNames[page]}
         </button>
       )}
       {reply.suggestions.length > 0 && (
@@ -210,7 +210,7 @@ function Answer({ reply, context, onPick, onOpenPage }: {
           {reply.suggestions.map((next) => (
             <li key={next.id}>
               <button type="button" onClick={() => onPick(next)}
-                className="w-full cursor-pointer rounded-md border border-line bg-surface px-3 py-2 text-left text-sm text-primary hover:bg-surface-subtle">
+                className="w-full cursor-pointer rounded-md border border-line bg-surface px-3 py-2 text-start text-sm text-primary hover:bg-surface-subtle">
                 {next.question}
               </button>
             </li>

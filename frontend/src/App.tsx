@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { lazy, Suspense, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom";
 import { AppLayout } from "./app/AppLayout";
@@ -29,7 +30,7 @@ const ModelPage = lazy(() => import("./features/model/ModelPage"));
 
 const projectPages: Record<ProjectView, () => ReactNode> = {
   buildings: () => <BuildingsPage />,
-  model: () => <Suspense fallback={<LoadingState label="Loading the 3D page…" />}><ModelPage /></Suspense>,
+  model: () => <Suspense fallback={<LoadingState label={t('Loading the 3D page…')} />}><ModelPage /></Suspense>,
   estimation: () => <EstimationPage />,
   management: () => <ManagementPage />,
   reports: () => <ReportsPage />,

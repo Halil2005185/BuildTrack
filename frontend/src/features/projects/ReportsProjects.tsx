@@ -1,3 +1,4 @@
+import { locale, t } from '../../i18n';
 import { ScanButton } from '../attendance/ScanButton';
 import { useLayout } from '../../app/layoutContext';
 import { Button } from '../../components/ui/Button';
@@ -16,13 +17,13 @@ export function ReportsProjects() {
 
   return (
     <div className="flex flex-col gap-5 max-sm:gap-3.5">
-      <PageIntro eyebrow={companyName ? companyName.toUpperCase() : 'PROJECTS'} title="All projects" subtitle="Open a project to read its reports, open its plans or see your attendance." action={<ScanButton />} />
+      <PageIntro eyebrow={companyName ? companyName.toLocaleUpperCase(locale) : t('PROJECTS')} title={t('All projects')} subtitle={t('Open a project to read its reports, open its plans or see your attendance.')} action={<ScanButton />} />
       {projects.isPending ? (
-        <LoadingState label="Loading projects…" />
+        <LoadingState label={t('Loading projects…')} />
       ) : projects.isError ? (
         <ErrorState error={projects.error} onRetry={() => void projects.refetch()} />
       ) : projects.data.length === 0 ? (
-        <Panel><p className="m-0 text-sm text-muted">You are not on a project yet. Ask your engineer or company admin to add you.</p></Panel>
+        <Panel><p className="m-0 text-sm text-muted">{t('You are not on a project yet. Ask your engineer or company admin to add you.')}</p></Panel>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(290px,1fr))] gap-4 max-sm:grid-cols-1">
           {projects.data.map((project) => (
@@ -30,9 +31,9 @@ export function ReportsProjects() {
               <h3 className="m-0 text-base font-bold">{project.name}</h3>
               <p className="mt-1 mb-4 text-xs text-muted">{project.location || '—'} · {siteSize(project)}</p>
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" onClick={() => goTo('reports', project.id)}>Reports</Button>
-                <Button size="sm" onClick={() => goTo('plans', project.id)}>Plans</Button>
-                <Button size="sm" onClick={() => goTo('attendance', project.id)}>My attendance</Button>
+                <Button size="sm" onClick={() => goTo('reports', project.id)}>{t('Reports')}</Button>
+                <Button size="sm" onClick={() => goTo('plans', project.id)}>{t('Plans')}</Button>
+                <Button size="sm" onClick={() => goTo('attendance', project.id)}>{t('My attendance')}</Button>
               </div>
             </article>
           ))}

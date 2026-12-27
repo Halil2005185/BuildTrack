@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { useEffect, useRef, useState } from 'react';
 import type { RoomView } from './viewer/findRooms';
 import { Viewer, type PickedElement, type ViewerBuilding } from './viewer/Viewer';
@@ -58,8 +59,8 @@ export function ModelView({ buildings, openId, openLevel, surroundings, tour = n
   useEffect(() => viewer?.setTour(tour), [viewer, tour]);   // last: it decides where the camera goes
 
   return (
-    <div ref={host} className="relative h-full w-full" role="img" aria-label="3D model of the buildings">
-      {failed && <p className="m-0 grid h-full place-items-center px-6 text-center text-sm text-muted">This browser can't show 3D. Try another browser, or turn on hardware acceleration.</p>}
+    <div ref={host} className="relative h-full w-full" role="img" aria-label={t('3D model of the buildings')}>
+      {failed && <p className="m-0 grid h-full place-items-center px-6 text-center text-sm text-muted">{t('This browser can\'t show 3D. Try another browser, or turn on hardware acceleration.')}</p>}
     </div>
   );
 }

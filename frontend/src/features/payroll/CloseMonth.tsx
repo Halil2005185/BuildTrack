@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { useState } from 'react';
 import { Lock, LockOpen } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
@@ -17,15 +18,15 @@ export function CloseMonth({ month, payroll, disabled }: { month: string; payrol
 
   return (
     <>
-      <Button disabled={disabled} icon={closed ? <LockOpen size={16} aria-hidden /> : <Lock size={16} aria-hidden />} onClick={() => setAsking(true)}>{closed ? 'Open the month again' : 'Close the month'}</Button>
+      <Button disabled={disabled} icon={closed ? <LockOpen size={16} aria-hidden /> : <Lock size={16} aria-hidden />} onClick={() => setAsking(true)}>{closed ? t('Open the month again') : t('Close the month')}</Button>
       {asking && (
-        <ConfirmDialog title={closed ? `Open ${monthName(month)} again` : `Close ${monthName(month)}`} confirmLabel={closed ? 'Open again' : 'Close the month'} pendingLabel="Saving…" variant="primary" isPending={action.isPending}
+        <ConfirmDialog title={closed ? t('Open {0} again', monthName(month)) : t('Close {0}', monthName(month))} confirmLabel={closed ? t('Open again') : t('Close the month')} pendingLabel={t('Saving…')} variant="primary" isPending={action.isPending}
           onClose={() => setAsking(false)}
           onConfirm={async () => { await action.mutateAsync(month); setAsking(false); }}>
           {closed
-            ? <p>The numbers saved on {formatDate(closed.at)} are removed, and the month is calculated from the attendance as it is now.</p>
-            : <p>Do this when you have paid. The numbers stay as they are now, also when the attendance, the pay or a project changes later.</p>}
-          {!closed && month === thisMonth() && <p className="text-warning">This month is not over. The days after today would not be in it.</p>}
+            ? <p>{t('The numbers saved on {0} are removed, and the month is calculated from the attendance as it is now.', formatDate(closed.at))}</p>
+            : <p>{t('Do this when you have paid. The numbers stay as they are now, also when the attendance, the pay or a project changes later.')}</p>}
+          {!closed && month === thisMonth() && <p className="text-warning">{t('This month is not over. The days after today would not be in it.')}</p>}
         </ConfirmDialog>
       )}
     </>

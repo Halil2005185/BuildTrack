@@ -1,3 +1,5 @@
+import { t } from '../../i18n';
+
 interface MetricCardProps {
   label: string;
   value: string;
@@ -13,7 +15,7 @@ export function MetricCard({ label, value, helper, progress, tone = 'default' }:
       <div className="text-[10px] leading-tight font-bold tracking-[.11em] text-muted">{label}</div>
       <div className={`mt-2 text-2xl leading-none font-bold tracking-[-.04em] max-sm:text-2xl ${toneClass}`}>{value}</div>
       {progress !== undefined && (
-        <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full border border-track-border bg-track" aria-label={`${progress}% complete`}>
+        <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full border border-track-border bg-track" aria-label={t('{0}% complete', progress)}>
           <div className="h-full min-w-0 rounded-full bg-blue transition-[width] duration-200" style={{ width: `${Math.max(0, Math.min(progress, 100))}%` }} />
         </div>
       )}

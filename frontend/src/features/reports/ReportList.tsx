@@ -1,3 +1,4 @@
+import { plural, t, tServer } from '../../i18n';
 import { useState } from 'react';
 import { getErrorMessage } from '../../api/client';
 import { Panel } from '../../components/ui/Panel';
@@ -22,32 +23,32 @@ export function ReportList({ projectId }: { projectId: string }) {
   const [addingTo, setAddingTo] = useState<Report | null>(null);
 
   function removeReport(report: Report) {
-    if (!window.confirm(`Delete the report “${report.title}”?`)) return;
+    if (!window.confirm(t('Delete the report “{0}”?', report.title))) return;
     setError('');
     deleteReport.mutate(report.id, { onError: (caught) => setError(getErrorMessage(caught)) });
   }
 
   return (
-    <Panel title="Project reports" action={<span className="text-xs text-muted">{reports.data?.length ?? 0} {reports.data?.length === 1 ? 'report' : 'reports'}</span>}>
+    <Panel title={t('Project reports')} action={<span className="text-xs text-muted">{plural(reports.data?.length ?? 0, '1 report', '{0} reports')}</span>}>
       {error && <p className="mt-0 mb-3 text-xs text-danger" role="alert">{error}</p>}
       {reports.isPending ? (
-        <p className="mt-7 mb-6 text-sm text-muted" role="status">Loading reports…</p>
+        <p className="mt-7 mb-6 text-sm text-muted" role="status">{t('Loading reports…')}</p>
       ) : reports.isError ? (
         <p className="mt-7 mb-6 text-sm text-danger" role="alert">{getErrorMessage(reports.error)}</p>
       ) : reports.data.length === 0 ? (
-        <p className="mt-7 mb-6 text-sm text-muted">No reports yet.</p>
+        <p className="mt-7 mb-6 text-sm text-muted">{t('No reports yet.')}</p>
       ) : (
         <div className="flex flex-col">
           {reports.data.map((report) => (
             <article className="border-b border-line py-3.5 first:pt-0 last:border-0 last:pb-0" key={report.id}>
               <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
                 <span>{formatDate(report.report_date)}</span>
-                <span>{report.author_name ?? 'Unknown author'}</span>
-                <span>{report.stageNameEn}</span>
+                <span>{report.author_name ?? t('Unknown author')}</span>
+                <span>{tServer(report.stageNameEn)}</span>
                 {canWrite && report.author_id === userId && (
-                  <span className="ml-auto flex gap-3">
-                    {report.photo_ids.length < MAX_PHOTOS && <button className={`${linkClass} hover:text-primary`} onClick={() => setAddingTo(report)}>Add photos</button>}
-                    <button className={`${linkClass} hover:text-danger`} disabled={deleteReport.isPending} onClick={() => removeReport(report)}>Delete</button>
+                  <span className="ms-auto flex gap-3">
+                    {report.photo_ids.length < MAX_PHOTOS && <button className={`${linkClass} hover:text-primary`} onClick={() => setAddingTo(report)}>{t('Add photos')}</button>}
+                    <button className={`${linkClass} hover:text-danger`} disabled={deleteReport.isPending} onClick={() => removeReport(report)}>{t('Delete')}</button>
                   </span>
                 )}
               </div>

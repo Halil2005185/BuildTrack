@@ -1,6 +1,8 @@
+import { locale, t } from '../i18n';
 import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { logout } from '../api/auth';
+import { LanguagePicker } from '../i18n/LanguagePicker';
 import { Button } from '../components/ui/Button';
 import { ProjectDialog } from '../features/projects/ProjectDialog';
 import { useCanEdit, useIsCompanyAdmin } from '../hooks/useCanEdit';
@@ -12,10 +14,10 @@ import { viewPath } from './paths';
 type DialogState = { mode: 'new' } | { mode: 'edit'; project: Project } | null;
 
 const roleNames: Record<string, string> = {
-  COMPANY_ADMIN: 'Company admin',
-  ENGINEER: 'Engineer',
-  EMPLOYEE: 'Employee',
-  OWNER: 'Owner',
+  COMPANY_ADMIN: t('Company admin'),
+  ENGINEER: t('Engineer'),
+  EMPLOYEE: t('Employee'),
+  OWNER: t('Owner'),
 };
 
 // Company pages without the sidebar: All projects (the page after login), Team and Payroll.
@@ -45,18 +47,19 @@ export function CompanyLayout() {
             <div className="text-lg leading-none font-extrabold tracking-[-.035em] text-primary">SITEBOARD</div>
             {user?.company_name && <div className="mt-1 text-xs text-muted">{user.company_name}</div>}
           </div>
-          <nav className="flex gap-1 max-sm:order-last max-sm:w-full" aria-label="Company navigation">
-            <NavLink to="/" end className={tab}>All projects</NavLink>
-            {isCompanyAdmin && <NavLink to="/team" className={tab}>Team</NavLink>}
-            {isCompanyAdmin && <NavLink to="/payroll" className={tab}>Payroll</NavLink>}
+          <nav className="flex gap-1 max-sm:order-last max-sm:w-full" aria-label={t('Company navigation')}>
+            <NavLink to="/" end className={tab}>{t('All projects')}</NavLink>
+            {isCompanyAdmin && <NavLink to="/team" className={tab}>{t('Team')}</NavLink>}
+            {isCompanyAdmin && <NavLink to="/payroll" className={tab}>{t('Payroll')}</NavLink>}
           </nav>
           {user && (
-            <div className="ml-auto flex items-center gap-3">
-              <div className="text-right max-sm:hidden">
+            <div className="ms-auto flex items-center gap-3">
+              <div className="text-end max-sm:hidden">
                 <div className="text-sm font-semibold text-primary">{user.name}</div>
-                <div className="text-[10px] font-bold tracking-[.08em] text-muted">{(roleNames[user.role] ?? user.role).toUpperCase()}</div>
+                <div className="text-[10px] font-bold tracking-[.08em] text-muted">{(roleNames[user.role] ?? user.role).toLocaleUpperCase(locale)}</div>
               </div>
-              <Button size="sm" onClick={logout}>Log out</Button>
+              <LanguagePicker />
+              <Button size="sm" className="min-h-9" onClick={logout}>{t('Log out')}</Button>
             </div>
           )}
         </div>

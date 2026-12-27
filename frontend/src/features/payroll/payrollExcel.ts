@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import type { PayrollRow } from '../../types/payroll';
 import { monthName, totalOf } from './months';
 
@@ -10,12 +11,12 @@ const number = (value: number | null, format: string, bold = false): Cell => val
 /** The lines of the Excel file: real numbers, so they can be summed and changed there. */
 export function payrollCells(company: string, month: string, currency: string, rows: PayrollRow[]): Cell[][] {
   return [
-    [text(`${company} · Payroll ${monthName(month)}`, true)],
+    [text(`${company} · ${t('Payroll')} ${monthName(month)}`, true)],
     [],
-    ['Employee', 'Paid per', `Pay (${currency})`, 'Days', 'Half days in it', 'Hours', 'Days without check-out', `Total (${currency})`].map((title) => text(title, true)),
+    [t('Employee'), t('Paid per'), t('Pay ({0})', currency), t('Days'), t('Half days in it'), t('Hours'), t('Days without check-out'), t('Total ({0})', currency)].map((title) => text(title, true)),
     ...rows.map((row) => [
       text(row.name),
-      text(row.pay_type === null ? 'not set' : row.pay_type === 'DAY' ? 'day' : 'hour'),
+      text(row.pay_type === null ? t('not set') : row.pay_type === 'DAY' ? t('day') : t('hour')),
       number(row.rate, '#,##0.00'),
       number(row.days, '0.0'),
       number(row.half_days, '0'),
@@ -23,7 +24,7 @@ export function payrollCells(company: string, month: string, currency: string, r
       number(row.no_check_out, '0'),
       number(row.amount, '#,##0.00'),
     ]),
-    [text('Total', true), null, null, null, null, null, null, number(totalOf(rows), '#,##0.00', true)],
+    [text(t('Total'), true), null, null, null, null, null, null, number(totalOf(rows), '#,##0.00', true)],
   ];
 }
 

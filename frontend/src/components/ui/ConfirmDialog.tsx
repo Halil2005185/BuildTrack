@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { getErrorMessage } from '../../api/client';
 import { Modal } from './Modal';
@@ -16,7 +17,7 @@ interface ConfirmDialogProps {
 }
 
 // The app's own replacement for window.confirm, for destructive actions.
-export function ConfirmDialog({ title, children, confirmLabel = 'Delete', pendingLabel = 'Deleting…', isPending = false, variant = 'danger', onClose, onConfirm }: ConfirmDialogProps) {
+export function ConfirmDialog({ title, children, confirmLabel = t('Delete'), pendingLabel = t('Deleting…'), isPending = false, variant = 'danger', onClose, onConfirm }: ConfirmDialogProps) {
   const [error, setError] = useState('');
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

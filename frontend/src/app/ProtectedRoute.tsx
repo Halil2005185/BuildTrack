@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -22,7 +23,7 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
   if (!token) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
 
   if (me.isPending) {
-    return <div className="mx-auto max-w-lg p-6"><LoadingState label="Checking your session…" /></div>;
+    return <div className="mx-auto max-w-lg p-6"><LoadingState label={t('Checking your session…')} /></div>;
   }
   if (me.isError) {
     return <div className="mx-auto max-w-lg p-6"><ErrorState error={me.error} onRetry={() => void me.refetch()} /></div>;

@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { useState } from 'react';
 import { Copy } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
@@ -11,9 +12,9 @@ export function PasswordField({ label, value, onChange }: { label: string; value
     <label className={fieldClass}>
       <span>{label}</span>
       <div className="flex gap-1.5">
-        <input required minLength={8} maxLength={100} type={visible ? 'text' : 'password'} autoComplete="new-password" value={value} onChange={(e) => onChange(e.target.value)} placeholder="At least 8 characters" />
-        <button type="button" className={smallButton} onClick={() => setVisible(!visible)}>{visible ? 'Hide' : 'Show'}</button>
-        <button type="button" className={smallButton} onClick={() => { onChange(generatePassword()); setVisible(true); }}>Generate</button>
+        <input required minLength={8} maxLength={100} type={visible ? 'text' : 'password'} autoComplete="new-password" value={value} onChange={(e) => onChange(e.target.value)} placeholder={t('At least 8 characters')} />
+        <button type="button" className={smallButton} onClick={() => setVisible(!visible)}>{visible ? t('Hide') : t('Show')}</button>
+        <button type="button" className={smallButton} onClick={() => { onChange(generatePassword()); setVisible(true); }}>{t('Generate')}</button>
       </div>
     </label>
   );
@@ -24,7 +25,7 @@ export function CredentialsBox({ email, password }: { email: string; password: s
   const [copied, setCopied] = useState(false);
   async function copy() {
     try {
-      await navigator.clipboard.writeText(`Email: ${email}\nPassword: ${password}`);
+      await navigator.clipboard.writeText(t('Email: {0}\nPassword: {1}', email, password));
       setCopied(true);
     } catch {
       setCopied(false);
@@ -33,11 +34,11 @@ export function CredentialsBox({ email, password }: { email: string; password: s
   return (
     <div className="rounded-md border border-line bg-surface-subtle p-3.5">
       <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
-        <span className="text-muted">Email</span><strong className="break-all">{email}</strong>
-        <span className="text-muted">Password</span><strong className="font-mono">{password}</strong>
+        <span className="text-muted">{t('Email')}</span><strong className="break-all">{email}</strong>
+        <span className="text-muted">{t('Password')}</span><strong className="font-mono">{password}</strong>
       </div>
-      <Button size="sm" className="mt-3" icon={<Copy size={14} aria-hidden />} onClick={() => void copy()}>{copied ? 'Copied' : 'Copy login details'}</Button>
-      <p className="mt-2.5 mb-0 text-xs text-muted">Give these to the person. The password is not shown again, but it can be reset later.</p>
+      <Button size="sm" className="mt-3" icon={<Copy size={14} aria-hidden />} onClick={() => void copy()}>{copied ? t('Copied') : t('Copy login details')}</Button>
+      <p className="mt-2.5 mb-0 text-xs text-muted">{t('Give these to the person. The password is not shown again, but it can be reset later.')}</p>
     </div>
   );
 }

@@ -1,3 +1,5 @@
+import { LanguagePicker } from '../../i18n/LanguagePicker';
+import { t } from '../../i18n';
 import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
@@ -42,7 +44,7 @@ export function LoginPage() {
         <p className="mt-3 mb-8 min-h-6 text-base leading-normal text-[#b9c4d2] max-sm:mb-6 max-sm:min-h-12" aria-live="polite">{loginKinds[kind].text}</p>
 
         <fieldset className="m-0 mb-6 min-w-0 border-0 p-0">
-          <legend className="mb-1.5 p-0 text-xs font-semibold text-[#b9c4d2]">I am</legend>
+          <legend className="mb-1.5 p-0 text-xs font-semibold text-[#b9c4d2]">{t('I am')}</legend>
           <div className="grid grid-cols-[auto_1fr_auto] gap-1 rounded-lg bg-[#1b2a3f] p-1">
             {(Object.keys(loginKinds) as LoginKind[]).map((id) => (
               <label key={id} className="grid min-h-11 cursor-pointer place-items-center rounded-md px-3 text-center text-sm font-semibold text-[#b9c4d2] hover:text-white has-checked:bg-white has-checked:text-[#101b2b] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand max-sm:px-2 max-sm:text-[13px]">
@@ -55,17 +57,18 @@ export function LoginPage() {
 
         <form className="flex flex-col gap-4" onSubmit={submit}>
           <label className={labelClass}>
-            <span>Email</span>
+            <span>{t('Email')}</span>
             <input required type="email" autoComplete="email" className={inputClass} value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@company.com" />
           </label>
           <label className={labelClass}>
-            <span>Password</span>
+            <span>{t('Password')}</span>
             <input required type="password" autoComplete="current-password" className={inputClass} value={password} onChange={(event) => setPassword(event.target.value)} />
           </label>
           {mutation.isError && <p className="m-0 text-sm text-[#ffb4a8]" role="alert">{getErrorMessage(mutation.error)}</p>}
-          <Button variant="primary" type="submit" className="mt-1 min-h-13 !text-base" disabled={mutation.isPending}>{mutation.isPending ? 'Logging in…' : 'Log in'}</Button>
+          <Button variant="primary" type="submit" className="mt-1 min-h-13 !text-base" disabled={mutation.isPending}>{mutation.isPending ? t('Logging in…') : t('Log in')}</Button>
         </form>
-        <p className="mt-5 mb-0 text-sm leading-normal text-[#b9c4d2]">No account yet, or forgot your password? Ask your company admin.</p>
+        <p className="mt-5 mb-0 text-sm leading-normal text-[#b9c4d2]">{t('No account yet, or forgot your password? Ask your company admin.')}</p>
+        <LanguagePicker className="mt-6 h-11 self-start !border-[#42546d] !bg-[#1b2a3f] !text-sm !text-white" />
       </div>
     </main>
   );
