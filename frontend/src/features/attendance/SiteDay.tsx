@@ -63,7 +63,7 @@ export function SiteDay({ projectId, projectName }: { projectId: string; project
           title={t('Employees')}
           description={t('{0} of {1} came', counts.came, counts.all)}
           action={
-            <div className="flex flex-wrap justify-end gap-2">
+            <div className="flex justify-end gap-2 max-sm:flex-col max-sm:items-stretch">
               <Button icon={<Users size={16} aria-hidden />} onClick={() => setChoosing(true)}>{t('Choose employees')}</Button>
               <input type="date" aria-label={t('Day')} value={shownDay} max={today}
               onChange={(event) => openDay(event.target.value || today)}
